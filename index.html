@@ -38,7 +38,7 @@
         // **Funções
         // Busca as turmas cadastradas no sistema
         function carregaTurmas() {
-            fetch('http://localhost:3000/carrega-turmas')
+            fetch('https://boletim-iota.vercel.app/main.js/carrega-turmas')
                 .then(response => response.json())
                 .then(data => {
                     const selectTurma = document.getElementById('turma');
@@ -57,7 +57,7 @@
         }
         // Busca os nomes dos alunos de uma turma já cadastrada
         function carregaAlunos(turma) {
-            fetch(`http://localhost:3000/carrega-nomes?turma=${turma}`)
+            fetch(`https://boletim-iota.vercel.app/main.js/carrega-nomes?turma=${turma}`)
                 .then(response => response.json())
                 .then(data => {
                     const selectNome = document.getElementById('nome');
@@ -86,7 +86,7 @@
             const data = Object.fromEntries(formData);
 
             try{
-                fetch('http://localhost:3000/receber-dados', {
+                fetch('https://boletim-iota.vercel.app/main.js/receber-dados', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -149,7 +149,7 @@
                     formData.append('folderName', file.name);
                     formData.append('file', blob, nomeArquivo);
 
-                    await fetch('http://localhost:3000/upload',{
+                    await fetch('https://boletim-iota.vercel.app/main.js/upload',{
                         method: 'POST',
                         body: formData,
                     }).then(() => {
