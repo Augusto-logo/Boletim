@@ -7,7 +7,9 @@ const qrcode = require('qrcode-terminal');
 const app = express();
 const port = 3000;
 
-app.use(cors());
+app.use(cors({
+    origin: 'http://localhost:5502'
+}));
 app.use(express.json({ limit: '50mb' }));
 
 // Módulos para manipulação dos arquivos e pastas
