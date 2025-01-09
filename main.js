@@ -5,7 +5,7 @@ let cors = require("cors");
 const qrcode = require('qrcode-terminal');
 
 const app = express();
-const port = 3000;
+const port = process.env.PORT || 3000;
 
 app.use(cors({
     origin: 'http://localhost:5502'
