@@ -33,7 +33,8 @@
     </main>
     <script>
         
-        const API_BASE_URL = "https://boletim.onrender.com" || 'http://localhost:3000';
+        // const API_BASE_URL = "https://boletim.onrender.com" || 'http://localhost:3000';
+        const API_BASE_URL = "http://localhost:3000"
         const { PDFDocument } = PDFLib
         const formAluno = document.getElementById('Form'); 
 
@@ -143,9 +144,14 @@
                     const page = await pdf.getPage(i + 1);
                     const textContent = await page.getTextContent();
                     const textItems = textContent.items;
-    
-                    let nomeArquivo = textItems[2].str;
-                    nomeArquivo = nomeArquivo.slice(11).toUpperCase() + '.pdf';
+                    let nomeArquivo = '';
+                    while (textItems[i].str != 'ESCOLA'){
+                        console.log(textItems[i].str);
+                        i++;
+                    }
+
+
+                    
                 
                     const formData = new FormData();
                     formData.append('folderName', file.name);
@@ -159,6 +165,7 @@
                         document.body.removeChild(overlay); 
                     }).catch(error => console.error('Erro ao enviar o arquivo:', error));
                 }
+                e.preventDefault();
             });
 
             const btnClose = document.createElement('button');

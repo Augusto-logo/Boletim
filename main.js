@@ -5,7 +5,8 @@ let cors = require("cors");
 const qrcode = require('qrcode-terminal');
 
 const app = express();
-const port = process.env.PORT || 3000;
+// const port = process.env.PORT || 3000;
+const port = 3000;
 
 app.use(cors({
     origin: 'http://localhost:5502'
@@ -127,12 +128,17 @@ app.post('/receber-dados', async (req, res) => {
 app.get('/carrega-turmas', async (req, res) => {
     const ano = new Date().getFullYear();
     const trimestre = Math.floor((new Date().getMonth() + 3) / 3).toString();
-
-    const diretorio = path.join(__dirname, 'uploads', ano, trimestre + 'º trimestre');
-    const subpastas = lerPastas(diretorio);
-    const turmas = subpastas.map(turma => ({ value: turma, label: turma }));
-    res.json(turmas);
-    console.log(turmas); 
+    ano.toString()
+    const diretorio = path.join(__dirname, 'uploads', ano.toString(), trimestre.toString() + 'º trimestre');
+    if (verificaDiretorio(diretorio)) {
+        console.log('Diretório criado com sucesso');
+        const subpastas = lerPastas(diretorio);
+        const turmas = subpastas.map(turma => ({ value: turma, label: turma }));
+        res.json(turmas);
+        console.log(turmas); 
+    } else{
+        
+    }
 });
 // Dados para o preenchimento dos nomes dos alunos
 app.get('/carrega-nomes', async (req, res) => {
@@ -152,16 +158,16 @@ app.listen(port, () => {
     console.log(`Servidor escutando em http://localhost:${port}`);
 });
 
-client.once('ready', () => {
-    console.log('Client is ready!');
-});
+// client.once('ready', () => {
+//     console.log('Client is ready!');
+// });
 
-client.on('qr', (qr) => {
-    qrcode.generate(qr, {small: true});
-    console.log('QR RECEIVED', qr);
-});
+// client.on('qr', (qr) => {
+//     qrcode.generate(qr, {small: true});
+//     console.log('QR RECEIVED', qr);
+// });
 
-client.on('message_create', message => {
-	console.log(message.body);
-});
-client.initialize();
+// client.on('message_create', message => {
+// 	console.log(message.body);
+// });
+// client.initialize();
