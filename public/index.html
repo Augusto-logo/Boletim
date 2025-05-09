@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="styles/style.css">
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
     <title>Formulário</title>
 </head>
 <body>
@@ -13,22 +13,22 @@
             <h1>Formulário aluno</h1>
         </div>
         <div class="div-form">
-            <form id="form" action="" method="post" autocomplete="off">
+            <form id="form-aluno" action="" method="post" autocomplete="off">
                 <div class="div-input">
-                    <label for="turma">Turma</label>
-                    <select name="turma" id="turma" required>
-                        <option value="">Selecione uma turma</option>
+                    <label for="select-turma">Turma</label>
+                    <select name="turma" id="select-turma" required>
+                        <option>Selecione uma turma</option>
                     </select>
                 </div>
                 <div class="div-input">
-                    <label for="nome">Nome completo</label>
-                    <select name="nome" id="nome" required>
-                        <option value="">Selecione um nome</option>
+                    <label for="select-aluno">Aluno</label>
+                    <select disabled name="aluno" id="select-aluno" required>
+                        <option>Selecione um aluno</option>
                     </select>
                 </div>
                 <div class="div-input">
-                    <label for="telefone">Telefone</label>
-                    <input type="text" name="telefone" id="telefone" value="" required placeholder="(DDD) x xxxx-xxxx">
+                    <label for="input-telefone">Telefone</label>
+                    <input type="text" name="telefone" id="input-telefone" required placeholder="(DDD) x xxxx-xxxx">
                 </div>
                 <div class="div-enviar">
                     <input type="submit" value="Enviar">
@@ -39,7 +39,7 @@
             </form>
         </div>
         <div class="div-cadastrar-turma">
-            <button class="btn-cadastrar-turma">Cadastrar Turma</button>
+            <button class="btn-cadastrar-turma" id="btn-cadastrar-turma">Cadastrar Turma</button>
         </div>
     </main>
 </body>

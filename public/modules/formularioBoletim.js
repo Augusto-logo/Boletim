@@ -1,20 +1,21 @@
 // Enviar os dados do formulário para o servidor.
-export function enviarDadosFormulario() {
-    const formAluno = document.getElementById('Form'); 
-    const formData = new FormData(formAluno);
-    const data = Object.fromEntries(formData);
+export async function enviarDadosFormulario() {
+    
+    // const formAluno = document.getElementById('Form'); 
+    // const formData = new FormData(formAluno);
+    // const data = Object.fromEntries(formData);
 
-    try{
-        fetch(API_BASE_URL + '/receber-dados', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(data)
-        }).then(alert('Arquivo enviado com sucesso'));
-    } catch (error) {
-        console.error('Erro no envio do formulário', error);
-    }
+    // try{
+    //     fetch(API_BASE_URL + '/receber-dados', {
+    //         method: 'POST',
+    //         headers: {
+    //             'Content-Type': 'application/json'
+    //         },
+    //         body: JSON.stringify(data)
+    //     }).then(alert('Arquivo enviado com sucesso'));
+    // } catch (error) {
+    //     console.error('Erro no envio do formulário', error);
+    // }
 }
 // Enviar o arquivo de Boletim da turma para o servidor.
 export function enviarBoletim() {
