@@ -3,7 +3,7 @@ export function carregarDadosFormulario() {
     const formAluno = document.getElementById('form-aluno');
     const formData = new FormData(formAluno);
     const data = Object.fromEntries(formData);
-    console.log('Dados do formulário:', data);
+
     return data;
 }
 

@@ -18,12 +18,18 @@ document.getElementById('select-turma').addEventListener('change', function() {
 
 // Envia os dados do formulário para enviar o arquivo para o WPP
 document.getElementById('form-aluno').addEventListener('submit', function(event) {
-    event.preventDefault(); // Previne o envio padrão do formulário
+    event.preventDefault(); 
+
     const dadosFormulario = carregarDadosFormulario();
-    console.log('Dados do formulário:', dadosFormulario);
-   enviarDadosFormulario(dadosFormulario);
+
+    enviarDadosFormulario(dadosFormulario);
 });
 
+// Limpa o select de alunos quando o botão de resetar é clicado.
+document.getElementById('btn-reset').addEventListener('click', function() {
+    const selectAluno = document.getElementById('select-aluno');
+    selectAluno.innerHTML = '';
+});
 
 // Tela para envio do arquivo de boletim pro servidor
 document.getElementById('btn-cadastrar-turma').addEventListener('click', function() {

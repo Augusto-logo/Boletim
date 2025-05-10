@@ -8,7 +8,7 @@ export async function fetchTurmas() {
 
         return jsonData; 
     } catch (error) {
-        console.error('Erro ao buscar as turmas:', error);
+        console.error('Erro ao resgatar as turmas salvas no sistema:', error);
         return null;
     }
 }
