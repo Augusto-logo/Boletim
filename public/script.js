@@ -1,6 +1,6 @@
 import { fetchTurmas, carregarDadosAlunos, carregarTurmas } from "./modules/formularioAluno.js";
-import { enviarDadosFormulario, enviarBoletim } from "./modules/formularioBoletim.js";
-var dataTurmas = null;
+import { carregarDadosFormulario, enviarDadosFormulario, enviarBoletim } from "./modules/formularioBoletim.js";
+let dataTurmas = null;
 
 // Carrega as turmas ao carregar a página.
 document.addEventListener('DOMContentLoaded', function() {
@@ -19,8 +19,9 @@ document.getElementById('select-turma').addEventListener('change', function() {
 // Envia os dados do formulário para enviar o arquivo para o WPP
 document.getElementById('form-aluno').addEventListener('submit', function(event) {
     event.preventDefault(); // Previne o envio padrão do formulário
-    const formData = new FormData(this);
-    console.log(Object.fromEntries(formData));    
+    const dadosFormulario = carregarDadosFormulario();
+    console.log('Dados do formulário:', dadosFormulario);
+   enviarDadosFormulario(dadosFormulario);
 });
 
 

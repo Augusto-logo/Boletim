@@ -1,21 +1,31 @@
-// Enviar os dados do formulário para o servidor.
-export async function enviarDadosFormulario() {
-    
-    // const formAluno = document.getElementById('Form'); 
-    // const formData = new FormData(formAluno);
-    // const data = Object.fromEntries(formData);
+// Pega os dados do formulário e retorna um objeto com os dados.
+export function carregarDadosFormulario() {
+    const formAluno = document.getElementById('form-aluno');
+    const formData = new FormData(formAluno);
+    const data = Object.fromEntries(formData);
+    console.log('Dados do formulário:', data);
+    return data;
+}
 
-    // try{
-    //     fetch(API_BASE_URL + '/receber-dados', {
-    //         method: 'POST',
-    //         headers: {
-    //             'Content-Type': 'application/json'
-    //         },
-    //         body: JSON.stringify(data)
-    //     }).then(alert('Arquivo enviado com sucesso'));
-    // } catch (error) {
-    //     console.error('Erro no envio do formulário', error);
-    // }
+// Enviar os dados do formulário para o servidor.
+export async function enviarDadosFormulario(dadosAluno) {
+    const url = "http://localhost:3000/enviar-dados";
+
+    try {
+        const response = await fetch(url,{
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(dadosAluno)
+        });
+        if (!response.ok) {
+            throw new Error('Erro na requisição: ' + response.status);
+        }
+        alert('Dados enviados com sucesso!');
+    } catch (error) {
+        console.error(error.message);
+    }
 }
 // Enviar o arquivo de Boletim da turma para o servidor.
 export function enviarBoletim() {
