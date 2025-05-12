@@ -1,2 +1,11 @@
-http://localhost:3000/get-turmas
+# GET http://localhost:3000/get-turmas
 
+
+POST http://localhost:3000/send-message HTTP/1.1
+content-type: application/json
+
+{
+  "turma": "I202",
+  "nome": "I202",
+  "telefone": "553398605771"
+}

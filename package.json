@@ -2,9 +2,9 @@
   "name": "bot",
   "version": "1.0.0",
   "description": "bot for ?",
-  "main": "main.js",
+  "main": "main.mjs",
   "scripts": {
-    "start": "node app/main.js",
+    "start": "nodemon app/main.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
@@ -16,5 +16,8 @@
     "pdf-lib": "^1.17.1",
     "qrcode-terminal": "^0.12.0",
     "whatsapp-web.js": "^1.26.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
   }
 }
