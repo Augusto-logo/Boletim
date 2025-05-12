@@ -97,7 +97,7 @@ button.btn-cadastrar-turma{
     margin-top: 10px;
 }
 
-.overlay {
+div .div-overlay {
     position: fixed;
     top: 0;
     left: 0;
@@ -109,7 +109,7 @@ button.btn-cadastrar-turma{
     align-items: center;
     z-index: 1000;
 }
-.popup {
+div .div-popup {
     background: white;
     padding: 20px;
     border-radius: 5px;

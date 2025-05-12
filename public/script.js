@@ -1,5 +1,5 @@
 import { fetchTurmas, carregarDadosAlunos, carregarTurmas } from "./modules/formularioAluno.js";
-import { carregarDadosFormulario, enviarDadosFormulario, enviarBoletim } from "./modules/formularioBoletim.js";
+import { carregarDadosFormulario, enviarDadosFormulario, showOverlay, enviarBoletim } from "./modules/formularioBoletim.js";
 let dataTurmas = null;
 
 // Carrega as turmas ao carregar a página.
@@ -33,5 +33,6 @@ document.getElementById('btn-reset').addEventListener('click', function() {
 
 // Tela para envio do arquivo de boletim pro servidor
 document.getElementById('btn-cadastrar-turma').addEventListener('click', function() {
+    showOverlay();
     // enviarBoletim();
 });
