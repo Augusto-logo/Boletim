@@ -8,12 +8,23 @@
     <title>Formulário</title>
 </head>
 <body>
+    <dialog id="dialog-boletim">
+        <div class="div-btn-enviar">
+            <button id="btn-fechar-dialog">fechar</button>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" id="form-boletim">
+            <label for="boletim">Insira o boletim</label>
+            <input type="file" name="boletim" id="input-boletim" accept=".pdf">
+            <button type="submit" >Enviar arquivo</button>
+        </form>
+    </dialog>
     <main>
         <div class="div-cabeçalho">
             <h1>Formulário aluno</h1>
         </div>
         <div class="div-form">
-            <form id="form-aluno" action="" method="post" autocomplete="off">
+            <form id="form-aluno" method="post" autocomplete="off">
                 <div class="div-input">
                     <label for="select-turma">Turma</label>
                     <select name="turma" id="select-turma" >

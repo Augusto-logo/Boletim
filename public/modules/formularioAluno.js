@@ -1,6 +1,6 @@
 // Busca as turmas cadastradas no sistema.
 export async function fetchTurmas() {
-    const url = 'cacheTurmas.json';
+    const url = 'http://localhost:3000/fetch-turmas';
 
     try {
         const response = await fetch(url);
@@ -26,7 +26,6 @@ export async function carregarTurmas(jsonTurmas){
         });
     } catch (error) {
         console.error('Erro ao carregar as turmas da <.select-turma</>:', error);
-        
     }
 }
 
@@ -40,8 +39,8 @@ export function carregarDadosAlunos(jsonTurmas, turmaSelecionada) {
         selectAluno.innerHTML = '<option value="">Selecione uma turma</option>';
         return;
     }
-
     selectAluno.removeAttribute('disabled');
+    
     const listaAlunos = jsonTurmas.turmas.find(turma => turma.nomeTurma === turmaSelecionada).listaAlunos;
 
     listaAlunos.forEach(aluno => {

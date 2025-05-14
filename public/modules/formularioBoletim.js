@@ -29,25 +29,37 @@ export async function enviarDadosFormulario(dadosAluno) {
 }
 
 // Exibe o overlay e o pop-up para enviar o arquivo de boletim.
-export function showOverlay() {
-    const overlay = document.createElement('div');
-    overlay.className = 'div-overlay';
-    const popup = document.createElement('div');
-    popup.className = 'div-popup';
-
-    const btnClose = document.createElement('button');
-    btnClose.textContent = 'X';
-    btnClose.addEventListener('click', function() {
-        document.body.removeChild(overlay);
+export function mostrarPopup() {
+    const dialog = document.getElementById('dialog-boletim');
+    dialog.showModal();
+    const btnFechar = document.getElementById('btn-fechar-dialog');
+    btnFechar.addEventListener('click', function() {
+        dialog.close();
     });
-
-    popup.appendChild(btnClose);
-    overlay.appendChild(popup);
-    document.body.appendChild(overlay);
 }
 
 // Enviar o arquivo de Boletim da turma para o servidor.
-export function enviarBoletim() {
+export async function enviarBoletim() {
+    const formData = new FormData();
+    formData.append('arquivo', document.getElementById('input-boletim').files[0]);
+    // console.log(formData.get('arquivo'));
+    
+
+    try {
+        const response = await fetch('http://localhost:3000/upload', {
+            method: 'POST',
+            body: formData
+        });
+        console.log(response.status);
+    } catch (error) {
+        console.error('Erro ao enviar o arquivo:', error);
+    }
+    
+
+
+
+
+
     // // campos do arquivo
     // const file = document.createElement('input');
     // file.type = 'file';
