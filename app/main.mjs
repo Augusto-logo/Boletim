@@ -12,7 +12,7 @@ app.use(cors({
 
 // **ROTAS
 // Rota para enviar os dados das turmas registradas.
-app.get('/get-turmas', async (req, res) => {
+app.get('/fetch-turmas', async (req, res) => {
     const turmas = json.readFileSync('app/cacheTurmas.json', 'utf8');
     // const turmas = "teste";
     res.send(turmas);
@@ -23,9 +23,9 @@ app.post('/set-turmas', async (req, res) => {
 });
 
 // Rota para enviar os dados para o número de telefone
-app.post('/send-message', (req, res) => {
-    const { turma, nome, telefone } = req.body;
-    enviarMensagem(telefone, turma, nome)
+app.post('/enviar-dados', (req, res) => {
+    const { telefone, turma, aluno } = req.body;
+    enviarMensagem(telefone, turma, aluno)
 });
 
 // Starts do servidor

@@ -6,7 +6,6 @@ let dataTurmas = null;
 document.addEventListener('DOMContentLoaded', function() {
     (async() => {
         dataTurmas = await fetchTurmas();
-        console
         carregarTurmas(dataTurmas);
     })();
 });

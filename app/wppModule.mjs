@@ -19,6 +19,7 @@ export function iniciarAmbientWPP(){
 };
 
 export async function enviarMensagem (telefone, turma, nomeAluno){
+    console.log(telefone, turma, nomeAluno);
     const arquivo = `app/${turma}/${nomeAluno}.pdf`;
     const destino = telefone + '@c.us';
     const media = MessageMedia.fromFilePath(arquivo);

@@ -1,0 +1,16 @@
+2025/05/14-21:42:25.986 7ed4 Reusing MANIFEST C:\Users\Augusto Neto\Documents\GitHub\Boletim\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2025/05/14-21:42:25.987 7ed4 Recovering log #589
+2025/05/14-21:42:26.045 7ed4 Reusing old log C:\Users\Augusto Neto\Documents\GitHub\Boletim\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/000589.log 
+2025/05/14-21:42:26.045 7ed4 Delete type=2 #556
+2025/05/14-21:42:26.045 7ed4 Delete type=2 #595
+2025/05/14-21:42:27.437 7cac Level-0 table #601: started
+2025/05/14-21:42:27.445 7cac Level-0 table #601: 219088 bytes OK
+2025/05/14-21:42:27.447 7cac Delete type=0 #589
+2025/05/14-21:42:27.447 7cac Manual compaction at level-0 from '\x00$\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00%\x00\x00\x00' @ 0 : 0; will stop at '\x00$\x00\x00\x05' @ 1732687 : 1
+2025/05/14-21:42:27.447 7cac Compacting 1@0 + 0@1 files
+2025/05/14-21:42:27.459 7cac Generated table #602@0: 4670 keys, 87760 bytes
+2025/05/14-21:42:27.462 7cac Generated table #603@0: 784 keys, 42011 bytes
+2025/05/14-21:42:27.462 7cac Compacted 1@0 + 0@1 files => 129771 bytes
+2025/05/14-21:42:27.463 7cac compacted to: files[ 0 2 20 0 0 0 0 ]
+2025/05/14-21:42:27.463 7cac Delete type=2 #601
+2025/05/14-21:42:27.463 7cac Manual compaction at level-0 from '\x00$\x00\x00\x05' @ 1732687 : 1 .. '\x00%\x00\x00\x00' @ 0 : 0; will stop at (end)

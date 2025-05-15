@@ -4,7 +4,7 @@
   "description": "bot for ?",
   "main": "main.js",
   "scripts": {
-    "start": "nodemon server.js",
+    "start": "nodemon app/main.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
