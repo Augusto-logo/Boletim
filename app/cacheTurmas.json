@@ -1,21 +1,18 @@
 {
     "turmas":[
         {
-            "id":0,
             "nomeTurma":"I202",
             "listaAlunos":[
                 "Augusto", "João", "Maria", "Ana", "Pedro", "Lucas", "Fernanda", "Carla", "Roberto", "Juliana"
             ]
         },
         {
-            "id":1,
             "nomeTurma":"I203",
             "listaAlunos":[
                 "Carlos", "Mariana", "Ricardo", "Patrícia", "Sofia", "Gabriel", "Renata", "Eduardo", "Cláudia", "Felipe"
             ]
         },
         {
-            "id":2,
             "nomeTurma":"I204",
             "listaAlunos":[
                 "Bruno", "Tatiane", "Thiago", "Juliana", "André", "Larissa", "Vinícius", "Aline", "Rafael", "Bianca"
