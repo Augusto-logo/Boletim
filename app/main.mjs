@@ -1,7 +1,15 @@
 import { enviarMensagem, iniciarAmbientWPP } from './wppModule.mjs';
+import { cadastrarTurma, atualizarCacheTurmas } from './pdfModule.mjs';
 import json from 'fs';
 import express from 'express';
 import cors from "cors";
+import fs from 'fs';
+
+import multer from 'multer';
+const upload = multer({ 
+    dest: 'app/buffer/',
+ });
+
 
 const app = express();
 const port = 3000;
@@ -18,8 +26,21 @@ app.get('/fetch-turmas', async (req, res) => {
     res.send(turmas);
 });
 
-app.post('/set-turmas', async (req, res) => {
-    const turmas = req.body;
+app.post('/set-turmas', upload.single('boletim'), (req, res) => {
+    const bufferPdfTurma = fs.readFileSync(req.file.path);
+    console.log(req.file);
+    cadastrarTurma(bufferPdfTurma);
+    atualizarCacheTurmas();
+
+    fs.unlink(req.file.path, (err) => {
+        if (err) {
+            console.error(err);
+            return;
+        }
+        console.log('Arquivo temporário removido com sucesso.');
+    });
+    res.send('Arquivo recebido e processado com sucesso!');
+    
 });
 
 // Rota para enviar os dados para o número de telefone
@@ -30,6 +51,7 @@ app.post('/enviar-dados', (req, res) => {
 
 // Starts do servidor
 app.listen(port, () => {
-    iniciarAmbientWPP();
+    // iniciarAmbientWPP();
     console.log(`Servidor escutando em http://localhost:${port}`);
 });
+
