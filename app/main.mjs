@@ -15,15 +15,21 @@ const app = express();
 const port = 3000;
 app.use(express.json());
 app.use(cors({
-    origin: "*"
+    origin: "http://localhost:5502"
 }));
 
 // **ROTAS
 // Rota para enviar os dados das turmas registradas.
 app.get('/fetch-turmas', async (req, res) => {
-    const turmas = json.readFileSync('app/cacheTurmas.json', 'utf8');
+    try {
+        const turmas = json.readFileSync('app/cacheTurmas.json', 'utf8');
+        res.send(turmas);
+    } catch (error) {
+        res.status(500).send('Erro ao ler o arquivo de turmas.');
+        return;
+    }
     // const turmas = "teste";
-    res.send(turmas);
+    
 });
 
 app.post('/set-turmas', upload.single('boletim'), (req, res) => {
@@ -31,6 +37,7 @@ app.post('/set-turmas', upload.single('boletim'), (req, res) => {
     console.log(req.file);
     cadastrarTurma(bufferPdfTurma);
     atualizarCacheTurmas();
+
 
     fs.unlink(req.file.path, (err) => {
         if (err) {

@@ -1,5 +1,6 @@
 import { fetchTurmas, carregarDadosAlunos, carregarTurmas } from "./modules/formularioAluno.js";
 import { carregarDadosFormulario, enviarDadosFormulario, enviarBoletim, mostrarPopup } from "./modules/formularioBoletim.js";
+
 let dataTurmas = null;
 
 // Carrega as turmas ao carregar a página.

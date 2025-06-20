@@ -41,12 +41,12 @@ export function mostrarPopup() {
 // Enviar o arquivo de Boletim da turma para o servidor.
 export async function enviarBoletim() {
     const formData = new FormData();
-    formData.append('arquivo', document.getElementById('input-boletim').files[0]);
-    // console.log(formData.get('arquivo'));
+    formData.append('boletim', document.getElementById('input-boletim').files[0]);
+    console.log(formData.get('boletim'));
     
 
     try {
-        const response = await fetch('http://localhost:3000/upload', {
+        const response = await fetch('http://localhost:3000/set-turmas', {
             method: 'POST',
             body: formData
         });
