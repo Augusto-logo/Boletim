@@ -1,83 +1,86 @@
 # Fluxos e dados
 
+Este documento registra os fluxos arquiteturais em alto nível. Contratos completos de erros, retentativas, duplicidade de envio e estados de entrega serão especificados posteriormente.
+
 ## Papéis
 
 ### Administrador
 
-- Faz login com conta local.
-- Cadastra, desativa e redefine credenciais dos professores.
-- Mantém cursos, turmas e alunos.
-- Envia o PDF de origem, informa o período letivo e configura a política de retenção.
-- Confere o resultado do processamento e a conexão do WhatsApp.
+- Cadastra professores, nome de usuário, senha inicial, telefone e cursos autorizados.
+- Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
+- Edita dados do professor em interface própria/modal, desativa contas e administra cursos atribuídos.
+- Envia PDF em lote, acompanha processamento, confere e disponibiliza ou exclui o lote.
+- Configura e verifica a sessão institucional Neonize.
+- Lista, filtra, arquiva, restaura e exclui lotes conforme permissões.
 
 ### Professor
 
-- Faz login com credencial criada pelo administrador.
-- Cadastra ou atualiza seu número WhatsApp fixo no perfil.
-- Informa o número do responsável e seleciona/identifica turma, curso e aluno.
-- Confere o boletim antes de solicitar o envio.
-- Acompanha o resultado e limpa o formulário para o próximo envio.
+- Autentica com conta criada pelo administrador e troca a senha inicial antes de utilizar o restante do sistema.
+- Seleciona somente cursos atribuídos a seu perfil.
+- Seleciona curso, turma e aluno em controles dependentes com busca.
+- Informa o telefone brasileiro do responsável com DDD em seletor e número local.
+- Confere o boletim e os destinatários antes de solicitar envio.
 
 ### Responsável
 
-- Não faz login na primeira versão.
-- Recebe o PDF pelo WhatsApp após o professor confirmar o envio.
+- Não possui conta no MVP; recebe o boletim por WhatsApp.
 
-## Fluxo de cadastro e processamento do boletim
+## Fluxo arquitetural de cadastro de lote
 
-1. O administrador autentica-se e envia um PDF pelo navegador.
-2. O backend verifica autenticação, permissão, tamanho máximo, tipo real do arquivo e limites de páginas.
-3. O arquivo é colocado em área temporária privada. O nome enviado pelo cliente não é usado como caminho.
-4. O processador confere se o documento tem estrutura reconhecida e extrai os dados necessários.
-5. Aplica as regras definidas para as notas. Marcações são feitas apenas quando a nota e a regra puderem ser identificadas com segurança.
-6. O administrador recebe um resumo: turma/ano identificados, alunos, páginas, avisos e falhas. Se houver inconsistência, o arquivo não é publicado como pronto para envio.
-7. O PDF processado é salvo com identificador interno aleatório. O banco armazena metadados, estado, caminho interno controlado e prazo de exclusão.
-8. O sistema confirma a publicação após persistir arquivo e registro. A versão original é descartada por padrão, a menos que exista motivo operacional e regra de retenção aprovada para mantê-la.
+1. O administrador envia um PDF institucional padronizado, sem informar curso, turma ou período em campos separados.
+2. O Django verifica permissão, tamanho e tipo, grava o upload temporariamente e mantém a operação síncrona, impedindo upload concorrente.
+3. O processador confirma que o arquivo é um PDF legível, não escaneado no MVP, e que tem número par de páginas.
+4. O pypdf examina a primeira dupla de páginas e a última dupla. A primeira página da última dupla é a penúltima página do documento (`page_count - 2`, índice baseado em zero).
+5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema notifica o administrador de que o lote contém dados acadêmicos incompatíveis e **não persiste o lote nem os PDFs individuais**.
+6. Se os dados coincidirem, a primeira dupla é a referência acadêmica do lote. O processador percorre o arquivo de duas em duas páginas e extrai o nome de cada aluno da respectiva dupla.
+7. Todos os PDFs são produzidos em uma área temporária privada. Erro estrutural ou falha de extração impede publicação parcial e deve limpar os artefatos da operação.
+8. Depois de processar o lote completo, arquivos e metadados são persistidos como **pendentes de conferência**. O armazenamento é atômico do ponto de vista do produto: professores nunca enxergam estado parcial.
+9. A tela administrativa exibe curso/turma/período, contagens, lista de nomes, avisos e prévias dos três primeiros e três últimos PDFs; o administrador pode abrir outras prévias autenticadas.
+10. O administrador confirma o lote para disponibilizá-lo ou exclui o lote pendente permanentemente. Lotes pendentes não usam soft delete.
 
-**Regra essencial:** determinar como as notas são extraídas e quais valores/condições recebem marcação vermelha exige exemplos reais anonimizados e uma especificação da escola. Posição fixa de texto em páginas não é uma base durável se o modelo do PDF mudar. PDFs escaneados precisam ser detectados e tratados explicitamente; OCR pode errar nota ou aluno.
+Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o sistema institucional produz um lote de uma só turma. A amostragem visual e a conferência das extremidades são verificações, não uma prova formal sobre cada página intermediária.
 
-## Fluxo de envio pelo professor
+## Fluxo de substituição e período
 
-1. O professor autentica-se e escolhe turma/curso/aluno (ou usa um campo de busca controlado).
-2. O backend verifica que existe um boletim processado para o aluno e ano letivo selecionado.
-3. O professor informa o telefone do responsável e confirma o destinatário e aluno. Aplicar normalização internacional, por exemplo E.164, e validação de quantidade de dígitos; não assumir que qualquer texto é um telefone.
-4. O backend obtém do perfil do professor o seu número WhatsApp fixo. O cliente não pode substituir esse destino enviando outro valor no formulário.
-5. O backend cria um registro de solicitação com um envio individual para o responsável e outro para o professor. Cada tentativa tem estado próprio: aguardando, enviando, enviado ou falhou.
-6. O adaptador WhatsApp envia o mesmo PDF aos dois números, usando a conta institucional vinculada ao WhatsApp Web. A aplicação não depende de um WhatsApp logado no aparelho do professor.
-7. O backend registra os resultados. Se um destinatário falhar, isso não deve esconder o sucesso/falha do outro. O professor vê um estado compreensível e pode solicitar nova tentativa sem duplicar silenciosamente o envio já concluído.
-8. O formulário é limpo após confirmação explícita/ação do professor. Para reduzir erro humano, não limpar enquanto a solicitação ainda estiver sem resultado ou antes do professor ter chance de conferir o estado.
+- A identidade de um lote inclui curso, turma, ano letivo e período (1, 2 ou 3), além de versão.
+- Novo upload para a mesma combinação cria nova versão pendente; a vigente continua disponível até a nova versão ser revisada e confirmada.
+- Ao confirmar a nova versão, a versão vigente anterior é arquivada.
+- Lotes confirmados podem ser arquivados e restaurados. Exclusão permanente é separada, mostra contagem/escopo e exige confirmação explícita.
+- Um período mais recente pode gerar aviso não bloqueante para manter ou arquivar os anteriores. Exclusão permanente não é automática.
 
-O sistema não deve afirmar que uma mensagem foi entregue ao aparelho apenas porque a API local aceitou o pedido. Deve distinguir, na medida em que a biblioteca fornecer, pedido aceito, mensagem enviada e erro conhecido.
+## Fluxo de envio em alto nível
 
-## Fluxo de consulta/retorno do PDF
+1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos.
+2. O backend revalida autorização, existência do lote, estado disponibilizado e pertencimento do aluno ao curso permitido.
+3. O professor informa telefone brasileiro do responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional com `+55`.
+4. O backend obtém do perfil o número do professor; o navegador não escolhe nem substitui esse destinatário.
+5. O professor confere aluno, boletim, telefone do responsável e telefone do professor e confirma o pedido.
+6. Django busca o PDF autorizado e encaminha seus bytes e os dois destinos ao adaptador Neonize.
+7. O número institucional conectado envia o mesmo PDF ao responsável e ao número cadastrado do professor. Os resultados são registrados por destinatário.
 
-- A página pede um boletim por identificador de aluno/turma/ano.
-- O backend verifica login, papel e finalidade; retorna o arquivo processado somente se a autorização for válida.
-- Usar resposta de download/visualização com cabeçalhos que evitem cache compartilhado. Não revelar caminho do filesystem.
-- Para envio WhatsApp, fornecer ao adaptador um identificador de arquivo autorizado ou um fluxo interno controlado, não um caminho arbitrário recebido do navegador.
+Os detalhes de idempotência, timeouts, falha parcial, reenvio e resultado incerto não estão fechados aqui; serão especificados antes de implementar o fluxo de entrega.
 
-## Dados propostos
+## Dados principais
 
-| Registro | Dados essenciais | Observações |
-|---|---|---|
-| Usuário | identificador, login, hash de senha, papel, estado | Não salvar senha em texto. Desativar contas quando o professor sair. |
-| Professor | usuário associado, nome, número de destino | Número pode ser atualizado pelo professor e precisa ser confirmado. |
-| Aluno | identificador interno, nome, turma/curso/ano | Usar identificadores internos; limitar dados visíveis a cada papel. |
-| Boletim | aluno, período, estado, versão, referência privada ao arquivo, datas | Não colocar nome do aluno no nome físico do arquivo. |
-| Envio | professor, boletim, data e estados por destinatário | Registrar o mínimo necessário para auditoria e diagnóstico. |
-| Auditoria | ator, ação, registro afetado, horário e resultado | Não registrar conteúdo do PDF, senha, token ou telefone completo sem necessidade. |
+| Registro | Responsabilidade |
+|---|---|
+| Usuário | Credenciais, papel, estado ativo e obrigação de trocar a senha inicial. |
+| Professor | Perfil de usuário e telefone WhatsApp que recebe a cópia; relação com um ou mais cursos. |
+| Curso | Unidade extraída dos boletins e usada para filtrar autorização. |
+| Turma | Agrupamento extraído associado a curso e período letivo. |
+| Aluno | Identidade interna e nome extraído; duplicidades na mesma turma exigem complemento de exibição escolhido na revisão. |
+| Lote | Curso, turma, ano/período, versão, estado, contagens, datas e vínculo à origem enquanto necessária. |
+| Boletim individual | Aluno associado, nome físico, caminho privado e estado/versão do arquivo de duas páginas. |
+| Solicitação de envio | Professor, boletim selecionado, data e estado geral. |
+| Destinatário de envio | Número e resultado de cada envio: responsável ou professor. |
+| Auditoria | Ator, ação administrativa, entidade, horário e resultado, sem conteúdo do PDF ou segredo. |
 
-## Retenção e exclusão
+## Hierarquia de armazenamento
 
-Definir prazo por período letivo e finalidade antes de produção. Ao expirar, excluir o PDF e os dados identificadores associados, considerando também cópias de segurança e logs. Definir se o registro de envio pode ser mantido de forma minimizada após a exclusão do PDF. O prazo deve ser validado com a escola e com quem responde por privacidade/compliance; não inferir prazo legal.
+```text
+<private-volume>/
+  <curso-sanitizado>/<ano>/<periodo>/<turma-sanitizada>/
+    <uuid>.<nome-aluno-sanitizado>.pdf
+```
 
-## Falhas que precisam de resposta visível
-
-- PDF inválido, protegido por senha, escaneado ou de formato inesperado.
-- Extração de aluno/turma/nota ambígua.
-- PDF já cadastrado ou versão incompatível.
-- Sessão WhatsApp desconectada ou QR code necessário.
-- Falha de rede, erro de destinatário ou envio parcial (só um dos dois destinos).
-- Falha de banco/armazenamento ou espaço em disco insuficiente.
-
-Cada falha deve preservar estado suficiente para o administrador diagnosticar sem expor dados escolares desnecessariamente.
+Banco é a fonte oficial do vínculo; nomes de arquivos nunca são recebidos como caminho confiável do navegador. O arquivo enviado ao WhatsApp usa nome legível sem prefixo UUID. Matrícula não é usada como dado do domínio ou nome do arquivo. Cursos/turmas são sanitizados para uso em diretórios. Arquivos permanecem inacessíveis por URL estática.

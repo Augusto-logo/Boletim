@@ -1,0 +1,56 @@
+# Estratégia de testes
+
+## Ferramentas
+
+- `pytest` e `pytest-django` como runner principal.
+- Testes de unidade para parser pypdf, extração de curso/turma/período/nome, organização dos arquivos, normalização de telefone e regras de versão/estado.
+- Testes de integração Django para autenticação, autorização por curso, upload, lote atômico, revisão, prévia protegida, arquivamento, restauração e exclusão.
+- Adaptador/client Neonize falso em testes; CI não usa conta real nem envia mensagens reais.
+- Testes de interface/API interna do adaptador com responses determinísticas sem sessão conectada real.
+
+## Fixtures PDF
+
+- PDFs sintéticos pequenos gerados para cobrir 2+ páginas por aluno, layout esperado e casos inválidos.
+- PDF real de exemplo pode ser usado apenas localmente, sem versionar; nunca exigir que CI ou outro desenvolvedor tenha acesso a dados pessoais.
+- Não incluir nomes, notas ou telefones reais em logs de teste, snapshots ou artefatos CI.
+
+## Casos centrais
+
+### Parser e lote
+
+- número par/ímpar de páginas;
+- leitura de primeira e penúltima páginas como início da última dupla;
+- comparação de curso, turma, ano/período das extremidades;
+- divergência: notificação, sem persistência;
+- extração de nomes em cada primeira página de dupla;
+- nome ausente: falha sem lote parcial;
+- nome Unicode/acento e sanitização de caminho;
+- duplicidade de nome e complemento de exibição;
+- lote de uma turma/curso/período;
+- curso/turma/período válido, período 1–3;
+- falha após gerar alguns arquivos: cleanup e rollback compensatório;
+- reenvio como nova versão, manter vigente até confirmação, arquivar anterior ao confirmar.
+
+### Autenticação e autorização
+
+- professor sem cursos não acessa recursos;
+- professor de um curso não enumera/abre IDs de outro curso;
+- lote pendente/arquivado não aparece nem é enviável;
+- usuário inativo não opera;
+- troca obrigatória de senha bloqueia demais views;
+- endpoints JSON e prévias autenticados/autorizados.
+
+### Envio
+
+- confirma origem do número do professor no backend;
+- validação/normalização de telefone brasileiro;
+- request Neonize recebe bytes e destinos autorizados, não caminho;
+- resultados isolados por destinatário e simulações de timeout/resultado incerto a detalhar em especificação de entrega posterior.
+
+## Verificações de implantação
+
+- `manage.py check --deploy` em configuração de produção.
+- Compose healthchecks e dependências prontas.
+- Nginx serve estáticos e encaminha HTTPS; volume de PDF não tem rota pública.
+- `.env` e sessão WhatsApp não aparecem em imagem ou logs.
+- Teste manual de pareamento e envio de prova é separado de CI e requer confirmação do administrador.

@@ -1,86 +1,51 @@
-# Decisões propostas e pontos em aberto
+# Decisões e pendências
 
-Este documento separa o que já foi informado pelo usuário, o que está recomendado e o que ainda precisa ser decidido. As recomendações não significam que a implementação atual do repositório já tenha esses recursos.
+## Acordado para a arquitetura inicial
 
-## Decisões orientadoras recebidas
+- **Backend principal:** Django/Python, monólito modular.
+- **Apps:** `accounts`, `academics`, `report_cards`, `deliveries`.
+- **Persistência:** PostgreSQL para metadados; volume privado para PDFs.
+- **PDF:** pypdf, duas páginas por aluno, sem OCR no MVP; matrícula ignorada.
+- **Frontend:** Django templates, JavaScript vanilla e CSS vanilla; sem Vite/SPA/Expo.
+- **Autenticação:** contas locais, papel admin/professor, sessão Django, troca obrigatória de senha inicial, 30 minutos de inatividade.
+- **Autorização:** professor limitado aos cursos atribuídos pelo administrador.
+- **WhatsApp:** Neonize em container separado; FastAPI/Pydantic como interface privada; pareamento por código; uma conta institucional remetente.
+- **Deploy:** Docker Compose, Docker Desktop + WSL2 no host Windows; Nginx único ponto de entrada LAN; Django/Gunicorn, PostgreSQL e Neonize não expostos diretamente.
+- **Processamento:** upload síncrono/serializado, sem Celery/Redis no MVP.
+- **Segurança:** HTTPS com certificado confiável nos dispositivos; `.env` local; BitLocker recomendado se disponível; backups fora do MVP.
+- **Testes:** pytest/pytest-django, PDFs sintéticos em CI, adaptador Neonize falso.
 
-- Sistema usado apenas na rede privada da escola, com página web para computador e celular.
-- Administrador cadastra professores e boletins.
-- Professor inicia o envio usando dados do aluno e o telefone do responsável.
-- Cada operação deve enviar o PDF tanto ao responsável quanto ao número WhatsApp fixo do professor.
-- O professor usa credenciais locais na primeira versão.
-- A preferência inicial de integração é WhatsApp Web, sem excluir comparar alternativas.
-- Host inicial ainda não definido.
+## Regras arquiteturais do lote
 
-## Recomendações
+- Curso, turma e ano/período são extraídos do PDF, não digitados pelo administrador.
+- Primeira e última duplas são usadas para comparar metadados acadêmicos. A primeira dupla fornece a referência do lote.
+- Divergência entre extremidades notifica o administrador e impede qualquer persistência do lote e dos PDFs individuais.
+- Nome de cada aluno é extraído ao separar o respectivo par de páginas. Falha de extração ou erro estrutural impede lote parcial.
+- Lote válido é persistido pendente de conferência; professores não o veem até confirmação administrativa.
+- Conferência mostra curso/turma/período, contagens, lista, avisos e amostras (três primeiros e três últimos), com abertura autenticada de outras prévias.
+- Excluir lote pendente é exclusão física/lógica definitiva, sem soft delete.
+- Lotes confirmados podem ser arquivados/restaurados; hard delete é separado e pede confirmação do escopo.
+- Uma versão nova não substitui a vigente antes de conferência; ao confirmar, versão anterior é arquivada.
+- Caminho de armazenamento usa curso/ano/período/turma e `<UUID>.<nome>.pdf`; WhatsApp recebe nome legível sem UUID. Matrícula não é usada.
 
-| Tema | Recomendação | Impacto/justificativa |
-|---|---|---|
-| Backend | Django em Python | Reúne autenticação, permissões, sessões, formulários e admin num único projeto. Reduz o número de sistemas a manter. |
-| FastAPI | Não usar como padrão desta primeira versão | Excelente para API-first, mas será necessário implementar ou integrar autenticação e painel administrativo. Reavaliar se clientes separados ou API externa se tornarem prioridade. |
-| Interface | Web responsiva servida no mesmo host/origem | Acessível no navegador mobile pela LAN, sem distribuição de app e sem API pública/CORS desnecessária. |
-| App Expo | Adiar | Formulário único não justifica o custo de builds e distribuição, salvo requisito de recursos nativos/offline. |
-| Banco | PostgreSQL | Guarda metadados, usuários, estados e auditoria; permite o banco ser o registro consistente das operações. |
-| PDFs | Filesystem privado persistente | Adequado para um único host e evita inflar/acoplar o banco. Exige backup conjunto, proteção de volume e acesso autenticado. |
-| Processamento | Validar e transformar antes de publicar o arquivo | Impede boletim parcialmente processado de aparecer como disponível. Versão original só deve ser mantida se houver necessidade e política definida. |
-| WhatsApp | Adaptador Node.js isolado usando `whatsapp-web.js`, apenas para piloto/teste | Compatível com preferência, mas não oficial; sessão local, dependência de Internet, fragilidade e risco de bloqueio. Não tratar como entrega garantida. |
-| Deploy | Docker Compose num host; Make como conveniência | Reprodutibilidade e serviços locais. Make não substitui instalação segura, permissões, backup, monitoramento ou suporte aos sistemas operacionais. |
-| Fila de tarefas | Não adicionar Celery/Redis antes de medir, mas criar estado durável para cada envio | Worker/Redis aumentam serviços. Se processamento ou envio bloquear requisições, ou forem necessários retries confiáveis, adicionar worker e broker explicitamente. |
+## ADRs
 
-## WhatsApp Web versus Cloud API
+- [ADR-0001 — Monólito Django com integração WhatsApp isolada](adr/0001-monolito-django-com-adaptador-whatsapp.md)
+- [ADR-0002 — Processamento síncrono sem fila no MVP](adr/0002-processamento-sincrono-sem-fila-no-mvp.md)
+- [ADR-0003 — Arquivos PDF em volume privado](adr/0003-pdfs-em-volume-privado.md)
 
-### WhatsApp Web (`whatsapp-web.js`)
+## Adiados deliberadamente
 
-- **Vantagens:** familiar para prototipagem; reaproveita um número pareado por QR code; envio de arquivo pode ser controlado pelo servidor.
-- **Custos e riscos:** projeto de terceiros e não oficial; usa internals do WhatsApp Web; sessão precisa persistir; navegador/WhatsApp podem exigir novo pareamento ou mudar comportamento; a própria biblioteca não garante evitar bloqueio de conta. Uma indisponibilidade da integração interrompe a entrega.
-- **Separação recomendada:** conta institucional controlada pela escola, não a conta pessoal do professor. O envio duplo significa que a conta institucional manda o mesmo boletim ao responsável e ao número fixo do professor.
-- **Limite de rede:** interface fica na LAN, mas o host precisa de acesso externo ao WhatsApp. Portanto, o sistema não é totalmente offline nem estritamente isolado da Internet.
+- Celery/Redis se desempenho, volume ou necessidade de recuperação de tarefas justificar.
+- OCR para boletins escaneados.
+- Destaque de notas; regras acadêmicas e célula-alvo ainda não fazem parte do MVP.
+- Backup/restore, frequência, destino e retenção.
+- Política definitiva de retenção de documentos escolares e histórico.
+- SSO/LDAP/AD e integração com sistemas institucionais.
+- Contratos finais de falha parcial, retry, idempotência, resultado incerto e confirmação de entrega/leitura WhatsApp.
+- Limites numéricos de upload/timeouts, após medir documentos representativos.
+- Contrato final de endpoints entre Django e Neonize e estratégia de autenticação interna.
 
-### WhatsApp Business Platform / Cloud API
+## Risco/limite conhecido
 
-- **Vantagens:** integração oficial, interface documentada e melhor base para um serviço de entrega mantido.
-- **Custos e riscos:** exige configuração de ativos/conta de negócio, tokens, webhooks e conectividade externa. Aplicam-se termos, regras de mensagens e obrigações da plataforma; há processamento pela Meta e possíveis custos/limites que devem ser verificados no momento da implantação.
-
-### Recomendação prática
-
-Não investir muito no acoplamento ao WhatsApp Web antes de confirmar que a escola aceita esse risco. Construir uma pequena interface interna de entrega (por exemplo, `send(document_id, recipients)` e `health()`), com o adaptador isolado, permite trocar a implementação. Para uso crítico ou institucional, fazer prova de conceito e avaliação formal da Cloud API antes de decidir.
-
-## PDF e marcações
-
-A escolha da biblioteca depende de como os boletins são produzidos. Antes da implementação, obter amostras anonimizadas de cada formato e confirmar:
-
-1. O PDF tem texto selecionável ou é digitalização?
-2. Onde aparecem aluno, turma, curso, período e notas?
-3. O que significa “nota a partir de certos parâmetros”: limite inferior, faixa, disciplina específica ou outra regra?
-4. A marcação deve ser um retângulo/comentário vermelho por cima do texto, ou uma alteração do conteúdo visual?
-5. Como tratar boletins com nota ausente, recuperação, conceito ou mudança no layout?
-
-O processamento precisa reconhecer o formato e falhar de modo seguro se não reconhecer. Não enviar um arquivo alterado com aluno errado ou marcação incerta. OCR deve ser uma decisão consciente, pois acrescenta custo e risco de erro.
-
-## Segurança e privacidade
-
-- O fato de o site estar na LAN não autentica os usuários e não impede acesso por dispositivo comprometido na rede.
-- Criptografia de disco protege contra exposição de mídia desligada, não contra acesso a um host aberto. Backups devem ser protegidos e a restauração testada.
-- PDF com senha não substitui controle de autorização, armazenamento privado e chaves bem geridas.
-- Definir prazo de retenção, acesso a boletins, política de consentimento/aviso ao responsável, auditoria e procedimento de exclusão antes do uso real.
-- Não assumir que a rede interna pode acessar WhatsApp sem regras de firewall, proxy ou DNS adicionais.
-
-## Decisões ainda necessárias antes de produção
-
-1. **Host e sistema operacional:** servidor Linux dedicado, VM ou PC do administrador? Deve ficar ligado 24/7? Há Windows a suportar?
-2. **Conta WhatsApp:** número institucional separado? Quem será responsável pelo aparelho/SIM e pelo pareamento? A escola aceita o risco de ferramenta não oficial?
-3. **Critério das marcações:** quais notas devem ser destacadas e em que posição/formatos?
-4. **PDFs:** quantos por ano, tamanho/páginas máximos, modelos diferentes e presença de documentos digitalizados?
-5. **Política de dados:** por quanto tempo manter PDF, dados escolares, número do responsável e histórico de envio? Quem autoriza a operação e a comunicação ao responsável?
-6. **Identidade da escola:** existe LDAP, Active Directory, SSO ou diretório institucional documentado para integração futura?
-7. **Operação:** quem fará backups, atualizações, restauração, troca de senha e re-pareamento do WhatsApp?
-8. **Entrega:** precisa de confirmação de leitura/entrega ou basta registrar que a plataforma aceitou o envio? Como agir se apenas um dos dois números receber?
-
-## Referências primárias
-
-- [Django autenticação](https://docs.djangoproject.com/en/6.0/topics/auth/default/) e [Django admin](https://docs.djangoproject.com/en/6.0/ref/contrib/admin/)
-- [FastAPI recursos](https://fastapi.tiangolo.com/features/) e [segurança](https://fastapi.tiangolo.com/tutorial/security/)
-- [`whatsapp-web.js` projeto](https://github.com/wwebjs/whatsapp-web.js) e [autenticação](https://wwebjs.dev/guide/creating-your-bot/authentication.html)
-- [WhatsApp Cloud API](https://developers.facebook.com/docs/whatsapp/cloud-api/), [configuração inicial](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started) e [termos da Business Platform](https://www.whatsapp.com/legal/WhatsApp-Terms-for-WhatsApp-Business-Platform)
-- [Django storage](https://docs.djangoproject.com/en/6.0/topics/files/), [PostgreSQL criptografia](https://www.postgresql.org/docs/current/encryption-options.html)
-- [Docker Compose em produção](https://docs.docker.com/compose/how-tos/production/) e [Expo Web](https://docs.expo.dev/workflow/web/)
+Neonize é cliente não oficial. A separação por interface interna reduz acoplamento, mas não torna a conexão oficial nem elimina mudanças de protocolo, desconexão, necessidade de pareamento ou riscos de conta. O host depende de Internet para WhatsApp.

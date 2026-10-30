@@ -1,22 +1,29 @@
-# Proposta do sistema de boletins
+# Documentação de arquitetura — sistema de boletins
 
-Este diretório organiza uma proposta de arquitetura e os fluxos para um sistema interno de cadastro, processamento e envio de boletins escolares.
+Este diretório descreve a arquitetura inicial acordada para o sistema. Os documentos são orientação para futuras tarefas de implementação; não indicam que essas capacidades já existam no código.
 
 ## Documentos
 
-- [Visão de arquitetura](arquitetura.md) — módulos, tecnologias recomendadas e como se comunicam.
-- [Fluxos e dados](fluxos-e-dados.md) — o que acontece no cadastro, processamento, consulta e envio.
-- [Segurança e operação](seguranca-e-operacao.md) — autenticação, proteção dos PDFs, instalação, execução e recuperação.
-- [Decisões e alternativas](decisoes.md) — escolhas propostas, impactos e decisões ainda em aberto.
+- [Arquitetura geral](arquitetura.md) — topologia, tecnologias e responsabilidades.
+- [Estrutura do Django](estrutura-django.md) — apps, modelos e limites internos.
+- [Fluxos e dados](fluxos-e-dados.md) — atores, cadastro de lotes, seleção e envio em alto nível.
+- [Frontend](frontend.md) — Django templates, CSS vanilla, formulários e comportamento responsivo.
+- [Processamento de PDFs](pdfs.md) — extração, separação, armazenamento, conferência e biblioteca.
+- [Integração Neonize](integracao-neonize.md) — container, interface interna, pareamento e envio.
+- [Autenticação e autorização](autenticacao-autorizacao.md) — contas, sessões, papéis e escopo por curso.
+- [Testes](testes.md) — estratégia automatizada e dados de teste.
+- [Implantação e operação](implantacao.md) — Docker Desktop/WSL2, Compose, Nginx, HTTPS e limitações do MVP.
+- [Decisões e pendências](decisoes.md) — resumo do acordado e assuntos intencionalmente adiados.
+- [ADRs](adr/) — decisões arquiteturais difíceis de reverter e respectivas justificativas.
 
-## Resumo da recomendação
+## Resumo executivo
 
-Para a primeira versão, recomenda-se uma aplicação web responsiva e monolítica em **Django**, com **PostgreSQL** para contas e metadados, e PDFs em um diretório privado e persistente no servidor. O Django atende páginas, autenticação, permissões e operações administrativas. O PDF deve ser validado e anotado no servidor antes de ficar disponível para envio.
+O MVP será um monólito modular em **Django/Python**, com **PostgreSQL** como fonte oficial de dados e **pypdf** para extrair metadados e separar PDFs em duplas de páginas. A interface será feita com **Django templates, JavaScript vanilla e CSS vanilla**, sem SPA, Vite ou Pydantic no backend principal.
 
-Como a preferência informada é usar WhatsApp Web, a integração deve ficar isolada em um adaptador **Node.js com `whatsapp-web.js`**, acessível apenas pela aplicação e persistido em volume próprio. Essa opção é não oficial, depende de uma sessão ativa do WhatsApp Web e tem risco de interrupção ou bloqueio. Não deve ser tratada como integração garantida. A opção oficial é a WhatsApp Business Platform/Cloud API, que traz configuração e políticas comerciais próprias.
+A integração WhatsApp usará **Neonize** em um container Python separado, com uma pequena interface **FastAPI/Pydantic** privada na rede Docker. A topologia também contém Nginx e PostgreSQL. Apenas o Nginx será publicado na LAN; o uso inicial é Docker Desktop com WSL2 em host Windows.
 
-O sistema web pode ser servido pela LAN e usado pelo navegador do computador ou celular. Para um formulário único, um aplicativo Expo não é necessário inicialmente. Docker Compose pode padronizar a execução em um único host; `make` pode oferecer atalhos de instalação, inicialização, status, backup e parada, mas não substitui segurança nem plano de recuperação.
+Não haverá Celery, Redis, OCR nem automação de backup no MVP. As importações serão síncronas e serializadas. O sistema não publicará PDFs aos professores até a revisão explícita do administrador.
 
-## Escopo desta proposta
+## Estado e escopo
 
-Os documentos descrevem uma arquitetura sugerida, não funcionalidades já implementadas. Algumas regras de negócio precisam ser confirmadas antes do desenvolvimento, principalmente os critérios para marcar notas, o formato dos PDFs, a retenção dos arquivos e o modelo da conta WhatsApp.
+Estas decisões descrevem planejamento inicial. Detalhes de mensagens de erro, confirmação de leitura, idempotência, reenvio, retentativas e recuperação de resultados ambíguos serão definidos em especificações posteriores, antes de implementar esses comportamentos.

@@ -1,109 +1,109 @@
-# Visão de arquitetura
+# Arquitetura geral
 
 ## Objetivo
 
-Permitir que um administrador cadastre professores e boletins; que o sistema processe os PDFs; e que um professor autenticado localize o boletim de um aluno e solicite seu envio ao WhatsApp do responsável e ao número de WhatsApp cadastrado no perfil do professor.
+Permitir que administradores cadastrem professores e boletins em lote; que o sistema extraia curso, turma, período e nomes, separe cada boletim individual em duas páginas e armazene os dados; e que professores autorizados selecionem um boletim e solicitem seu envio pelo WhatsApp ao responsável e ao próprio número de WhatsApp cadastrado.
 
-O sistema não terá uma conta ou painel para responsáveis na primeira versão. O responsável é destinatário, não usuário do serviço.
+Responsáveis não têm conta ou painel no MVP: são destinatários. A interface de professores funciona em navegadores desktop e mobile dentro da LAN.
 
-## Arquitetura recomendada para a primeira versão
+## Decisões principais
+
+- Aplicação principal: monólito modular **Django / Python**.
+- Persistência de dados relacionais: **PostgreSQL**.
+- Documentos: arquivos em volume privado persistente, organizados por curso/ano/período/turma e com nome físico `<UUID>.<nome-do-aluno>.pdf`.
+- PDFs: **pypdf**, sem OCR no MVP.
+- Interface: **Django templates + JavaScript vanilla + CSS vanilla**.
+- WhatsApp: **Neonize**, executado em container separado; interface privada do adaptador feita com **FastAPI e Pydantic**.
+- Entrada web: **Nginx**, único serviço publicado na LAN, servindo HTTPS e encaminhando para Gunicorn/Django.
+- Execução inicial: **Docker Compose**, Docker Desktop e WSL2 no host Windows.
+- Sem Celery, Redis, Vite, frontend SPA, Pydantic no backend Django, OCR ou backups automatizados no MVP.
+
+## Topologia
 
 ```text
-Navegador (computador ou celular, dentro da LAN)
-                 │ HTTPS
-                 ▼
-┌──────────────────────────────────────────┐
-│ Aplicação Django                         │
-│ páginas responsivas, login, permissões,   │
-│ cadastro, processamento e API interna     │
-└────────────┬─────────────────┬───────────┘
-             │                 │
-             ▼                 ▼
-      PostgreSQL         Diretório privado
-      contas e dados     PDFs processados
-             │
-             └──── pedido de entrega ───────► Adaptador Node.js
-                                               whatsapp-web.js
-                                                       │ Internet
-                                                       ▼
-                                               WhatsApp Web
+Navegador desktop/mobile na LAN
+              │ HTTPS
+              ▼
+        ┌────────────┐       volume static
+        │   Nginx    │◄──────────────────────┐
+        │ TLS / proxy│                       │
+        └─────┬──────┘                       │
+              │ rede Docker interna          │
+              ▼                              │
+        ┌────────────┐     ┌──────────────┐   │
+        │ Django     │────►│ PostgreSQL   │   │
+        │ Gunicorn   │     │ metadados    │   │
+        └──┬─────┬───┘     └──────────────┘   │
+           │     │                            │
+           │     └── volume privado de PDFs   │
+           │                                  │
+           │ HTTP interno: bytes + destinos   │
+           ▼                                  │
+   ┌─────────────────┐                       │
+   │ FastAPI adapter  │                       │
+   │ Neonize          │── Internet ──► WhatsApp
+   └────────┬────────┘
+            └── volume privado da sessão
 ```
 
-O adaptador WhatsApp é separado porque `whatsapp-web.js` é uma biblioteca do ecossistema Node.js. A aplicação Django pode conversar com ele por uma interface HTTP interna, não exposta à LAN. Essa separação evita misturar sessão de navegador/WhatsApp com regras escolares e facilita trocar o adaptador por uma integração oficial futuramente.
+Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `whatsapp` (FastAPI/Neonize). O Nginx é o único com porta publicada no host. Banco e adaptador não publicam portas. Os volumes de banco, PDFs, estáticos coletados e sessão WhatsApp têm finalidades e permissões separadas.
 
-## Módulos e responsabilidades
+## Responsabilidades
 
-### 1. Aplicação web e backend — Django (Python)
+### Nginx
 
-- Serve a página web responsiva usada por administradores e professores.
-- Implementa login, sessões, papéis e permissões.
-- Oferece uma área administrativa para professores, turmas, alunos e boletins.
-- Recebe PDFs, valida o formato e executa as regras de processamento.
-- Fornece arquivos apenas após autenticação e autorização, nunca por URL pública de diretório.
-- Registra pedidos de envio e resultados por destinatário.
+- Ponto de entrada para a LAN.
+- Termina HTTPS e encaminha requisições para Django/Gunicorn.
+- Serve arquivos estáticos coletados do Django.
+- Aplica limites de request body e timeouts compatíveis com uma importação síncrona; os valores concretos serão configurados e medidos durante a implementação.
+- Não serve diretórios de documentos escolares.
 
-**Por que Django:** o problema é predominantemente um sistema interno de cadastro, autenticação, formulários e administração. Django já oferece autenticação, autorização, sessões e um painel administrativo adequado para operações internas. O painel é útil para o administrador, mas a tela do professor deve ser uma página própria e simples.
+### Django / Gunicorn
 
-**Quando FastAPI seria melhor:** se o projeto fosse principalmente uma API para vários clientes independentes, ou se já houvesse um plano explícito para autenticação, painel administrativo e frontend separados. FastAPI oferece validação, documentação OpenAPI e componentes de segurança, mas não equivale a um sistema de usuários e painel administrativo pronto. Neste caso, escolher FastAPI tende a significar construir mais peças.
+- Templates web, autenticação, sessão, CSRF, autorização e páginas administrativas/de professor.
+- Cadastro/edição de contas e atribuição de professores a cursos.
+- Recepção e validação do PDF, extração, separação, metadados e revisão de lotes.
+- Persistência de dados no PostgreSQL e PDFs no volume privado.
+- Endpoints JSON internos da mesma origem para alimentar selects e busca, protegidos pela sessão e pelas permissões.
+- Pré-visualização/download autenticado dos PDFs.
+- Registros de solicitações e resultados de entrega.
+- Chamada da interface privada do container Neonize.
 
-### 2. Banco de dados — PostgreSQL
+### PostgreSQL
 
-Guardar no banco os registros e relações necessários, por exemplo:
+Fonte oficial para contas, cursos, turmas, alunos, lotes, versões, estados, destinos de professor, solicitações e resultados de envio. JSON no navegador é apenas uma representação de leitura derivada do banco.
 
-- usuário, papel e estado da conta;
-- professor e número de destino do professor;
-- turma, curso, ano letivo e aluno;
-- metadados do boletim, versão processada, estado e prazo de retenção;
-- solicitações e tentativas de envio, com resultado de cada destinatário;
-- trilha mínima de auditoria.
+### Volume de PDFs
 
-O PDF não precisa ficar dentro do PostgreSQL. Guardar arquivos grandes no banco é possível, mas vincula o crescimento e a recuperação dos documentos aos backups do banco. Para um servidor único, um volume privado e persistente é mais simples.
+Armazena somente arquivos fora de diretórios públicos. A estrutura lógica/física inicial é `curso/ano/período/turma/<UUID>.<nome-sanitizado>.pdf`. O UUID previne colisão; o nome entregue ao WhatsApp omite o UUID. Não usar matrícula. Toda leitura passa por autorização no Django.
 
-### 3. Arquivos — armazenamento privado no host
+### Adaptador WhatsApp
 
-Usar uma pasta/volume de dados fora do código da aplicação e fora da pasta estática servida ao navegador. Gerar nomes internos aleatórios (não nomes de alunos) e manter o vínculo com aluno/turma somente nos metadados do banco.
+Processo Python independente que mantém uma única sessão Neonize. Expõe somente uma interface FastAPI na rede Docker interna, valida requests com modelos Pydantic e envia documentos recebidos do Django. Não acessa PostgreSQL nem monta o volume de PDFs.
 
-Os PDFs devem ser lidos por uma rota autenticada que confirme o papel e a autorização antes de devolvê-los. A pasta não deve ser compartilhada diretamente como site, nem montada em diretório público.
+## Forma de comunicação e execução
 
-### 4. Processamento de PDFs — Python
+- Navegador ⇄ Nginx ⇄ Django: HTTPS na LAN; Django templates são servidos na mesma origem.
+- Django ⇄ PostgreSQL: rede interna Compose.
+- Django ⇄ adaptador Neonize: HTTP privado na rede Compose, com segredo entre serviços. O pedido inclui bytes do PDF e destinos já validados; não inclui caminho arbitrário de arquivo.
+- Adaptador Neonize ⇄ WhatsApp: conexão de saída à Internet.
+- Upload e processamento do PDF: síncronos e um por vez no MVP. A interface impede outra submissão enquanto aguarda a resposta.
+- Envio: síncrono no MVP; serializado pela sessão única do Neonize. Os resultados e as regras de timeout/retentativa serão detalhados em uma especificação posterior.
 
-O processamento fica no backend Python: receber em arquivo temporário, validar, interpretar o conteúdo esperado, aplicar marcações e só então guardar a versão aprovada como documento disponível.
+## Tecnologias avaliadas e não escolhidas para o MVP
 
-A biblioteca precisa ser escolhida após testes com PDFs reais anonimizados. PDFs com texto selecionável podem permitir extração e localização de notas; PDFs digitalizados como imagem podem exigir OCR e gerar erros adicionais. A regra de marcação deve ser configurável e testável, não inferida por heurísticas frágeis.
+- **FastAPI como backend principal:** não escolhido; Django fornece a integração mais direta de páginas, sessões, usuários e administração. FastAPI é usado apenas na interface interna do adaptador WhatsApp.
+- **Pydantic no backend Django:** não é necessário enquanto Django Forms/validação nativa e templates servirem o frontend. Pydantic valida a interface do processo Neonize.
+- **Node.js/`whatsapp-web.js`:** não será usado. A biblioteca escolhida é Neonize, em Python.
+- **Vite/React/Expo:** não usados para o formulário web simples.
+- **Celery/Redis:** adiados; o volume esperado é baixo e o usuário prefere aguardar as operações síncronas.
+- **OCR:** adiado até que um PDF escaneado se torne requisito.
+- **Object storage:** desnecessário no host único inicial; reavaliar se topologia ou volume crescer.
 
-Para a primeira versão, processar a carga durante a requisição pode bastar se os documentos forem pequenos e rápidos. Se OCR, conversão ou arquivos grandes fizerem a operação demorar, introduzir um worker e estados de processamento em uma fase posterior.
+## Referências técnicas
 
-### 5. Integração WhatsApp — adaptador Node.js
-
-Com a opção escolhida pelo usuário, o adaptador usa `whatsapp-web.js` para manter uma sessão vinculada a uma conta WhatsApp da escola e enviar o PDF a dois destinos. A sessão e os dados locais de autenticação exigem volume persistente protegido. A aplicação deve exibir estado de conectado/desconectado e permitir reautenticação administrativa.
-
-O adaptador recebe solicitações somente pela rede interna de containers, autenticadas por segredo e limitadas a enviar um arquivo autorizado para números validados. Não deve aceitar chamadas arbitrárias da LAN nem buscar arquivos por caminhos enviados pelo navegador.
-
-**Atenção:** `whatsapp-web.js` não é uma API oficial da Meta. Usa detalhes do WhatsApp Web, pode parar de funcionar e declara não garantir que uma conta não será bloqueada. Se a entrega de boletins for um serviço crítico, avaliar a WhatsApp Business Platform/Cloud API antes de produção.
-
-### 6. Frontend — página web responsiva
-
-Começar com páginas Django responsivas (HTML/CSS e JavaScript pequeno, se necessário). Assim, o mesmo endereço funciona em computador e navegador do celular; não é necessário distribuir um aplicativo nem manter dois clientes.
-
-Evitar guardar PDFs sensíveis em cache de navegador/PWA. Um app Expo só se justifica se surgirem necessidades como funcionamento offline confiável, notificações nativas ou recursos específicos do dispositivo. Para o formulário descrito, acrescenta distribuição, builds e manutenção sem benefício essencial.
-
-## Tecnologias por alternativa
-
-| Necessidade | Recomendação inicial | Alternativa e impacto |
-|---|---|---|
-| Backend e páginas | Django / Python | FastAPI é bom para API-first, mas exige montar mais infraestrutura de usuários/admin. |
-| Dados estruturados | PostgreSQL | SQLite pode servir para protótipo de um único processo, mas PostgreSQL é opção melhor para operação durável, concorrência e backup. |
-| PDFs | Volume privado no host | Banco para bytes é possível, mas aumenta acoplamento e tamanho de backup; object storage é desnecessário no host único. |
-| WhatsApp escolhido | Node.js + `whatsapp-web.js` em adaptador isolado | Cloud API é oficial, mas traz configuração Meta, conectividade externa e regras/custos próprios. |
-| Interface | Web responsiva, servida por Django | Expo/React Native é custo adicional para um fluxo de formulário. |
-| Execução | Docker Compose no host | `make` apenas padroniza comandos; não é instalador universal nem supervisor. |
-
-## Fontes técnicas principais
-
-- [Django — autenticação](https://docs.djangoproject.com/en/6.0/topics/auth/default/) e [admin](https://docs.djangoproject.com/en/6.0/ref/contrib/admin/)
-- [Django — arquivos](https://docs.djangoproject.com/en/6.0/topics/files/) e [interface de storage](https://docs.djangoproject.com/en/6.0/ref/files/storage/)
-- [PostgreSQL — dados binários](https://www.postgresql.org/docs/current/datatype-binary.html) e [large objects](https://www.postgresql.org/docs/current/largeobjects.html)
-- [FastAPI — recursos](https://fastapi.tiangolo.com/features/) e [segurança](https://fastapi.tiangolo.com/tutorial/security/)
-- [`whatsapp-web.js` — projeto e limitações](https://github.com/wwebjs/whatsapp-web.js) e [autenticação persistente](https://wwebjs.dev/guide/creating-your-bot/authentication.html)
-- [WhatsApp Business Platform](https://developers.facebook.com/docs/whatsapp/cloud-api/)
-- [Expo para web](https://docs.expo.dev/workflow/web/)
+- [Django authentication](https://docs.djangoproject.com/en/6.0/topics/auth/default/), [templates](https://docs.djangoproject.com/en/6.0/topics/templates/) e [static files](https://docs.djangoproject.com/en/6.0/howto/static-files/)
+- [FastAPI](https://fastapi.tiangolo.com/) e [Pydantic](https://docs.pydantic.dev/)
+- [pypdf](https://pypdf.readthedocs.io/en/stable/) e [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
+- [Neonize](https://github.com/krypton-byte/neonize)
+- [Docker Compose em produção](https://docs.docker.com/compose/how-tos/production/) e [ordem/prontidão](https://docs.docker.com/compose/how-tos/startup-order/)
