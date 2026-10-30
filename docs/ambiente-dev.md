@@ -14,7 +14,7 @@ um terminal WSL com integração Docker habilitada.
 Na raiz do repositório, crie sua configuração local e prepare os serviços:
 
 ```sh
-cp .env.example .env
+make generate_env
 make prepare
 ```
 
@@ -42,6 +42,7 @@ uso a uma LAN de desenvolvimento confiável e não utilize dados reais/sensívei
 | Comando | Ação |
 |---|---|
 | `make help` | Lista comandos. |
+| `make generate_env` | Cria `.env` a partir de `.env.example`; não sobrescreve arquivo existente. |
 | `make install` | Constrói a imagem e instala dependências dentro dela. |
 | `make up` | Inicia os containers e aguarda ficarem saudáveis. |
 | `make migrate` | Aplica migrações Django. |

@@ -9,7 +9,7 @@ parte da implementação atual.
 Requisitos: Docker com Docker Compose e GNU Make.
 
 ```sh
-cp .env.example .env
+make generate_env
 make prepare
 ```
 

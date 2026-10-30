@@ -1,9 +1,10 @@
 COMPOSE = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help install up migrate collectstatic bootstrap health test prepare down logs status
+.PHONY: help generate_env install up migrate collectstatic bootstrap health test prepare down logs status
 
 help:
 	@printf '%s\n' \
+	  'generate_env  Cria .env a partir de .env.example sem sobrescrever' \
 	  'install       Constrói as imagens (instala dependências nos containers)' \
 	  'up            Inicia serviços e aguarda healthchecks' \
 	  'migrate       Aplica migrações Django' \
@@ -15,6 +16,13 @@ help:
 	  'down          Para e remove containers, preservando volumes' \
 	  'logs          Acompanha os logs dos serviços' \
 	  'status        Exibe estado dos containers'
+
+generate_env:
+	@if [ -e .env ]; then \
+	  echo '.env já existe; não foi alterado.'; \
+	else \
+	  cp .env.example .env && echo '.env criado a partir de .env.example.'; \
+	fi
 
 install:
 	$(COMPOSE) build
