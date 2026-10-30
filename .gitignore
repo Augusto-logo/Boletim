@@ -3,3 +3,35 @@ node_modules
 uploads
 old
 app/turmas
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Variaveis de ambiente e segredos locais
+.env.*
+!.env.example
+
+# Python
+.Python
+build/
+dist/
+*.egg-info/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Node e artefatos de frontend
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+coverage/
+
+# Editores e sistema operacional
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

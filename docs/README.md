@@ -13,6 +13,7 @@ Este diretório descreve a arquitetura inicial acordada para o sistema. Os docum
 - [Autenticação e autorização](autenticacao-autorizacao.md) — contas, sessões, papéis e escopo por curso.
 - [Testes](testes.md) — estratégia automatizada e dados de teste.
 - [Implantação e operação](implantacao.md) — Docker Desktop/WSL2, Compose, Nginx, HTTPS e limitações do MVP.
+- [Ambiente de desenvolvimento](ambiente-dev.md) — preparação Docker Compose e comandos Make implementados.
 - [Decisões e pendências](decisoes.md) — resumo do acordado e assuntos intencionalmente adiados.
 - [ADRs](adr/) — decisões arquiteturais difíceis de reverter e respectivas justificativas.
 

@@ -5,7 +5,7 @@
 - Host Windows de docente/administrador.
 - Docker Desktop com backend WSL2 e integração habilitada para a distro usada.
 - Containers Linux por Docker Compose.
-- README futuro deve mostrar comandos do Docker Desktop/Compose em PowerShell; Make é opcional dentro do WSL e não requisito. Node não é dependência do host nem do frontend.
+- O ambiente Dev implementado oferece comandos GNU Make no WSL/Linux; no Windows, use WSL com integração Docker habilitada. A configuração de produção e os procedimentos específicos para PowerShell serão definidos quando o deploy Prod for implementado. Node não é dependência do host nem do frontend.
 - Topologia deve continuar portátil para VM/Linux futuro, evitando dependências de caminho Windows no container.
 
 ## Containers
