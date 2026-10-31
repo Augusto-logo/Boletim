@@ -52,7 +52,7 @@ services:
       NGINX_CLIENT_MAX_BODY_SIZE: ${NGINX_CLIENT_MAX_BODY_SIZE:-20m}
       NGINX_PROXY_READ_TIMEOUT: ${NGINX_PROXY_READ_TIMEOUT:-60s}
     ports:
-      - "${NGINX_PORT:-8088}:80"
+      - "${DJANGO_WEB_SERVER:-0.0.0.0}:${NGINX_PORT:-8088}:80"
     volumes:
       - ./docker/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - static_files:/usr/share/nginx/html/static:ro

@@ -6,10 +6,13 @@ parte da implementação atual.
 
 ## Ambiente de desenvolvimento
 
-Requisitos: Docker com Docker Compose e GNU Make.
+Requisitos para os serviços: Docker com Docker Compose e GNU Make. Para executar
+o backend/testes diretamente no host e instalar os hooks, instale também
+[`uv`](https://docs.astral.sh/uv/) e Git.
 
 ```sh
 make generate_env
+make hooks
 make prepare
 ```
 
@@ -20,8 +23,11 @@ não existir e verifica a saúde dos serviços. Não executa os testes.
 - Aplicação: `http://localhost:8088/` (painel Django Admin em `/admin/`).
 - Administrador inicial Dev: `admin` / `admin`.
 - PostgreSQL: `localhost:5433`, acessível somente pela máquina host.
-- Para acesso pela LAN, use `http://<IP-do-host>:8088/` e permita a porta 8088 no
-  firewall da rede local conforme necessário.
+- Para publicar em um IP específico da LAN, configure `DJANGO_WEB_SERVER` no
+  `.env` (por exemplo, `DJANGO_WEB_SERVER=192.168.100.90`) e acesse
+  `http://192.168.100.90:8088/`. O padrão `0.0.0.0` publica em todas as interfaces.
+  Permita a porta configurada em `NGINX_PORT` no firewall da rede local conforme
+  necessário.
 
 As credenciais padrão são exclusivamente para desenvolvimento e não devem ser
 reutilizadas em produção. Este ambiente usa HTTP sem TLS: use somente em uma LAN
