@@ -1,0 +1,112 @@
+@charset "UTF-8";
+/* Mobile layout */
+
+*{
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Roboto', sans-serif;
+}
+
+main{
+    background-color: lightgray;
+    text-align: center;
+    height: 100vh;
+}
+div.header-container{
+    background-color: rgb(184, 182, 182);
+    border-bottom: 2px solid #818080;
+}
+
+.header-container > h1{
+    font-size: 2em;
+    color: #333;
+    text-align: center;
+}
+div.form-container{
+    max-width: 80%;
+    margin: auto;
+}
+
+div.input-container{
+    /* border: 2px solid black; */
+    margin: 10px auto;
+}
+div.input-container > label{
+    display: block;
+    font-size: 1.5em;
+    color: #333;
+}
+
+div.input-container input,select{
+    text-align: center;
+    width: 100%;
+    padding: 10px;
+    margin: 5px 0;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+div.input-container input:focus,select:focus{
+    border-color: #333;
+    outline: none;
+}
+
+div.submit-container{
+    margin: 10px auto;
+    text-align: center;
+}
+
+div.submit-container input{
+    background-color: #202020;
+    color: white;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    font-size: 1.3em;   
+    min-width: 60%;
+}
+
+div.reset-container{
+    margin: 10px auto;
+    text-align: center;
+}
+
+div.reset-container input{
+    background-color: #f5f5f5;
+    color: black;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    font-size: 1.3em;   
+    min-width: 60%;
+}
+
+div.register-class-container{
+    border-top: 3px solid #818080;
+    margin: 30px auto;
+    text-align: center;
+}
+button.register-class-button{
+    background-color: #f12d2d;
+    color: white;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    font-size: 1.3em;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    margin-top: 10px;
+}
+
+dialog#report-card-dialog {
+  border: none;
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+  width: 300px;
+  max-width: 80%;
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
