@@ -6,16 +6,18 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 
 ### Administrador
 
-- Cadastra professores, nome de usuário, senha inicial, telefone e cursos autorizados.
+- É a única conta Administrador, provisionada por bootstrap. Cadastra Professores no Django Admin, define username, nome, senha temporária e telefone WhatsApp e administra cursos atribuídos.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
-- Edita dados do professor em interface própria/modal, desativa contas e administra cursos atribuídos.
+- Edita, desativa e reativa contas de Professor e administra cursos atribuídos no Django Admin. Desativação preserva as atribuições e invalida sessões.
 - Envia PDF em lote, acompanha processamento, confere e disponibiliza ou exclui o lote.
 - Configura e verifica a sessão institucional Neonize.
+- Envia pelo formulário web qualquer boletim disponibilizado e não arquivado, independentemente de curso/turma; a cópia vai ao próprio telefone (“EU” no WhatsApp).
 - Lista, filtra, arquiva, restaura e exclui lotes conforme permissões.
 
 ### Professor
 
 - Autentica com conta criada pelo administrador e troca a senha inicial antes de utilizar o restante do sistema.
+- Não acessa Django Admin, páginas técnicas ou endpoints administrativos; não altera a própria senha após o primeiro acesso.
 - Seleciona somente cursos atribuídos a seu perfil.
 - Seleciona curso, turma e aluno em controles dependentes com busca.
 - Informa o telefone brasileiro do responsável com DDD em seletor e número local.
@@ -50,13 +52,13 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 
 ## Fluxo de envio em alto nível
 
-1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos.
-2. O backend revalida autorização, existência do lote, estado disponibilizado e pertencimento do aluno ao curso permitido.
-3. O professor informa telefone brasileiro do responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional com `+55`.
-4. O backend obtém do perfil o número do professor; o navegador não escolhe nem substitui esse destinatário.
-5. O professor confere aluno, boletim, telefone do responsável e telefone do professor e confirma o pedido.
+1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos. Administrador pode selecionar qualquer curso/turma.
+2. O backend revalida papel e autorização: atribuição Professor–Curso ou alcance global do Administrador; boletim precisa estar disponibilizado e não arquivado.
+3. O solicitante informa telefone brasileiro do Responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional E.164 com `+55`.
+4. O backend obtém do perfil o remetente institucional do Administrador e o destinatário de cópia do perfil de quem solicitou; o navegador não escolhe nem substitui esses números. O remetente deve corresponder à sessão Neonize pareada.
+5. O solicitante confere aluno, boletim, telefone do responsável e destinatário de cópia e confirma o pedido.
 6. Django busca o PDF autorizado e encaminha seus bytes e os dois destinos ao adaptador Neonize.
-7. O número institucional conectado envia o mesmo PDF ao responsável e ao número cadastrado do professor. Os resultados são registrados por destinatário.
+7. O número institucional conectado envia o mesmo PDF ao Responsável e ao destinatário de cópia: Professor solicitante ou Administrador solicitante. Os resultados são registrados por destinatário.
 
 Os detalhes de idempotência, timeouts, falha parcial, reenvio e resultado incerto não estão fechados aqui; serão especificados antes de implementar o fluxo de entrega.
 
@@ -64,16 +66,17 @@ Os detalhes de idempotência, timeouts, falha parcial, reenvio e resultado incer
 
 | Registro | Responsabilidade |
 |---|---|
-| Usuário | Credenciais, papel, estado ativo e obrigação de trocar a senha inicial. |
-| Professor | Perfil de usuário e telefone WhatsApp que recebe a cópia; relação com um ou mais cursos. |
+| Usuário | Credenciais, papel, estado ativo e obrigação de trocar a senha inicial. Há uma conta Administrador; Professores são contas comuns. |
+| Administrador | Perfil da conta única de gestão, incluindo telefone remetente institucional E.164. |
+| Professor | Perfil de usuário e telefone WhatsApp que recebe a cópia; atribuições a cursos mantidas por `accounts`. |
 | Curso | Unidade extraída dos boletins e usada para filtrar autorização. |
 | Turma | Agrupamento extraído associado a curso e período letivo. |
 | Aluno | Identidade interna e nome extraído; duplicidades na mesma turma exigem complemento de exibição escolhido na revisão. |
 | Lote | Curso, turma, ano/período, versão, estado, contagens, datas e vínculo à origem enquanto necessária. |
 | Boletim individual | Aluno associado, nome físico, caminho privado e estado/versão do arquivo de duas páginas. |
-| Solicitação de envio | Professor, boletim selecionado, data e estado geral. |
-| Destinatário de envio | Número e resultado de cada envio: responsável ou professor. |
-| Auditoria | Ator, ação administrativa, entidade, horário e resultado, sem conteúdo do PDF ou segredo. |
+| Solicitação de envio | Usuário solicitante (Professor ou Administrador), boletim selecionado, data e estado geral. |
+| Destinatário de envio | Número e resultado de cada envio: Responsável ou telefone de cópia do solicitante (Professor ou Administrador). |
+| Auditoria | Ator, ação administrativa bem-sucedida sobre conta/permissão, entidade, horário e resultado, sem senha ou telefone completo. Auditoria de envio é externa a `accounts` e está fora do MVP. |
 
 ## Hierarquia de armazenamento
 

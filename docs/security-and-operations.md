@@ -6,13 +6,17 @@ O sistema processa documentos escolares, nomes e telefones. Restrição à LAN �
 
 - Contas locais; sem cadastro público.
 - Django Authentication para credenciais, hash de senha, sessão, permissões e CSRF.
-- Administrador cria usuários por nome de usuário e define senha inicial; primeiro login exige troca e apresenta aviso explícito.
-- Sessão expira após 30 minutos de inatividade.
+- Há uma única conta Administrador superusuária, criada por bootstrap condicional; primeiro login exige troca de senha.
+- Administrador cadastra Professores no Django Admin com senha temporária; primeiro login também exige troca. Professor não altera a própria senha depois; Administrador redefine.
+- Professor é usuário comum sem flags/permissões Django administrativas e não acessa `/admin/` ou páginas técnicas.
+- Sessão expira após 30 minutos de inatividade, em política deslizante.
 - Papéis do MVP: administrador e professor.
-- Administrador administra contas, cursos atribuídos, lotes e WhatsApp.
-- Professor só consulta/envia boletins dos cursos associados; autorização é sempre validada no backend, não apenas filtrada na interface.
+- Administrador administra contas, atribuições de cursos, lotes e WhatsApp. Pode enviar boletins disponibilizados e não arquivados de qualquer curso/turma.
+- Professor só consulta/envia boletins disponibilizados e não arquivados dos cursos associados; autorização é sempre validada no backend, não apenas filtrada na interface.
 - Professores sem curso atribuído podem entrar, mas não consultar nem enviar boletins.
-- O telefone do professor é alterado pelo administrador. Número do responsável é fornecido a cada envio.
+- Telefone do Professor é alterado pelo Administrador; fica normalizado em E.164 e recebe cópia dos envios iniciados por Professor.
+- Telefone remetente institucional E.164 fica no perfil da única conta Administrador. A sessão Neonize precisa corresponder ao telefone; mudança exige novo pareamento e bloqueia envios até lá.
+- Envio iniciado pelo Administrador inclui cópia para seu próprio contato WhatsApp. Auditoria de envios não pertence a `accounts` e está fora do MVP.
 
 ## HTTPS e certificado
 

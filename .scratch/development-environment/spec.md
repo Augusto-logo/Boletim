@@ -11,7 +11,7 @@ Estabelecer a base executável do projeto com Django, PostgreSQL e Nginx em Dock
 - Executar PostgreSQL, Django e Nginx em containers com healthchecks.
 - Disponibilizar a aplicação na rede local pela porta HTTP do Nginx.
 - Publicar PostgreSQL apenas em `localhost` no host, com porta configurável.
-- Preparar migrações e criar um superuser de desenvolvimento `admin`/`admin` se ainda não existir.
+- Preparar migrações e criar o Administrador inicial de desenvolvimento se ainda não existir.
 - Criar alvos Make individuais para instalação/build, inicialização, migrações, bootstrap, saúde e testes unitários; criar um alvo composto de preparação que não execute testes.
 - Documentar uso, configuração e limitações do ambiente Dev.
 

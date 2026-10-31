@@ -4,17 +4,18 @@ Este diretório descreve a arquitetura inicial acordada para o sistema. Os docum
 
 ## Documentos
 
-- [Arquitetura geral](arquitetura.md) — topologia, tecnologias e responsabilidades.
-- [Estrutura do Django](estrutura-django.md) — apps, modelos e limites internos.
-- [Fluxos e dados](fluxos-e-dados.md) — atores, cadastro de lotes, seleção e envio em alto nível.
+- [Arquitetura geral](architecture.md) — topologia, tecnologias e responsabilidades.
+- [Estrutura do Django](django-structure.md) — apps, modelos e limites internos.
+- [Fluxos e dados](flows-and-data.md) — atores, cadastro de lotes, seleção e envio em alto nível.
 - [Frontend](frontend.md) — Django templates, CSS vanilla, formulários e comportamento responsivo.
-- [Processamento de PDFs](pdfs.md) — extração, separação, armazenamento, conferência e biblioteca.
-- [Integração Neonize](integracao-neonize.md) — container, interface interna, pareamento e envio.
-- [Autenticação e autorização](autenticacao-autorizacao.md) — contas, sessões, papéis e escopo por curso.
-- [Testes](testes.md) — estratégia automatizada e dados de teste.
-- [Implantação e operação](implantacao.md) — Docker Desktop/WSL2, Compose, Nginx, HTTPS e limitações do MVP.
-- [Ambiente de desenvolvimento](ambiente-dev.md) — preparação Docker Compose e comandos Make implementados.
-- [Decisões e pendências](decisoes.md) — resumo do acordado e assuntos intencionalmente adiados.
+- [Processamento de PDFs](pdf-processing.md) — extração, separação, armazenamento, conferência e biblioteca.
+- [Integração Neonize](neonize-integration.md) — container, interface interna, pareamento e envio.
+- [Autenticação e autorização](authentication-authorization.md) — contas, sessões, papéis e escopo por curso.
+- [Módulo `accounts`](modules/accounts.md) — especificação funcional de identidade, perfis, credenciais, permissões e auditoria de contas.
+- [Testes](testing.md) — estratégia automatizada e dados de teste.
+- [Implantação e operação](deployment.md) — Docker Desktop/WSL2, Compose, Nginx, HTTPS e limitações do MVP.
+- [Ambiente de desenvolvimento](development-environment.md) — preparação Docker Compose e comandos Make implementados.
+- [Decisões e pendências](decisions.md) — resumo do acordado e assuntos intencionalmente adiados.
 - [ADRs](adr/) — decisões arquiteturais difíceis de reverter e respectivas justificativas.
 
 ## Resumo executivo

@@ -7,8 +7,9 @@
 - **Persistência:** PostgreSQL para metadados; volume privado para PDFs.
 - **PDF:** pypdf, duas páginas por aluno, sem OCR no MVP; matrícula ignorada.
 - **Frontend:** Django templates, JavaScript vanilla e CSS vanilla; sem Vite/SPA/Expo.
-- **Autenticação:** contas locais, papel admin/professor, sessão Django, troca obrigatória de senha inicial, 30 minutos de inatividade.
-- **Autorização:** professor limitado aos cursos atribuídos pelo administrador.
+- **Autenticação:** uma conta Administrador superusuária e contas locais de Professor sem privilégios Django, sessão deslizante de 30 minutos e troca obrigatória da senha no primeiro acesso para todos.
+- **Autorização:** Professor limitado aos cursos atribuídos pelo Administrador; Administrador tem alcance global apenas sobre boletins disponibilizados e não arquivados.
+- **Módulo `accounts`:** Administrador cadastra Professores e atribui cursos pelo Django Admin; telefone remetente E.164 fica no perfil Admin e deve corresponder à sessão pareada.
 - **WhatsApp:** Neonize em container separado; FastAPI/Pydantic como interface privada; pareamento por código; uma conta institucional remetente.
 - **Deploy:** Docker Compose, Docker Desktop + WSL2 no host Windows; Nginx único ponto de entrada LAN; Django/Gunicorn, PostgreSQL e Neonize não expostos diretamente.
 - **Processamento:** upload síncrono/serializado, sem Celery/Redis no MVP.
@@ -30,9 +31,9 @@
 
 ## ADRs
 
-- [ADR-0001 — Monólito Django com integração WhatsApp isolada](adr/0001-monolito-django-com-adaptador-whatsapp.md)
-- [ADR-0002 — Processamento síncrono sem fila no MVP](adr/0002-processamento-sincrono-sem-fila-no-mvp.md)
-- [ADR-0003 — Arquivos PDF em volume privado](adr/0003-pdfs-em-volume-privado.md)
+- [ADR-0001 — Monólito Django com adaptador WhatsApp isolado](adr/0001-django-monolith-with-isolated-whatsapp-adapter.md)
+- [ADR-0002 — Processamento síncrono sem fila no MVP](adr/0002-synchronous-processing-without-queue-for-mvp.md)
+- [ADR-0003 — PDFs em volume privado](adr/0003-pdfs-in-private-volume.md)
 
 ## Adiados deliberadamente
 

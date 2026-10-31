@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Permitir que administradores cadastrem professores e boletins em lote; que o sistema extraia curso, turma, período e nomes, separe cada boletim individual em duas páginas e armazene os dados; e que professores autorizados selecionem um boletim e solicitem seu envio pelo WhatsApp ao responsável e ao próprio número de WhatsApp cadastrado.
+Permitir que o Administrador cadastre professores e boletins em lote; que o sistema extraia curso, turma, período e nomes, separe cada boletim individual em duas páginas e armazene os dados; e que Professores autorizados ou o Administrador selecionem um boletim disponibilizado e solicitem seu envio pelo WhatsApp ao Responsável e ao telefone de cópia associado ao solicitante.
 
 Responsáveis não têm conta ou painel no MVP: são destinatários. A interface de professores funciona em navegadores desktop e mobile dentro da LAN.
 
@@ -32,18 +32,18 @@ Navegador desktop/mobile na LAN
               ▼                              │
         ┌────────────┐     ┌──────────────┐   │
         │ Django     │────►│ PostgreSQL   │   │
-        │ Gunicorn   │     │ metadados    │   │
+        │ Gunicorn   │     │ Metadata     │   │
         └──┬─────┬───┘     └──────────────┘   │
            │     │                            │
-           │     └── volume privado de PDFs   │
+           │     └── Private PDF volume       │
            │                                  │
-           │ HTTP interno: bytes + destinos   │
+           │ Internal HTTP: bytes + recipients│
            ▼                                  │
    ┌─────────────────┐                       │
    │ FastAPI adapter  │                       │
    │ Neonize          │── Internet ──► WhatsApp
    └────────┬────────┘
-            └── volume privado da sessão
+            └── Private session volume
 ```
 
 Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `whatsapp` (FastAPI/Neonize). O Nginx é o único com porta publicada no host. Banco e adaptador não publicam portas. Os volumes de banco, PDFs, estáticos coletados e sessão WhatsApp têm finalidades e permissões separadas.
@@ -61,7 +61,7 @@ Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `wha
 ### Django / Gunicorn
 
 - Templates web, autenticação, sessão, CSRF, autorização e páginas administrativas/de professor.
-- Cadastro/edição de contas e atribuição de professores a cursos.
+- Cadastro/edição de contas e atribuição de cursos a Professores; Administrador pode iniciar envios globais de boletins disponibilizados e não arquivados.
 - Recepção e validação do PDF, extração, separação, metadados e revisão de lotes.
 - Persistência de dados no PostgreSQL e PDFs no volume privado.
 - Endpoints JSON internos da mesma origem para alimentar selects e busca, protegidos pela sessão e pelas permissões.
@@ -71,7 +71,7 @@ Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `wha
 
 ### PostgreSQL
 
-Fonte oficial para contas, cursos, turmas, alunos, lotes, versões, estados, destinos de professor, solicitações e resultados de envio. JSON no navegador é apenas uma representação de leitura derivada do banco.
+Fonte oficial para contas, atribuições de curso, cursos, turmas, alunos, lotes, versões, estados, destinos, solicitações e resultados de envio. JSON no navegador é apenas uma representação de leitura derivada do banco.
 
 ### Volume de PDFs
 

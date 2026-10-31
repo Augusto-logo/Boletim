@@ -21,7 +21,7 @@ aplica migrações, coleta arquivos estáticos, cria o administrador inicial se 
 não existir e verifica a saúde dos serviços. Não executa os testes.
 
 - Aplicação: `http://localhost:8088/` (painel Django Admin em `/admin/`).
-- Administrador inicial Dev: `admin` / `admin`.
+- Configure `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD` no arquivo `.env`; o bootstrap exige uma senha forte.
 - PostgreSQL: `localhost:5433`, acessível somente pela máquina host.
 - Para publicar em um IP específico da LAN, configure `DJANGO_WEB_SERVER` no
   `.env` (por exemplo, `DJANGO_WEB_SERVER=192.168.100.90`) e acesse
@@ -29,9 +29,8 @@ não existir e verifica a saúde dos serviços. Não executa os testes.
   Permita a porta configurada em `NGINX_PORT` no firewall da rede local conforme
   necessário.
 
-As credenciais padrão são exclusivamente para desenvolvimento e não devem ser
-reutilizadas em produção. Este ambiente usa HTTP sem TLS: use somente em uma LAN
-de desenvolvimento confiável, sem dados sensíveis. HTTPS/certificados e
-configuração Prod ainda não estão implementados.
+Este ambiente usa HTTP sem TLS: use somente em uma LAN de desenvolvimento confiável,
+sem dados sensíveis. HTTPS/certificados e configuração de produção ainda não estão
+implementados.
 
-Consulte [`docs/ambiente-dev.md`](docs/ambiente-dev.md) para configuração e comandos.
+Consulte [`docs/development-environment.md`](docs/development-environment.md) para configuração e comandos.

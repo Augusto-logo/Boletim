@@ -21,14 +21,14 @@ make prepare
 
 `make prepare` executa, nesta ordem: build das imagens (incluindo dependências),
 inicialização e espera pelos healthchecks, migrações, coleta dos estáticos,
-bootstrap do administrador Dev e verificação de saúde. Não executa testes.
+bootstrap do Administrador inicial e verificação de saúde. Não executa testes.
 
 Serviços e endereços padrão:
 
 | Serviço | Acesso padrão | Observação |
 |---|---|---|
 | Aplicação via Nginx | `http://localhost:8088/` | Nginx é publicado nas interfaces do host para acesso LAN. |
-| Django Admin | `http://localhost:8088/admin/` | Usuário `admin`, senha `admin` na primeira preparação. |
+| Django Admin | `http://localhost:8088/admin/` | Use as credenciais configuradas em `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD`. |
 | PostgreSQL | `localhost:5433` | Publicado somente em loopback; não acessível diretamente pela LAN. |
 | Django/Gunicorn | Interno ao Compose | Não publica uma porta do host. |
 
@@ -39,8 +39,8 @@ em `NGINX_PORT`. O valor `0.0.0.0` publica em todas as interfaces e permite tamb
 o acesso por `localhost`. O IP configurado precisa estar atribuído ao host antes
 de iniciar os containers. O firewall do host/rede pode precisar permitir TCP na
 porta configurada. Não configure encaminhamento da porta para a Internet. O
-ambiente usa HTTP sem TLS e credenciais Dev públicas; restrinja o uso a uma LAN de
-desenvolvimento confiável e não utilize dados reais/sensíveis.
+ambiente usa HTTP sem TLS; restrinja o uso a uma LAN de desenvolvimento confiável
+e não utilize dados reais/sensíveis.
 
 ## Comandos Make
 
@@ -53,7 +53,7 @@ desenvolvimento confiável e não utilize dados reais/sensíveis.
 | `make up` | Inicia os containers e aguarda ficarem saudáveis. |
 | `make migrate` | Aplica migrações Django. |
 | `make collectstatic` | Coleta os estáticos no volume compartilhado com Nginx. |
-| `make bootstrap` | Cria o superuser inicial Dev, caso ainda não exista. |
+| `make bootstrap` | Cria o Administrador inicial, caso ainda não exista. |
 | `make health` | Verifica Nginx→Django, endpoint Django/banco e PostgreSQL. |
 | `make test` | Executa testes unitários Django, independentemente da preparação. |
 | `make test-local` | Executa a mesma suíte localmente via `uv run`. |
@@ -66,10 +66,10 @@ desenvolvimento confiável e não utilize dados reais/sensíveis.
 | `make logs` | Acompanha logs. Use `Ctrl+C` para sair. |
 | `make down` | Para/remove containers; preserva volumes de dados. |
 
-O administrador padrão só é criado se ainda não houver superuser. Rodar o
+O Administrador só é criado se ainda não houver conta Administrador. Rodar o
 bootstrap novamente não redefine a senha. Para trocar a senha, use o Django Admin
-ou `docker compose -f compose.yaml -f compose.dev.yaml exec web python
-/app/src/manage.py changepassword admin`.
+ou o fluxo de alteração da própria conta. A primeira autenticação exige a troca da
+senha inicial.
 
 ## Variáveis
 
@@ -86,12 +86,13 @@ Edite `.env` (não versionado) para mudar os valores locais:
 - `NGINX_CLIENT_MAX_BODY_SIZE`, `NGINX_PROXY_READ_TIMEOUT`: limite de upload e
   timeout do proxy (padrões provisórios `20m` e `60s`, configuráveis até medir
   lotes reais).
-- `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD`: credenciais iniciais,
-  com padrão Dev deliberadamente fraco `admin` / `admin`.
+- `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD`: credenciais iniciais.
+  Defina uma senha forte antes de executar `make prepare`; o bootstrap rejeita a
+  senha vazia ou o valor de exemplo `admin`.
 
-As credenciais do exemplo são inseguras e exclusivamente para desenvolvimento.
-Não use estes valores em produção. Produção, HTTPS e certificado interno da
-universidade ainda não estão configurados. O endpoint `/health/` retorna JSON e
+O ambiente de desenvolvimento usa HTTP sem TLS. Não use dados reais ou sensíveis
+aqui. Produção, HTTPS e certificado interno da universidade ainda não estão
+configurados. O endpoint `/health/` retorna JSON e
 verifica uma consulta ao banco; Nginx também tem healthcheck próprio.
 
 ## Dependências Python

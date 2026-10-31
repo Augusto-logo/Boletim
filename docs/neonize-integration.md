@@ -19,11 +19,11 @@ Fontes do projeto: [repositório Neonize](https://github.com/krypton-byte/neoniz
 
 ## Pareamento e administração
 
-1. Administrador autenticado informa o número institucional.
+1. Administrador autenticado configura no perfil da única conta Administrador o número remetente institucional em E.164.
 2. A UI pede ao adaptador um código de pareamento.
 3. Código é exibido somente a administrador e digitado no fluxo WhatsApp de aparelhos conectados, “conectar com número de telefone”. Não é SMS nem mensagem enviada ao número.
 4. Após vincular, a UI mostra estado conectado e permite revelar o número cadastrado por ação explícita.
-5. Teste de conexão envia mensagem de teste para o próprio número somente após confirmação do administrador.
+5. O número da sessão conectada deve corresponder ao perfil do Administrador; se o telefone for alterado, envios ficam bloqueados até novo pareamento. Teste de conexão envia mensagem de teste para o próprio número somente após confirmação do administrador.
 
 ## Interface privada FastAPI
 
@@ -39,9 +39,9 @@ O contrato exato e autenticação entre processos serão definidos na implementa
 ## Envio de mídia
 
 - Django confirma autorização e busca os bytes do PDF pelo ID interno.
-- O request interno inclui o PDF e, no máximo, dois destinos: telefone do responsável e telefone do professor.
+- O request interno inclui o PDF e, no máximo, dois destinos: telefone do Responsável e telefone de cópia do usuário solicitante (Professor ou Administrador).
 - O nome da mídia WhatsApp é `<nome-aluno>.pdf`, sem UUID e sem matrícula.
-- O número remetente é a conta institucional Neonize pareada. O número de perfil do professor recebe cópia; o responsável recebe o outro envio.
+- O número remetente é o E.164 do perfil da conta Administrador e deve ser igual ao da conta institucional Neonize pareada. O número de perfil do Professor recebe cópia quando ele solicita; envio iniciado pelo Administrador também envia cópia ao telefone do Administrador, inclusive para o contato “EU”. O responsável recebe o outro envio.
 - Sessão única significa serializar operações de envio no adaptador.
 
 ## Segurança e limitações

@@ -37,10 +37,25 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# Conteúdo legado mantido apenas como referência
+# Legacy source files are retained for reference; do not include the local student cache.
 /old/
+!/old/
+/old/*
+!/old/app/
+!/old/public/
+/old/app/*
+!/old/app/*.mjs
+/old/public/*
+!/old/public/*.js
+!/old/public/*.html
+!/old/public/modules/
+!/old/public/styles/
+/old/public/modules/*
+!/old/public/modules/*.js
+/old/public/styles/*
+!/old/public/styles/*.css
 
-# Editores e sistema operacional
+# Editors and operating systems
 .idea/
 .DS_Store
 Thumbs.db

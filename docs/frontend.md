@@ -10,26 +10,26 @@ CSS vanilla é deliberado: pequena quantidade de páginas e interação limitada
 
 - `base.html`: navegação, mensagens, sessão de usuário e layout compartilhado.
 - páginas de autenticação e troca obrigatória de senha.
-- painel do administrador: estado WhatsApp, cursos, períodos e lotes.
-- cadastro/lista de professores e modal de edição.
+- painel do Administrador: estado WhatsApp, cursos, períodos e lotes.
+- Django Admin para cadastro/edição de Professores e gestão das atribuições Professor–Curso.
 - upload de PDF e feedback síncrono.
 - revisão do lote com dados, nomes e prévias.
-- formulário do professor: curso → turma → aluno pesquisável → DDD/número responsável → confirmação.
+- formulário de envio do Professor ou Administrador: curso → turma → aluno pesquisável → DDD/número do Responsável → confirmação.
 - status/resultados de envio.
 
-## Formulário do professor
+## Formulário de envio
 
 1. Cursos carregados do servidor, limitados aos cursos atribuídos ao usuário.
 2. Selecionar curso habilita e carrega turmas com boletins disponíveis.
 3. Selecionar turma habilita busca/autocomplete de alunos.
 4. Selecionar aluno mostra resumo do boletim/período.
 5. Número do responsável: seletor de DDD brasileiro (por padrão 33) + número local.
-6. Número do professor vem do perfil cadastrado pelo administrador; não é editável no envio.
+6. O número remetente vem do perfil do Administrador e precisa corresponder à sessão WhatsApp pareada. Destinatário da cópia vem do perfil do solicitante (Professor ou Administrador); não é editável no envio.
 7. Botão de envio só fica ativo com dados válidos e lote disponível.
 8. Confirmação visual mostra aluno, curso/turma/período e ambos os destinatários.
 9. Após submissão, mostrar o resultado da operação e habilitar ação de limpar para iniciar o próximo formulário.
 
-A validação visual melhora a experiência, mas o servidor repete validação e autorização. O browser não é fonte confiável para cursos, números, destinatário do professor ou ID do boletim.
+A validação visual melhora a experiência, mas o servidor repete validação e autorização. O browser não é fonte confiável para cursos, números, destinatário da cópia ou ID do boletim. A interface do Professor não apresenta páginas administrativas ou técnicas.
 
 ## Formulário de cadastro de lote
 

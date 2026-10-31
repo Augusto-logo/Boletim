@@ -1,7 +1,8 @@
 # Vocabulário do domínio
 
 - **Curso**: unidade acadêmica que organiza os alunos e delimita quais boletins um professor pode acessar. Um professor pode ter acesso a um ou mais cursos, conforme definido pelo administrador.
-- **Professor**: usuário do sistema com permissão de solicitar envios de boletins dos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
+- **Administrador**: conta única de gestão do MVP, com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma.
+- **Professor**: usuário do sistema com permissão de solicitar envios de boletins disponibilizados e não arquivados dos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
 - **Boletim em lote**: PDF padronizado enviado pelo administrador, identificado como documento SJIT e contendo duas páginas por aluno. Curso, turma e período letivo são extraídos do conteúdo do PDF, não informados no formulário de upload.
@@ -13,6 +14,6 @@
 - **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o administrador é notificado e nenhum lote ou boletim individual é persistido.
 - **Disponibilização**: ação do administrador que torna os boletins individuais de um lote elegíveis para consulta e envio pelos professores autorizados.
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
-- **Número remetente institucional**: número pareado com o sistema e usado para enviar boletins aos responsáveis e para enviar uma cópia ao professor solicitante.
+- **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
 - **Número do professor**: número WhatsApp cadastrado no perfil do professor e usado como destinatário da cópia do envio; não é o número remetente institucional.
-- **Envio**: solicitação de um professor para encaminhar um boletim individual ao WhatsApp do responsável e, como cópia, ao número do professor cadastrado no seu perfil.
+- **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) ao WhatsApp do Responsável e, como cópia, ao telefone associado ao usuário solicitante.
