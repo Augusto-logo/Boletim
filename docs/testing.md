@@ -42,8 +42,9 @@
 - username duplicado sem distinção de caixa é rejeitado inclusive para contas inativas;
 - telefone de Professor duplicado é rejeitado inclusive para contas inativas, mas não conflita com o telefone remetente do Administrador;
 - Professor não acessa `/admin/`, páginas técnicas ou endpoints administrativos por URL direta;
-- Administrador acessa formulário de envio e pode selecionar qualquer curso/turma, mas apenas boletins disponibilizados e não arquivados;
-- Administrador redefine senha de Professor e invalida todas as sessões; desativação também invalida sessões, e reativação preserva atribuições de curso;
+- login comum direciona cada papel para sua área; Administrador usa a área operacional própria para gerenciar Professores, atribuições, perfil e boletins, mantendo acesso complementar ao Django Admin;
+- Administrador pode selecionar qualquer curso/turma na área operacional, mas apenas boletins disponibilizados e não arquivados;
+- Administrador redefine senha de Professor pela área operacional e invalida todas as sessões; desativação também invalida sessões, e reativação preserva atribuições de curso;
 - alteração de senha do Administrador invalida outras sessões e mantém a sessão atual;
 - envio usa o remetente E.164 do perfil Admin e fica bloqueado se telefone e sessão Neonize não corresponderem; alteração de telefone exige novo pareamento;
 - endpoints JSON e prévias autenticados/autorizados.

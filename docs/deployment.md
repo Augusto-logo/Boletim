@@ -17,6 +17,8 @@
 | `db` | PostgreSQL | Não | Volume do banco. |
 | `whatsapp` | FastAPI + Neonize | Não | Volume da sessão pareada. |
 
+No desenvolvimento, `compose.dev.yaml` monta `./src` em `/app/src` e executa o Django `runserver`, que recarrega alterações de código e templates. Isso é exclusivo do ambiente Dev; produção usa Gunicorn e não deve montar o código-fonte do host.
+
 Volume persistente adicional para PDFs e volume estático coletado. Separar dados persistentes de containers/imagens; reiniciar/remover containers não deve apagar volumes.
 
 ## Configuração

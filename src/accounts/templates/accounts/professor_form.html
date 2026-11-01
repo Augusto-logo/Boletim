@@ -1,0 +1,11 @@
+{% extends "accounts/base.html" %}
+{% block title %}{% if creating %}Cadastrar Professor{% else %}Editar Professor{% endif %}{% endblock %}
+{% block content %}
+  <h1>{% if creating %}Cadastrar Professor{% else %}Editar {{ professor.display_name }}{% endif %}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Salvar Professor</button>
+  </form>
+  <p><a href="{% url 'accounts:professor_list' %}">Voltar à lista</a></p>
+{% endblock %}

@@ -33,7 +33,7 @@ O caminho final pode ser ajustado ao padrão Django escolhido durante a implemen
 - Perfil de Professor contém nome e telefone WhatsApp obrigatório, único entre Professores, persistido em E.164; o painel aceita entrada brasileira.
 - Há uma única conta Administrador, criada por bootstrap condicional apenas quando nenhuma conta Administrador existir, mesmo que inativa. É superusuário Django; seu perfil contém nome e telefone remetente E.164, cuja correspondência com a sessão Neonize é necessária para permitir envios.
 - Professores são usuários comuns sem flags/permissões administrativas e não acessam Django Admin ou páginas técnicas.
-- Administrador cadastra Professores e gerencia as atribuições no Django Admin; não há cadastro público nem criação de outro Administrador pelo painel.
+- A área operacional própria é o caminho cotidiano do Administrador para cadastrar/editar/ativar/desativar Professores, redefinir senhas, gerenciar atribuições e configurar o próprio perfil. O Administrador permanece superusuário e pode acessar o Django Admin como ferramenta complementar; não há cadastro público nem criação de outro Administrador pelo painel.
 - Não é dono de Curso: `academics` mantém Cursos, Turmas, Alunos e Períodos. `accounts` mantém apenas a atribuição de acesso Professor–Curso.
 - Audita mudanças administrativas bem-sucedidas de contas/permissões, sem senhas, telefones completos, eventos de login ou envios.
 
@@ -78,12 +78,12 @@ As páginas principais são views Django renderizadas por templates:
 
 - login, logout e troca obrigatória de senha;
 - visão de professor e perfil/estado da conta;
-- formulário de envio;
-- painel do administrador;
+- página principal do Professor com o formulário de envio; tarefas rápidas, como troca de senha, podem usar modais;
+- área operacional própria do Administrador com entradas para gerenciamento de Professores e de boletins, além de perfil/configuração;
 - listagem/filtro de cursos e lotes;
 - upload e estado síncrono da importação;
 - conferência do lote e prévias protegidas;
-- Django Admin para cadastro e gerenciamento de Professores e atribuições de curso;
+- Django Admin como ferramenta complementar do Administrador, não como interface operacional principal;
 - configuração e estado do WhatsApp.
 
 Endpoints JSON são internos à mesma origem e destinados a selects dependentes, busca, estado de processamento/importação e operações da interface. Usam sessão Django, CSRF em operações mutáveis, autorização por objeto/curso e respostas mínimas. Não há API pública separada para o frontend.

@@ -6,18 +6,19 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 
 ### Administrador
 
-- É a única conta Administrador, provisionada por bootstrap. Cadastra Professores no Django Admin, define username, nome, senha temporária e telefone WhatsApp e administra cursos atribuídos.
+- É a única conta Administrador, provisionada por bootstrap. Usa a área operacional própria para cadastrar Professores, definir username, nome, senha temporária e telefone WhatsApp e administrar cursos atribuídos. O Django Admin fica disponível como ferramenta complementar.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
-- Edita, desativa e reativa contas de Professor e administra cursos atribuídos no Django Admin. Desativação preserva as atribuições e invalida sessões.
+- Edita, desativa e reativa contas de Professor e administra cursos atribuídos na área operacional própria. Desativação preserva as atribuições e invalida sessões.
 - Envia PDF em lote, acompanha processamento, confere e disponibiliza ou exclui o lote.
 - Configura e verifica a sessão institucional Neonize.
 - Envia pelo formulário web qualquer boletim disponibilizado e não arquivado, independentemente de curso/turma; a cópia vai ao próprio telefone (“EU” no WhatsApp).
 - Lista, filtra, arquiva, restaura e exclui lotes conforme permissões.
+- A área operacional do Administrador apresenta seções de gerenciamento de Professores e de boletins; tarefas com várias etapas podem abrir páginas próprias.
 
 ### Professor
 
 - Autentica com conta criada pelo administrador e troca a senha inicial antes de utilizar o restante do sistema.
-- Não acessa Django Admin, páginas técnicas ou endpoints administrativos; não altera a própria senha após o primeiro acesso.
+- Não acessa Django Admin, páginas técnicas ou endpoints administrativos; não altera a própria senha após o primeiro acesso. Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
 - Seleciona somente cursos atribuídos a seu perfil.
 - Seleciona curso, turma e aluno em controles dependentes com busca.
 - Informa o telefone brasileiro do responsável com DDD em seletor e número local.

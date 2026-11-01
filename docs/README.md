@@ -16,7 +16,7 @@ Este diretório descreve a arquitetura inicial acordada para o sistema. Os docum
 - [Implantação e operação](deployment.md) — Docker Desktop/WSL2, Compose, Nginx, HTTPS e limitações do MVP.
 - [Ambiente de desenvolvimento](development-environment.md) — preparação Docker Compose e comandos Make implementados.
 - [Decisões e pendências](decisions.md) — resumo do acordado e assuntos intencionalmente adiados.
-- [ADRs](adr/) — decisões arquiteturais difíceis de reverter e respectivas justificativas.
+- [ADRs](adr/) — decisões arquiteturais difíceis de reverter e respectivas justificativas, incluindo a área operacional própria do Administrador.
 
 ## Resumo executivo
 

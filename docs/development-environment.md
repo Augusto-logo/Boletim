@@ -28,7 +28,7 @@ Serviços e endereços padrão:
 | Serviço | Acesso padrão | Observação |
 |---|---|---|
 | Aplicação via Nginx | `http://localhost:8088/` | Nginx é publicado nas interfaces do host para acesso LAN. |
-| Django Admin | `http://localhost:8088/admin/` | Use as credenciais configuradas em `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD`. |
+| Django Admin complementar | `http://localhost:8088/admin/` | Disponível para a conta Administrador superusuária; uso cotidiano previsto pela área operacional da aplicação. |
 | PostgreSQL | `localhost:5433` | Publicado somente em loopback; não acessível diretamente pela LAN. |
 | Django/Gunicorn | Interno ao Compose | Não publica uma porta do host. |
 
@@ -67,9 +67,9 @@ e não utilize dados reais/sensíveis.
 | `make down` | Para/remove containers; preserva volumes de dados. |
 
 O Administrador só é criado se ainda não houver conta Administrador. Rodar o
-bootstrap novamente não redefine a senha. Para trocar a senha, use o Django Admin
-ou o fluxo de alteração da própria conta. A primeira autenticação exige a troca da
-senha inicial.
+bootstrap novamente não redefine a senha. Para trocar a senha, use o fluxo de
+alteração da própria conta na aplicação; o Django Admin continua disponível como
+ferramenta complementar. A primeira autenticação exige a troca da senha inicial.
 
 ## Variáveis
 
@@ -87,8 +87,7 @@ Edite `.env` (não versionado) para mudar os valores locais:
   timeout do proxy (padrões provisórios `20m` e `60s`, configuráveis até medir
   lotes reais).
 - `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD`: credenciais iniciais.
-  Defina uma senha forte antes de executar `make prepare`; o bootstrap rejeita a
-  senha vazia ou o valor de exemplo `admin`.
+  Defina uma senha com pelo menos quatro caracteres antes de executar `make prepare`.
 
 O ambiente de desenvolvimento usa HTTP sem TLS. Não use dados reais ou sensíveis
 aqui. Produção, HTTPS e certificado interno da universidade ainda não estão

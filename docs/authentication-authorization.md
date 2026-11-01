@@ -3,8 +3,8 @@
 ## Autenticação
 
 - Login local pelo Django; sem registro público.
-- Uma única conta Administrador é criada explicitamente via bootstrap somente se nenhuma conta Administrador existir, mesmo que inativa; usa credencial forte fornecida pelo operador.
-- Administrador cadastra Professores no Django Admin, com username e senha temporária escolhida por ele e entregue por canal seguro.
+- Uma única conta Administrador é criada explicitamente via bootstrap somente se nenhuma conta Administrador existir, mesmo que inativa; a senha deve ter pelo menos quatro caracteres.
+- Administrador cadastra Professores na área operacional própria, com username e senha temporária escolhida por ele e entregue por canal seguro. O Django Admin permanece disponível como ferramenta complementar.
 - Primeira autenticação exige troca da senha para todas as contas, inclusive o Administrador inicial. Enquanto isso, demais páginas ficam bloqueadas.
 - Professor não altera a própria senha após a troca inicial; o Administrador redefine a senha. Administrador pode alterar sua própria senha; recuperação da conta é operacional, sem autoatendimento web.
 - Senhas são armazenadas somente pelo hash do Django, nunca em texto.
@@ -16,7 +16,7 @@
 
 ### Administrador
 
-É superusuário Django e pode acessar `/admin/` e a página web do formulário. Mantém o próprio perfil, cria/edita/desativa/reativa Professores e atribui cursos pelo Django Admin; não cria nem substitui a conta Administrador pelo painel. Também administra lotes e versões, confirma/exclui boletins e configura pareamento/estado operacional.
+É superusuário Django e pode acessar `/admin/` e a área operacional web. Usa a área operacional como fluxo habitual: mantém o próprio perfil, cria/edita/desativa/reativa Professores e atribui cursos, além de administrar lotes e versões, confirmar/excluir boletins e configurar pareamento/estado operacional. O Django Admin é ferramenta complementar e não é necessário para as tarefas cotidianas; não cria nem substitui a conta Administrador pelo painel.
 
 Pode enviar qualquer boletim disponibilizado e não arquivado, independentemente de curso ou turma. Não pode enviar boletins pendentes ou arquivados.
 
@@ -45,8 +45,9 @@ Os selects do browser são conveniência, não controle de segurança. Endpoints
 - Número remetente institucional é armazenado no perfil da única conta Administrador em E.164; é obrigatório para envio e deve corresponder ao número pareado no Neonize. Mudá-lo exige novo pareamento antes de liberar envios.
 - Envio iniciado pelo Administrador também envia a cópia ao telefone do Administrador (seu contato “EU” no WhatsApp).
 - Número do responsável é informado no envio.
-- Entrada brasileira via seletor de DDD e campo do número local; DDD inicial 33 e seletor com DDDs brasileiros.
-- Para Professor, backend valida a entrada brasileira e normaliza ao formato internacional E.164 com `+55` antes de persistir/enviar; o remetente é informado em E.164.
+- No formulário de envio, o telefone do Responsável é informado com seletor de DDD e campo do número local; DDD inicial 33 e seletor com DDDs brasileiros.
+- No cadastro/edição de Professor, o Administrador digita DDD e número em um único campo, somente com dígitos ASCII (10 ou 11 dígitos); backend normaliza para E.164 com `+55` antes de persistir.
+- O remetente institucional é informado em E.164.
 - O navegador não pode fornecer número remetente institucional nem substituir o telefone do professor no payload.
 
 ## Identidade institucional futura

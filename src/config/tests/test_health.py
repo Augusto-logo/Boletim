@@ -10,8 +10,8 @@ def test_health_endpoint_confirms_database_connection():
     assert response.json() == {"status": "ok", "database": "ok"}
 
 
-def test_root_redirects_to_django_admin():
+def test_root_redirects_to_login():
     response = Client().get("/")
 
     assert response.status_code == 302
-    assert response["Location"] == "/admin/"
+    assert response["Location"] == "/login/"

@@ -1,0 +1,18 @@
+{% extends "accounts/base.html" %}
+{% block title %}Perfil do Administrador{% endblock %}
+{% block content %}
+  <h1>Perfil do Administrador</h1>
+  <p><a href="{% url 'accounts:admin_dashboard' %}">Área do Administrador</a></p>
+  <p>O telefone remetente deve corresponder à sessão WhatsApp pareada. Alterá-lo exige novo pareamento.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Salvar perfil</button>
+  </form>
+  <p><a href="{% url 'accounts:password_change' %}">Alterar senha</a></p>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit">Sair</button>
+  </form>
+  <p><a href="/admin/">Painel administrativo</a></p>
+{% endblock %}

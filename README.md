@@ -20,8 +20,8 @@ O comando constrói a imagem Django, inicia PostgreSQL, Django/Gunicorn e Nginx,
 aplica migrações, coleta arquivos estáticos, cria o administrador inicial se ainda
 não existir e verifica a saúde dos serviços. Não executa os testes.
 
-- Aplicação: `http://localhost:8088/` (painel Django Admin em `/admin/`).
-- Configure `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD` no arquivo `.env`; o bootstrap exige uma senha forte.
+- Aplicação: `http://localhost:8088/` (área operacional; Django Admin complementar em `/admin/`).
+- Configure `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD` no arquivo `.env`; o bootstrap exige uma senha com pelo menos quatro caracteres.
 - PostgreSQL: `localhost:5433`, acessível somente pela máquina host.
 - Para publicar em um IP específico da LAN, configure `DJANGO_WEB_SERVER` no
   `.env` (por exemplo, `DJANGO_WEB_SERVER=192.168.100.90`) e acesse

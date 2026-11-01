@@ -1,0 +1,10 @@
+{% extends "accounts/base.html" %}
+{% block title %}Área do Professor{% endblock %}
+{% block content %}
+  <h1>Área do Professor</h1>
+  <p>As informações de cursos e boletins serão exibidas quando os módulos acadêmicos e de entrega estiverem disponíveis.</p>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit">Sair</button>
+  </form>
+{% endblock %}

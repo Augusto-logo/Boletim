@@ -1,0 +1,34 @@
+{% extends "accounts/base.html" %}
+{% block title %}Área do Administrador{% endblock %}
+{% block content %}
+  <header>
+    <h1>Área do Administrador</h1>
+    <nav aria-label="Navegação administrativa">
+      <ul>
+        <li><a href="{% url 'accounts:professor_list' %}">Gerenciar Professores</a></li>
+        <li><a href="#boletins">Gerenciar Boletins</a></li>
+        <li><a href="{% url 'accounts:admin_profile' %}">Perfil e WhatsApp institucional</a></li>
+        <li><a href="/admin/">Django Admin (ferramentas técnicas)</a></li>
+      </ul>
+    </nav>
+  </header>
+  <section aria-labelledby="professors-heading">
+    <h2 id="professors-heading">Professores</h2>
+    <p>Cadastre, edite, desative ou redefina a senha de Professores.</p>
+    <a href="{% url 'accounts:professor_list' %}">Abrir gerenciamento de Professores</a>
+    <a href="{% url 'accounts:professor_create' %}">Cadastrar Professor</a>
+  </section>
+  <section id="boletins" aria-labelledby="report-cards-heading">
+    <h2 id="report-cards-heading">Boletins</h2>
+    <p>O gerenciamento de boletins ainda não está disponível; depende da implementação dos módulos acadêmico e de boletins.</p>
+  </section>
+  <section aria-labelledby="delivery-heading">
+    <h2 id="delivery-heading">Envio de boletim</h2>
+    <p>O formulário de envio ainda não está disponível; depende da implementação dos módulos acadêmico, de boletins e de entregas.</p>
+  </section>
+  <p>A atribuição de Cursos aos Professores depende do módulo acadêmico, que ainda não está implementado.</p>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit">Sair</button>
+  </form>
+{% endblock %}

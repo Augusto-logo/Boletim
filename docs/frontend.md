@@ -9,12 +9,16 @@ CSS vanilla é deliberado: pequena quantidade de páginas e interação limitada
 ## Estrutura visual proposta
 
 - `base.html`: navegação, mensagens, sessão de usuário e layout compartilhado.
-- páginas de autenticação e troca obrigatória de senha.
-- painel do Administrador: estado WhatsApp, cursos, períodos e lotes.
-- Django Admin para cadastro/edição de Professores e gestão das atribuições Professor–Curso.
+- uma página de login comum, com redirecionamento conforme o papel autenticado, e fluxos de troca de senha;
+- área operacional própria do Administrador, com entradas para **Gerenciar Professores** e **Gerenciar Boletins**;
+- gerenciamento de Professores: cadastro/edição, ativação/desativação, atribuição de cursos e redefinição de senha;
+- gerenciamento de boletins: upload, conferência, disponibilização, listagem, arquivamento e restauração;
+- perfil/configuração do Administrador, incluindo estado WhatsApp, número remetente institucional, cursos e períodos;
+- Django Admin disponível ao Administrador como ferramenta técnica complementar, não como interface operacional principal;
 - upload de PDF e feedback síncrono.
 - revisão do lote com dados, nomes e prévias.
-- formulário de envio do Professor ou Administrador: curso → turma → aluno pesquisável → DDD/número do Responsável → confirmação.
+- página principal do Professor para envio: curso → turma → aluno pesquisável → DDD/número do Responsável → confirmação. A troca de senha e outras tarefas rápidas podem ser modais; fluxos mais longos podem usar páginas próprias.
+- o Administrador pode iniciar envios a partir da área operacional própria; não precisa acessar o Django Admin para o fluxo de boletins.
 - status/resultados de envio.
 
 ## Formulário de envio
@@ -29,7 +33,9 @@ CSS vanilla é deliberado: pequena quantidade de páginas e interação limitada
 8. Confirmação visual mostra aluno, curso/turma/período e ambos os destinatários.
 9. Após submissão, mostrar o resultado da operação e habilitar ação de limpar para iniciar o próximo formulário.
 
-A validação visual melhora a experiência, mas o servidor repete validação e autorização. O browser não é fonte confiável para cursos, números, destinatário da cópia ou ID do boletim. A interface do Professor não apresenta páginas administrativas ou técnicas.
+A validação visual melhora a experiência, mas o servidor repete validação e autorização. O browser não é fonte confiável para cursos, números, destinatário da cópia ou ID do boletim. A interface do Professor não apresenta páginas administrativas ou técnicas e não acessa o Django Admin.
+
+O fluxo principal do Professor é concentrado numa página de envio; isso não obriga todas as necessidades futuras a serem modais. A área do Administrador tem uma entrada com seções de Professores e Boletins, mas tarefas com várias etapas, como conferência de lote, podem ter páginas próprias em vez de serem forçadas a uma única tela ou modal.
 
 ## Formulário de cadastro de lote
 

@@ -1,0 +1,50 @@
+{% extends "accounts/base.html" %}
+{% block title %}Gerenciar Professores{% endblock %}
+{% block content %}
+  <header>
+    <h1>Gerenciar Professores</h1>
+    <nav aria-label="Navegação administrativa">
+      <a href="{% url 'accounts:admin_dashboard' %}">Área do Administrador</a>
+      <a href="{% url 'accounts:professor_create' %}">Cadastrar Professor</a>
+    </nav>
+  </header>
+  {% if professors %}
+    <table>
+      <caption>Professores cadastrados</caption>
+      <thead>
+        <tr><th scope="col">Nome</th><th scope="col">Username</th><th scope="col">Telefone</th><th scope="col">Estado</th><th scope="col">Ações</th></tr>
+      </thead>
+      <tbody>
+        {% for professor in professors %}
+          <tr>
+            <td>{{ professor.display_name }}</td>
+            <td>{{ professor.username }}</td>
+            <td>{{ professor.whatsapp_number }}</td>
+            <td>{% if professor.is_active %}Ativo{% else %}Inativo{% endif %}</td>
+            <td>
+              <a href="{% url 'accounts:professor_edit' professor.pk %}">Editar</a>
+              <a href="{% url 'accounts:professor_password_reset' professor.pk %}">Definir senha temporária</a>
+              <form method="post" action="{% url 'accounts:professor_set_active' professor.pk 'desativar' %}" data-confirm="Desativar este Professor? As sessões abertas serão encerradas.">
+                {% csrf_token %}
+                <button type="submit" {% if not professor.is_active %}disabled{% endif %}>Desativar</button>
+              </form>
+              <form method="post" action="{% url 'accounts:professor_set_active' professor.pk 'ativar' %}" data-confirm="Reativar este Professor?">
+                {% csrf_token %}
+                <button type="submit" {% if professor.is_active %}disabled{% endif %}>Reativar</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Nenhum Professor cadastrado.</p>
+  {% endif %}
+  <script>
+    document.querySelectorAll("form[data-confirm]").forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+      });
+    });
+  </script>
+{% endblock %}

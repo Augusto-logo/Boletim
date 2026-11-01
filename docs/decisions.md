@@ -9,7 +9,8 @@
 - **Frontend:** Django templates, JavaScript vanilla e CSS vanilla; sem Vite/SPA/Expo.
 - **Autenticação:** uma conta Administrador superusuária e contas locais de Professor sem privilégios Django, sessão deslizante de 30 minutos e troca obrigatória da senha no primeiro acesso para todos.
 - **Autorização:** Professor limitado aos cursos atribuídos pelo Administrador; Administrador tem alcance global apenas sobre boletins disponibilizados e não arquivados.
-- **Módulo `accounts`:** Administrador cadastra Professores e atribui cursos pelo Django Admin; telefone remetente E.164 fica no perfil Admin e deve corresponder à sessão pareada.
+- **Interfaces por papel:** uma página de login comum direciona cada papel à sua área. Professor usa uma página principal para o fluxo de envio, com modais para tarefas rápidas quando apropriado. Administrador usa uma área operacional própria, organizada em gerenciamento de Professores e gerenciamento de boletins; os fluxos podem ocupar páginas/etapas próprias quando necessário. O Administrador continua superusuário Django e mantém acesso ao Django Admin como ferramenta complementar; Professor não acessa `/admin/`.
+- **Módulo `accounts`:** área operacional própria é o caminho cotidiano para cadastrar, editar, ativar/desativar Professores, atribuir cursos, redefinir senhas e gerenciar perfil/configuração institucional. Telefone remetente E.164 fica no perfil Admin e deve corresponder à sessão pareada.
 - **WhatsApp:** Neonize em container separado; FastAPI/Pydantic como interface privada; pareamento por código; uma conta institucional remetente.
 - **Deploy:** Docker Compose, Docker Desktop + WSL2 no host Windows; Nginx único ponto de entrada LAN; Django/Gunicorn, PostgreSQL e Neonize não expostos diretamente.
 - **Processamento:** upload síncrono/serializado, sem Celery/Redis no MVP.
@@ -34,6 +35,7 @@
 - [ADR-0001 — Monólito Django com adaptador WhatsApp isolado](adr/0001-django-monolith-with-isolated-whatsapp-adapter.md)
 - [ADR-0002 — Processamento síncrono sem fila no MVP](adr/0002-synchronous-processing-without-queue-for-mvp.md)
 - [ADR-0003 — PDFs em volume privado](adr/0003-pdfs-in-private-volume.md)
+- [ADR-0004 — Área operacional própria para o Administrador](adr/0004-operational-admin-interface.md)
 
 ## Adiados deliberadamente
 

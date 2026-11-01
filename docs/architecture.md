@@ -60,8 +60,9 @@ Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `wha
 
 ### Django / Gunicorn
 
-- Templates web, autenticação, sessão, CSRF, autorização e páginas administrativas/de professor.
-- Cadastro/edição de contas e atribuição de cursos a Professores; Administrador pode iniciar envios globais de boletins disponibilizados e não arquivados.
+- Templates web, autenticação, sessão, CSRF, autorização e áreas operacionais próprias de Professor e Administrador.
+- Área do Administrador para gestão diária de Professores, atribuições de curso, boletins e configurações; Django Admin permanece ferramenta complementar para o superusuário.
+- Área do Professor para selecionar e solicitar envio de boletins disponibilizados e não arquivados dos cursos atribuídos. Administrador também pode iniciar envios globais.
 - Recepção e validação do PDF, extração, separação, metadados e revisão de lotes.
 - Persistência de dados no PostgreSQL e PDFs no volume privado.
 - Endpoints JSON internos da mesma origem para alimentar selects e busca, protegidos pela sessão e pelas permissões.
