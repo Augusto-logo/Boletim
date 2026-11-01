@@ -1,6 +1,6 @@
 # Autenticação e autorização
 
-> **Arquitetura vigente:** Django Auth permanece fonte de identidade; FastAPI verifica a sessão armazenada no banco Django e aplica CSRF/autorização. O cookie de sessão é `HttpOnly`; `/admin/` permanece a interface técnica Django.
+> **Arquitetura vigente:** Django Auth permanece fonte de identidade; FastAPI verifica a sessão armazenada no banco Django e aplica CSRF/autorização. O cookie de sessão é `HttpOnly`; `/core/admin/` permanece a interface técnica Django. O Swagger é servido em `/api/docs` e utiliza sessão por cookie, sem Bearer token.
 
 ## Autenticação
 
@@ -18,13 +18,13 @@
 
 ### Administrador
 
-É superusuário Django e pode acessar `/admin/` e a área operacional web. Usa a área operacional como fluxo habitual: mantém o próprio perfil, cria/edita/desativa/reativa Professores e atribui cursos, além de administrar lotes e versões, confirmar/excluir boletins e configurar pareamento/estado operacional. O Django Admin é ferramenta complementar e não é necessário para as tarefas cotidianas; não cria nem substitui a conta Administrador pelo painel.
+É superusuário Django e pode acessar `/core/admin/` e a área operacional web. Usa a área operacional como fluxo habitual: mantém o próprio perfil, cria/edita/desativa/reativa Professores e atribui cursos, além de administrar lotes e versões, confirmar/excluir boletins e configurar pareamento/estado operacional. O Django Admin é ferramenta complementar e não é necessário para as tarefas cotidianas; não cria nem substitui a conta Administrador pelo painel.
 
 Pode enviar qualquer boletim disponibilizado e não arquivado, independentemente de curso ou turma. Não pode enviar boletins pendentes ou arquivados.
 
 ### Professor
 
-É usuário Django comum, sem acesso ao `/admin/`, páginas técnicas ou endpoints administrativos. Pode acessar somente as páginas web necessárias à própria conta e ao trabalho. Consulta e solicita envio apenas de boletins disponibilizados e não arquivados em cursos atribuídos. Não cria contas, não altera telefone e não escolhe número remetente ou destinatário de cópia.
+É usuário Django comum, sem acesso ao `/core/admin/`, páginas técnicas ou endpoints administrativos. Pode acessar somente as páginas web necessárias à própria conta e ao trabalho. Consulta e solicita envio apenas de boletins disponibilizados e não arquivados em cursos atribuídos. Não cria contas, não altera telefone e não escolhe número remetente ou destinatário de cópia.
 
 Após a troca obrigatória inicial, não altera a própria senha; o Administrador faz a redefinição.
 

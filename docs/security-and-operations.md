@@ -10,7 +10,7 @@ O sistema processa documentos escolares, nomes e telefones. Restrição à LAN �
 - Django Authentication para credenciais, hash de senha, sessão e permissões; FastAPI aplica autenticação/autorização no servidor em cada operação. A integração de sessão e CSRF será detalhada na implementação.
 - Há uma única conta Administrador superusuária, criada por bootstrap condicional; primeiro login exige troca de senha.
 - Administrador cadastra Professores pela área operacional própria com senha temporária; primeiro login também exige troca. Professor não altera a própria senha depois; Administrador redefine pela área operacional. O Administrador continua superusuário e pode usar o Django Admin como ferramenta complementar.
-- Professor é usuário comum sem flags/permissões Django administrativas e não acessa `/admin/` ou páginas técnicas.
+- Professor é usuário comum sem flags/permissões Django administrativas e não acessa `/core/admin/` ou páginas técnicas.
 - Sessão expira após 30 minutos de inatividade, em política deslizante.
 - Papéis do MVP: administrador e professor.
 - Administrador administra contas, atribuições de cursos, lotes e WhatsApp. Pode enviar boletins disponibilizados e não arquivados de qualquer curso/turma.

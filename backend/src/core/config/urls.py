@@ -4,6 +4,6 @@ from django.urls import path
 from core.config.views import health
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("core/admin/", admin.site.urls),
     path("health/", health, name="health"),
 ]

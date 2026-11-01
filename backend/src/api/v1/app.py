@@ -3,9 +3,10 @@ import sys
 from pathlib import Path
 
 from asgiref.sync import sync_to_async
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
+from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.config.settings")
@@ -25,7 +26,13 @@ from django.middleware.csrf import (  # noqa: E402
 from api.v1.admin.endpoints import router as admin_router  # noqa: E402
 from api.v1.auth.endpoints import router as auth_router  # noqa: E402
 
-app = FastAPI(title="Boletim API", version="1.0.0")
+app = FastAPI(
+    title="Boletim API",
+    version="1.0.0",
+    docs_url=None,
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
+)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 
@@ -72,6 +79,28 @@ class DjangoSessionMiddleware(BaseHTTPMiddleware):
 app.add_middleware(DjangoSessionMiddleware)
 
 
+@app.get("/api/docs", include_in_schema=False)
+def swagger_docs():
+    response = get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+    )
+    html = response.body.decode("utf-8")
+    csrf_interceptor = """requestInterceptor: async (request) => {
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method?.toUpperCase())) {
+            const response = await fetch("/api/v1/auth/csrf", { credentials: "same-origin" });
+            if (!response.ok) throw new Error("Não foi possível obter o token CSRF.");
+            const { csrfToken } = await response.json();
+            request.headers = request.headers || {};
+            request.headers["X-CSRFToken"] = csrfToken;
+        }
+        return request;
+    },
+    withCredentials: true,"""
+    html = html.replace("SwaggerUIBundle({", f"SwaggerUIBundle({{\n    {csrf_interceptor}", 1)
+    return HTMLResponse(html)
+
+
 @app.get("/health/", tags=["health"])
 def health():
     try:
@@ -101,26 +130,4 @@ def csrf_token():
         samesite=settings.CSRF_COOKIE_SAMESITE,
         path=settings.CSRF_COOKIE_PATH,
     )
-    return response
-
-
-@app.get("/django/csrf/", include_in_schema=False)
-def django_csrf_bootstrap():
-    """Issue a Django-compatible CSRF cookie for the Admin login form."""
-    from django.http import HttpRequest
-    from django.middleware.csrf import get_token
-
-    django_request = HttpRequest()
-    django_request.META["HTTP_HOST"] = "localhost"
-    token = get_token(django_request)
-    response = Response(status_code=204)
-    response.set_cookie(
-        settings.CSRF_COOKIE_NAME,
-        django_request.META["CSRF_COOKIE"],
-        httponly=settings.CSRF_COOKIE_HTTPONLY,
-        secure=settings.CSRF_COOKIE_SECURE,
-        samesite=settings.CSRF_COOKIE_SAMESITE,
-        path=settings.CSRF_COOKIE_PATH,
-    )
-    response.headers["X-CSRFToken"] = token
     return response

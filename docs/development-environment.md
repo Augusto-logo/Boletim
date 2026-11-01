@@ -35,7 +35,9 @@ Serviços e endereços padrão:
 |---|---|---|
 | Aplicação via Nginx | `http://<IP-do-host>:8088/` | Frontend React servido pelo Vite com hot reload. |
 | API | `http://<IP-do-host>:8088/api/` | Encaminhada ao FastAPI. |
-| Django Admin | `http://<IP-do-host>:8088/admin/` | Disponível para a conta Administrador. |
+| Swagger | `http://<IP-do-host>:8088/api/docs` | Acessível na LAN; rotas protegidas usam a sessão por cookie após login. |
+| Schema OpenAPI | `http://<IP-do-host>:8088/api/openapi.json` | Documento JSON consumido pelo Swagger. |
+| Django Admin | `http://<IP-do-host>:8088/core/admin/` | Disponível para a conta Administrador. |
 | PostgreSQL | `localhost:5433` | Publicado somente em loopback; não acessível diretamente pela LAN. |
 | API, Django e Vite | Interno ao Compose | Não publicam portas do host. |
 | Neonize health | Interno ao Compose | Mostra processo online, configuração de sessão e `session_connected=false`; pareamento/envio não implementados. |

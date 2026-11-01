@@ -41,6 +41,20 @@ def test_api_health(api_client):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_swagger_docs_use_api_paths_and_add_csrf_header(api_client):
+    docs = api_client.get("/api/docs")
+    schema = api_client.get("/api/openapi.json")
+
+    assert docs.status_code == 200
+    assert "/api/openapi.json" in docs.text
+    assert "SwaggerUIBundle({\n    requestInterceptor: async (request)" in docs.text
+    assert 'request.headers["X-CSRFToken"] = csrfToken' in docs.text
+    assert schema.status_code == 200
+    assert "/api/v1/auth/login" in schema.json()["paths"]
+    assert api_client.get("/docs").status_code == 404
+
+
+@pytest.mark.django_db(transaction=True)
 def test_mutation_requires_csrf(api_client):
     response = api_client.post(
         "/api/v1/auth/login",
@@ -230,16 +244,16 @@ def test_admin_requires_csrf_and_professors_cannot_enter_admin(api_client):
         must_change_password=False,
     )
     django_client = Client(enforce_csrf_checks=True)
-    login_page = django_client.get("/admin/login/")
+    login_page = django_client.get("/core/admin/login/")
     assert login_page.status_code == 200
     assert django_client.cookies.get("csrftoken")
     rejected = django_client.post(
-        "/admin/login/",
+        "/core/admin/login/",
         {"username": "admin", "password": "wrong-password"},
     )
     assert rejected.status_code == 403
 
     django_client.force_login(administrator)
-    assert django_client.get("/admin/").status_code == 200
+    assert django_client.get("/core/admin/").status_code == 200
     django_client.force_login(professor)
-    assert django_client.get("/admin/").status_code == 302
+    assert django_client.get("/core/admin/").status_code == 302

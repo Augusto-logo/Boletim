@@ -19,9 +19,10 @@ make health
 
 O Compose inicia PostgreSQL, Django Admin, API FastAPI, frontend Vite com hot reload,
 adaptador de saúde Neonize e Nginx. O frontend e os endpoints da API são acessados
-pela mesma origem; `/admin/` encaminha ao Django Admin.
+pela mesma origem; `/api/` encaminha ao FastAPI e `/core/` ao Django.
 
-- Aplicação: `http://<IP-do-host>:8088/`; `/admin/` abre o Django Admin.
+- Aplicação: `http://<IP-do-host>:8088/`; `/api/docs` abre o Swagger e
+  `/core/admin/` abre o Django Admin.
 - Configure `BOOTSTRAP_ADMIN_USERNAME` e `BOOTSTRAP_ADMIN_PASSWORD` no arquivo `.env`; o bootstrap exige uma senha com pelo menos quatro caracteres.
 - PostgreSQL: `localhost:5433`, acessível somente pela máquina host.
 - Para publicar em um IP específico da LAN, configure `DJANGO_WEB_SERVER` no

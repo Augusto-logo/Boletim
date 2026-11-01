@@ -86,7 +86,7 @@ export function AppShell() {
           {user?.role === 'administrator' && (
             <div className="mt-auto border-t border-boletim-border px-[13px] pt-[15px] max-[620px]:px-0">
               <a
-                href="/admin/"
+                href="/core/admin/"
                 className="text-xs text-[#778693] hover:text-boletim-navy max-[620px]:text-[0px]"
               >
                 Django Admin ↗

@@ -29,7 +29,7 @@ O frontend React foi iniciado com login, troca de senha obrigatória, dashboards
 
 ## Execução de desenvolvimento e acesso LAN
 
-O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha a raiz para Vite, `/api/` para FastAPI e `/admin/` para Django. A porta de Vite não é publicada diretamente.
+O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha `/api/` para FastAPI e `/core/` para Django; as demais rotas vão para Vite. A porta de Vite não é publicada diretamente. A documentação Swagger fica em `/api/docs` e o schema em `/api/openapi.json`.
 
 O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o mesmo host e evitar codificar um IP no frontend. O acesso via `localhost` e requisitos de produção não fazem parte do escopo atual.
 
@@ -37,7 +37,7 @@ O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o
 
 Um cliente Axios compartilhado concentra a URL-base relativa, credenciais de sessão e um interceptor CSRF para mutações. A interface apresenta o fluxo de autenticação e mensagens de erro; FastAPI repete autenticação, validação e permissão em cada endpoint.
 
-O login FastAPI cria sessão com o formato Django no banco compartilhado e define cookie `HttpOnly`; mutações exigem token CSRF. A API valida hash de sessão, papel, status da conta e troca obrigatória de senha.
+O login FastAPI cria sessão com o formato Django no banco compartilhado e define cookie `HttpOnly`; mutações exigem token CSRF. No Swagger, um interceptor obtém o token antes de cada mutação e envia o header `X-CSRFToken`; a autenticação continua usando a sessão por cookie, sem Bearer token. A API valida hash de sessão, papel, status da conta e troca obrigatória de senha.
 
 ## Fluxo do Professor
 

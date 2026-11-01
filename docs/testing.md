@@ -46,7 +46,7 @@
 - bootstrap cria somente um Administrador, e primeira autenticação dele exige troca de senha;
 - username duplicado sem distinção de caixa é rejeitado inclusive para contas inativas;
 - telefone de Professor duplicado é rejeitado inclusive para contas inativas, mas não conflita com o telefone remetente do Administrador;
-- Professor não acessa `/admin/`, páginas técnicas ou endpoints administrativos por URL direta;
+- Professor não acessa `/core/admin/`, páginas técnicas ou endpoints administrativos por URL direta;
 - login comum direciona cada papel para sua área; Administrador usa a área operacional própria para gerenciar Professores, atribuições, perfil e boletins, mantendo acesso complementar ao Django Admin;
 - Administrador pode selecionar qualquer curso/turma na área operacional, mas apenas boletins disponibilizados e não arquivados;
 - Administrador redefine senha de Professor pela área operacional e invalida todas as sessões; desativação também invalida sessões, e reativação preserva atribuições de curso;

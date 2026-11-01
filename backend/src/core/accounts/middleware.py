@@ -11,7 +11,7 @@ class AdminPasswordChangeMiddleware:
 
     def __call__(self, request):
         user = request.user
-        if request.path.startswith("/admin/"):
+        if request.path.startswith("/core/admin/"):
             if not user.is_authenticated:
                 return self.get_response(request)
             if user.role != User.Role.ADMINISTRATOR or user.must_change_password:

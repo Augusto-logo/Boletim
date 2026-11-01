@@ -26,7 +26,7 @@ Não há criação de outro Administrador pelo painel no MVP. Substituição da 
 
 ### Professor
 
-- É uma conta local comum, sem `staff`, superuser ou permissões administrativas Django. Não acessa `/admin/`, páginas técnicas ou dados internos do framework.
+- É uma conta local comum, sem `staff`, superuser ou permissões administrativas Django. Não acessa `/core/admin/`, páginas técnicas ou dados internos do framework.
 - Usa somente as páginas necessárias à autenticação, à conta e ao fluxo de consulta/envio de boletins.
 - Pode consultar e solicitar envio apenas de boletins disponibilizados, não arquivados, pertencentes a cursos atribuídos ao seu perfil.
 - Pode existir sem cursos atribuídos; nesse caso, autentica, mas não tem boletins para consultar ou enviar.

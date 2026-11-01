@@ -24,13 +24,8 @@ server {
         proxy_set_header Host $http_host;
     }
 
-    location = /django/csrf/ {
-        proxy_pass http://api:8000/django/csrf/;
-        proxy_set_header Host $http_host;
-    }
-
-    location /admin/ {
-        proxy_pass http://django:8000/admin/;
+    location /core/ {
+        proxy_pass http://django:8000/core/;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;

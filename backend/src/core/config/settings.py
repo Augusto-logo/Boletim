@@ -51,9 +51,9 @@ TEMPLATES = [
     },
 ]
 WSGI_APPLICATION = "core.config.wsgi.application"
-LOGIN_URL = "/admin/login/"
-LOGIN_REDIRECT_URL = "/admin/"
-LOGOUT_REDIRECT_URL = "/admin/login/"
+LOGIN_URL = "/core/admin/login/"
+LOGIN_REDIRECT_URL = "/core/admin/"
+LOGOUT_REDIRECT_URL = "/core/admin/login/"
 SESSION_COOKIE_AGE = 30 * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True
