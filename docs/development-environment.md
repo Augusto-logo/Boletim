@@ -1,10 +1,12 @@
 # Ambiente de desenvolvimento
 
+> O ambiente Compose abaixo executa a arquitetura atual de desenvolvimento: React/Vite, FastAPI, Django Admin, PostgreSQL, adaptador de healthcheck Neonize e Nginx.
+
 ## Requisitos
 
 - Docker Engine/Desktop com Docker Compose v2.
 - GNU Make.
-- `uv` para trabalhar localmente com dependências Python (opcional se usar apenas Docker).
+- `uv`, Node.js e pnpm para trabalhar localmente e executar verificações.
 - Para dispositivos na LAN: conectividade com o host e liberação da porta HTTP no firewall local.
 
 O Make é a interface recomendada no WSL/Linux. No Windows, execute os comandos em
@@ -16,21 +18,27 @@ Na raiz do repositório, crie sua configuração local e prepare os serviços:
 
 ```sh
 make generate_env
-make prepare
+make install
+make up
+make migrate
+make bootstrap
+make health
 ```
 
-`make prepare` executa, nesta ordem: build das imagens (incluindo dependências),
-inicialização e espera pelos healthchecks, migrações, coleta dos estáticos,
-bootstrap do Administrador inicial e verificação de saúde. Não executa testes.
+As tarefas estão separadas: construir imagens, subir serviços, aplicar migrações,
+criar o Administrador e verificar conectividade. `make test` e `make check` executam
+testes e verificações, respectivamente.
 
 Serviços e endereços padrão:
 
 | Serviço | Acesso padrão | Observação |
 |---|---|---|
-| Aplicação via Nginx | `http://localhost:8088/` | Nginx é publicado nas interfaces do host para acesso LAN. |
-| Django Admin complementar | `http://localhost:8088/admin/` | Disponível para a conta Administrador superusuária; uso cotidiano previsto pela área operacional da aplicação. |
+| Aplicação via Nginx | `http://<IP-do-host>:8088/` | Frontend React servido pelo Vite com hot reload. |
+| API | `http://<IP-do-host>:8088/api/` | Encaminhada ao FastAPI. |
+| Django Admin | `http://<IP-do-host>:8088/admin/` | Disponível para a conta Administrador. |
 | PostgreSQL | `localhost:5433` | Publicado somente em loopback; não acessível diretamente pela LAN. |
-| Django/Gunicorn | Interno ao Compose | Não publica uma porta do host. |
+| API, Django e Vite | Interno ao Compose | Não publicam portas do host. |
+| Neonize health | Interno ao Compose | Mostra processo online, configuração de sessão e `session_connected=false`; pareamento/envio não implementados. |
 
 Para publicar o Nginx em um IP específico da LAN, defina `DJANGO_WEB_SERVER` em
 `.env` com o IP da interface do host (por exemplo, `DJANGO_WEB_SERVER=192.168.100.90`).
@@ -48,22 +56,14 @@ e não utilize dados reais/sensíveis.
 |---|---|
 | `make help` | Lista comandos. |
 | `make generate_env` | Cria `.env` a partir de `.env.example`; não sobrescreve arquivo existente. |
-| `make install` | Constrói a imagem; instala as dependências travadas em `uv.lock`. |
-| `make sync` | Sincroniza dependências Python locais do `pyproject.toml`/`uv.lock` com `uv`. |
+| `make install` | Constrói as imagens com dependências travadas em `backend/uv.lock` e `frontend/pnpm-lock.yaml`. |
 | `make up` | Inicia os containers e aguarda ficarem saudáveis. |
 | `make migrate` | Aplica migrações Django. |
-| `make collectstatic` | Coleta os estáticos no volume compartilhado com Nginx. |
+| `make collectstatic` | Coleta arquivos estáticos do Django Admin. |
 | `make bootstrap` | Cria o Administrador inicial, caso ainda não exista. |
-| `make health` | Verifica Nginx→Django, endpoint Django/banco e PostgreSQL. |
-| `make test` | Executa testes unitários Django, independentemente da preparação. |
-| `make test-local` | Executa a mesma suíte localmente via `uv run`. |
-| `make lint` | Executa `ruff check` e valida formatação sem alterar arquivos. |
-| `make format` | Corrige lint automaticamente e formata arquivos Python em `src/`. |
-| `make hooks` | Instala o hook pre-commit neste clone Git. Execute uma vez por clone. |
-| `make check` | Executa lint, verificação de formatação e testes locais. |
-| `make prepare` | Executa preparação completa sem testes. |
-| `make status` | Mostra os containers. |
-| `make logs` | Acompanha logs. Use `Ctrl+C` para sair. |
+| `make health` | Verifica PostgreSQL, API, Neonize e roteamento pelo Nginx. |
+| `make test` | Executa testes do frontend e backend. |
+| `make check` | Executa lint, typecheck e testes das duas aplicações. |
 | `make down` | Para/remove containers; preserva volumes de dados. |
 
 O Administrador só é criado se ainda não houver conta Administrador. Rodar o
@@ -87,21 +87,17 @@ Edite `.env` (não versionado) para mudar os valores locais:
   timeout do proxy (padrões provisórios `20m` e `60s`, configuráveis até medir
   lotes reais).
 - `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD`: credenciais iniciais.
-  Defina uma senha com pelo menos quatro caracteres antes de executar `make prepare`.
+Defina uma senha com pelo menos quatro caracteres antes de executar `make bootstrap`.
 
 O ambiente de desenvolvimento usa HTTP sem TLS. Não use dados reais ou sensíveis
 aqui. Produção, HTTPS e certificado interno da universidade ainda não estão
 configurados. O endpoint `/health/` retorna JSON e
 verifica uma consulta ao banco; Nginx também tem healthcheck próprio.
 
-## Dependências Python
+## Dependências
 
-As dependências e configurações de ferramentas estão em `pyproject.toml`; as
-versões resolvidas ficam registradas em `uv.lock`. Para sincronizar o ambiente
-Python local, use `uv sync`; para executar os testes localmente, `uv run pytest`.
-Ruff e pre-commit estão no grupo de dependências de desenvolvimento. Após
-`uv sync`, execute `make hooks` uma vez para instalar o hook Git. Ele roda Ruff
-lint e formatação antes de cada commit e pode ajustar automaticamente o código;
-se algum arquivo for alterado pelo hook, revise e adicione novamente as mudanças.
-O frontend atual usa templates, CSS e JavaScript sem etapa de build ou gerenciador
-Node; `pnpm` será considerado quando houver dependências/build de frontend.
+As dependências Python e frontend são travadas em `backend/uv.lock` e
+`frontend/pnpm-lock.yaml`. Use os Makefiles específicos para executar lint,
+typecheck e testes locais. O serviço de healthcheck Neonize não instala a
+biblioteca nem envia mensagens: `session_configured` informa apenas a configuração
+de ambiente, não confirma pareamento real.

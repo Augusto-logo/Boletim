@@ -3,14 +3,43 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
 
-  web:
+  django:
     command:
       - python
-      - /app/src/manage.py
+      - /app/backend/manage.py
       - runserver
       - 0.0.0.0:8000
     volumes:
-      - ./src:/app/src
+      - ./backend/src:/app/backend/src
+      - ./backend/manage.py:/app/backend/manage.py
+    environment:
+      DJANGO_SETTINGS_MODULE: core.config.settings
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+
+  api:
+    command:
+      - uvicorn
+      - api.v1.app:app
+      - --app-dir
+      - /app/backend/src
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+    volumes:
+      - ./backend/src:/app/backend/src
+
+  neonize:
+    environment:
+      NEONIZE_SESSION_CONFIGURED: ${NEONIZE_SESSION_CONFIGURED:-false}
+
+  nginx:
+    depends_on:
+      neonize:
+        condition: service_healthy

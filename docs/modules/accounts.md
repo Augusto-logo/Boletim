@@ -1,5 +1,11 @@
 # Módulo `accounts`
 
+> Requisitos funcionais preservados da arquitetura inicial. Na arquitetura atual, a experiência administrativa é fornecida pelo frontend React e pela API FastAPI; modelos, autenticação e Admin Django permanecem no `src/core`. Referências abaixo a “área operacional” descrevem capacidades de produto, não páginas Django.
+
+## Estado de implementação
+
+Os fluxos de autenticação, senha inicial, perfil de Administrador e gestão de Professores estão implementados na API FastAPI e frontend React. Lotes, cursos, atribuições e boletins ainda não existem no produto.
+
 ## Objetivo
 
 Gerenciar as identidades locais, autenticação e autorização de Administrador e Professores. O módulo define quem pode entrar e quais operações pode solicitar; não é dono dos dados acadêmicos nem dos boletins.

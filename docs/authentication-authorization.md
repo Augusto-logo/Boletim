@@ -1,8 +1,10 @@
 # Autenticação e autorização
 
+> **Arquitetura vigente:** Django Auth permanece fonte de identidade; FastAPI verifica a sessão armazenada no banco Django e aplica CSRF/autorização. O cookie de sessão é `HttpOnly`; `/admin/` permanece a interface técnica Django.
+
 ## Autenticação
 
-- Login local pelo Django; sem registro público.
+- Login local exposto por FastAPI usando o backend de autenticação Django; sem registro público.
 - Uma única conta Administrador é criada explicitamente via bootstrap somente se nenhuma conta Administrador existir, mesmo que inativa; a senha deve ter pelo menos quatro caracteres.
 - Administrador cadastra Professores na área operacional própria, com username e senha temporária escolhida por ele e entregue por canal seguro. O Django Admin permanece disponível como ferramenta complementar.
 - Primeira autenticação exige troca da senha para todas as contas, inclusive o Administrador inicial. Enquanto isso, demais páginas ficam bloqueadas.

@@ -1,66 +1,58 @@
-# Frontend
+# Frontend web
 
-## Decisão
+## Tecnologias
 
-Interface web responsiva feita com **Django templates, HTML, CSS vanilla e JavaScript vanilla**. Não haverá SPA, React, Expo ou Vite no MVP. A mesma origem fornece páginas, sessão, endpoints JSON internos e arquivos estáticos.
+- React com TypeScript.
+- Vite para desenvolvimento e build.
+- pnpm para instalar e gerenciar dependências.
+- Axios como cliente HTTP padrão, com interceptors para comportamentos transversais das requisições.
+- Tailwind CSS para estilos.
+- ESLint e Prettier para análise e formatação.
+- Vitest e React Testing Library para testes.
 
-CSS vanilla é deliberado: pequena quantidade de páginas e interação limitada não justificam ferramenta ou dependência adicional. Django não prescreve framework CSS. Uma biblioteca como Bootstrap/Tailwind pode ser reconsiderada se o design crescer; Tailwind exigiria build adicional e não é adotado agora.
+O frontend React foi iniciado com login, troca de senha obrigatória, dashboards iniciais, perfil do Administrador e gestão de Professores. Não se usa Django templates para páginas de produto.
 
-## Estrutura visual proposta
+## Padrões de implementação
 
-- `base.html`: navegação, mensagens, sessão de usuário e layout compartilhado.
-- uma página de login comum, com redirecionamento conforme o papel autenticado, e fluxos de troca de senha;
-- área operacional própria do Administrador, com entradas para **Gerenciar Professores** e **Gerenciar Boletins**;
-- gerenciamento de Professores: cadastro/edição, ativação/desativação, atribuição de cursos e redefinição de senha;
-- gerenciamento de boletins: upload, conferência, disponibilização, listagem, arquivamento e restauração;
-- perfil/configuração do Administrador, incluindo estado WhatsApp, número remetente institucional, cursos e períodos;
-- Django Admin disponível ao Administrador como ferramenta técnica complementar, não como interface operacional principal;
-- upload de PDF e feedback síncrono.
-- revisão do lote com dados, nomes e prévias.
-- página principal do Professor para envio: curso → turma → aluno pesquisável → DDD/número do Responsável → confirmação. A troca de senha e outras tarefas rápidas podem ser modais; fluxos mais longos podem usar páginas próprias.
-- o Administrador pode iniciar envios a partir da área operacional própria; não precisa acessar o Django Admin para o fluxo de boletins.
-- status/resultados de envio.
+- Todo estilo de componente deve ser declarado com utilitários Tailwind diretamente em `className`; não criar classes CSS nomeadas para componentes. CSS global fica restrito à importação do Tailwind, tema/cores e estilos-base globais.
+- Quando um padrão de interface precisar ser reutilizado, extrair um componente React reutilizável em `src/components/`, em vez de reutilizar classes CSS.
+- Cada página tem seu próprio diretório em `src/pages/<pagina>/`, com o componente principal nomeado `<PageName>.tsx`. As variantes que representam a mesma página/rota ficam juntas; por exemplo, os dashboards de Administrador e Professor ficam em `src/pages/dashboard/`.
+- Imports internos devem usar `@/` para a raiz `src/` ou aliases por área: `@pages/`, `@components/`, `@api/`, `@utils/` e `@test/` (por exemplo, `@pages/dashboard/services` e `@components/Button`). Os aliases são configurados tanto no TypeScript quanto no Vite/Vitest; o ESLint proíbe imports relativos entre módulos de aplicação. O TypeScript resolve os aliases, mas não impõe essa preferência de estilo.
+- Prettier usa o plugin oficial de Tailwind para ordenar classes dentro de `className` e um plugin para ordenar imports. A ordenação melhora a consistência, mas não converte valores arbitrários em utilitários equivalentes do tema.
+- O diretório da página contém `hooks.tsx`, `services.ts` e `components.tsx`, mesmo que algum desses arquivos esteja vazio. `context/` só é criado quando a página precisar de um contexto próprio.
+- `hooks.tsx` é reservado para hooks personalizados e específicos da página, quando agregarem valor; não deve ser usado apenas para extrair um `useEffect` isolado do componente.
+- `services.ts` concentra as chamadas HTTP, tipagens e tratamento de erros específicos da página. Os serviços usam o cliente Axios compartilhado de `src/api/client.ts` e o helper `src/utils/errors.ts` para erros comuns. Operações reutilizadas por mais de uma página, como autenticação e sessão, ficam em módulos compartilhados, como `src/auth/services.ts`.
+- Componentes usados exclusivamente por uma página ficam em seu `components.tsx`; componentes reutilizados entre páginas ficam em `src/components/`.
+- Os testes ficam em `src/test/`, espelhando a organização de `src/` (por exemplo, `src/pages/profile/ProfilePage.tsx` corresponde a `src/test/pages/profile/ProfilePage.test.tsx`). Setup compartilhado fica em `src/test/setup.ts`.
+- Não usar símbolos explicitamente marcados como `@deprecated` nas tipagens ou documentação das dependências. O ESLint deve verificar essa regra. Usar os tipos específicos atuais, como `SubmitEvent` para submissão de formulários; práticas React válidas, como `event.preventDefault()`, continuam permitidas.
+- O cliente Axios encaminha logs somente em desenvolvimento para middleware local do Vite, que os imprime no terminal do container: método, rota `/api/v1/...`, body enviado em POST/PUT/PATCH e body da resposta GET; respostas de erro também incluem rota, status e body. O relay não deve ser habilitado em produção e sua indisponibilidade não pode interferir na requisição da API.
 
-## Formulário de envio
+## Execução de desenvolvimento e acesso LAN
 
-1. Cursos carregados do servidor, limitados aos cursos atribuídos ao usuário.
-2. Selecionar curso habilita e carrega turmas com boletins disponíveis.
-3. Selecionar turma habilita busca/autocomplete de alunos.
-4. Selecionar aluno mostra resumo do boletim/período.
-5. Número do responsável: seletor de DDD brasileiro (por padrão 33) + número local.
-6. O número remetente vem do perfil do Administrador e precisa corresponder à sessão WhatsApp pareada. Destinatário da cópia vem do perfil do solicitante (Professor ou Administrador); não é editável no envio.
-7. Botão de envio só fica ativo com dados válidos e lote disponível.
-8. Confirmação visual mostra aluno, curso/turma/período e ambos os destinatários.
-9. Após submissão, mostrar o resultado da operação e habilitar ação de limpar para iniciar o próximo formulário.
+O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha a raiz para Vite, `/api/` para FastAPI e `/admin/` para Django. A porta de Vite não é publicada diretamente.
 
-A validação visual melhora a experiência, mas o servidor repete validação e autorização. O browser não é fonte confiável para cursos, números, destinatário da cópia ou ID do boletim. A interface do Professor não apresenta páginas administrativas ou técnicas e não acessa o Django Admin.
+O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o mesmo host e evitar codificar um IP no frontend. O acesso via `localhost` e requisitos de produção não fazem parte do escopo atual.
 
-O fluxo principal do Professor é concentrado numa página de envio; isso não obriga todas as necessidades futuras a serem modais. A área do Administrador tem uma entrada com seções de Professores e Boletins, mas tarefas com várias etapas, como conferência de lote, podem ter páginas próprias em vez de serem forçadas a uma única tela ou modal.
+## Cliente HTTP e autenticação
 
-## Formulário de cadastro de lote
+Um cliente Axios compartilhado concentra a URL-base relativa, credenciais de sessão e um interceptor CSRF para mutações. A interface apresenta o fluxo de autenticação e mensagens de erro; FastAPI repete autenticação, validação e permissão em cada endpoint.
 
-- Upload recebe apenas PDF; curso, turma e período são extraídos do documento.
-- Enquanto o request síncrono roda, mostrar progresso indeterminado/estado de aguardo e desabilitar nova submissão.
-- Ao terminar, mostrar resultado; lote válido persiste como pendente de conferência.
-- Estados de processamento são resposta da operação atual, não uma fila Celery no MVP.
+O login FastAPI cria sessão com o formato Django no banco compartilhado e define cookie `HttpOnly`; mutações exigem token CSRF. A API valida hash de sessão, papel, status da conta e troca obrigatória de senha.
 
-## Conferência administrativa
+## Fluxo do Professor
 
-Mostrar curso, turma, período, quantidade de páginas e alunos, lista completa de nomes, avisos e prévias inline autenticadas dos três primeiros e três últimos boletins, com possibilidade de abrir outros. Ações principais: **Confirmar e disponibilizar** e **Excluir lote**. O botão de exclusão deixa explícito que lote pendente é removido permanentemente.
+1. Carregar Cursos autorizados para o usuário.
+2. Após escolher Curso, carregar Turmas e boletins disponíveis.
+3. Selecionar o aluno/boletim e informar o telefone do Responsável.
+4. Mostrar um resumo para confirmação antes de enviar.
+5. Chamar a API FastAPI com os identificadores/dados selecionados e o telefone; o backend resolve e autoriza o PDF.
+6. Aguardar o retorno da operação de envio Neonize. Exibir sucesso somente após resposta positiva; não afirmar que o PDF foi entregue ou lido.
+7. Em timeout ou resultado incerto, apresentar mensagem clara e não reenviar automaticamente. O professor pode verificar manualmente.
 
-## Seleção e interação
+## Acessibilidade e estados de interface
 
-- Controles dependentes carregam dados por endpoints JSON Django da mesma origem.
-- Busca por aluno deve lidar com nomes duplicados por complemento de exibição adicionado durante revisão administrativa.
-- Estados vazios indicam a causa: professor sem curso associado, curso sem turma disponível, turma sem lote disponibilizado.
-- Mensagens de sistema são visíveis, acessíveis e não revelam caminhos do filesystem, stack traces ou segredos.
-- Formulários de mutação incluem CSRF; sessão usa cookies seguros em HTTPS.
+A interface deve apresentar estados de carregamento, erro, vazio e sucesso, desabilitar submissões duplicadas enquanto uma operação está em curso e manter mensagens acessíveis. Não apresentar caminhos de filesystem, stack traces, segredos ou dados desnecessários. O backend permanece a fonte de verdade para dados e permissões.
 
-## Arquivos estáticos e PDF
+## Testes
 
-Django usa seu mecanismo staticfiles para CSS/JS da interface; no deploy, `collectstatic` coloca os arquivos estáticos na localização servida pelo Nginx. PDFs escolares não são static files: a prévia/download é uma resposta privada autorizada pelo Django, com cabeçalhos que evitam cache compartilhado.
-
-## Referências
-
-- [Django templates](https://docs.djangoproject.com/en/6.0/topics/templates/)
-- [Django static files](https://docs.djangoproject.com/en/6.0/howto/static-files/)
+Vitest executa testes de componentes e lógica frontend; React Testing Library verifica a interface por comportamento observável. Testes devem cobrir cliente HTTP/interceptors relevantes, submissão, feedback de sucesso, falha e timeout sem depender de uma conta real de WhatsApp.

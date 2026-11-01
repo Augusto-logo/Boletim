@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-boletim-navy: #18354c;
+  --color-boletim-navy-dark: #102b40;
+  --color-boletim-teal: #177c79;
+  --color-boletim-text: #203345;
+  --color-boletim-muted: #718090;
+  --color-boletim-border: #e5eaee;
+  --color-boletim-surface: #fff;
+  --color-boletim-background: #f5f7f9;
+  --color-boletim-error: #b74242;
+}
+
+@layer base {
+  :root {
+    font-family:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+    color: var(--color-boletim-text);
+    background: var(--color-boletim-background);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    font-weight: 400;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

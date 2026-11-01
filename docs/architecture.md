@@ -1,110 +1,82 @@
-# Arquitetura geral
+# Arquitetura do sistema
 
-## Objetivo
+## Estado deste documento
 
-Permitir que o Administrador cadastre professores e boletins em lote; que o sistema extraia curso, turma, período e nomes, separe cada boletim individual em duas páginas e armazene os dados; e que Professores autorizados ou o Administrador selecionem um boletim disponibilizado e solicitem seu envio pelo WhatsApp ao Responsável e ao telefone de cópia associado ao solicitante.
+Esta arquitetura foi implementada para os fluxos de conta existentes. A área de autenticação, perfil, painel inicial e gestão de Professores está funcional em React/FastAPI/Django-core. Os módulos de boletins, processamento de PDFs e envio WhatsApp continuam como trabalho futuro, sem fluxos fictícios na interface. As regras de negócio documentadas permanecem baseline para esses módulos.
 
-Responsáveis não têm conta ou painel no MVP: são destinatários. A interface de professores funciona em navegadores desktop e mobile dentro da LAN.
+## Objetivo e domínio
 
-## Decisões principais
+O sistema permite que o Administrador cadastre Professores e boletins em lote; o processamento extrai os dados acadêmicos, separa um PDF por aluno e mantém os documentos em armazenamento privado. Professores autorizados ou o Administrador selecionam um boletim disponibilizado, informam o telefone do Responsável e solicitam o envio pelo WhatsApp. Responsáveis não têm conta no MVP.
 
-- Aplicação principal: monólito modular **Django / Python**.
-- Persistência de dados relacionais: **PostgreSQL**.
-- Documentos: arquivos em volume privado persistente, organizados por curso/ano/período/turma e com nome físico `<UUID>.<nome-do-aluno>.pdf`.
-- PDFs: **pypdf**, sem OCR no MVP.
-- Interface: **Django templates + JavaScript vanilla + CSS vanilla**.
-- WhatsApp: **Neonize**, executado em container separado; interface privada do adaptador feita com **FastAPI e Pydantic**.
-- Entrada web: **Nginx**, único serviço publicado na LAN, servindo HTTPS e encaminhando para Gunicorn/Django.
-- Execução inicial: **Docker Compose**, Docker Desktop e WSL2 no host Windows.
-- Sem Celery, Redis, Vite, frontend SPA, Pydantic no backend Django, OCR ou backups automatizados no MVP.
+As regras atuais de revisão administrativa, autorização por Curso, disponibilização e arquivamento de versões continuam válidas. Consulte [fluxos e dados](flows-and-data.md) e [processamento de PDFs](pdf-processing.md).
 
-## Topologia
+## Tecnologias e responsabilidades
+
+- **Frontend web:** React, TypeScript e Vite; Axios como cliente HTTP padrão e interceptors para preocupações comuns das requisições; Tailwind CSS; ESLint e Prettier. O gerenciador de pacotes é pnpm.
+- **Testes frontend:** Vitest e React Testing Library.
+- **API principal:** FastAPI com Pydantic para schemas, validação de entrada/saída e documentação OpenAPI.
+- **Dados e identidade:** Django mantém ORM, migrations, Django Auth, permissões e Django Admin. O FastAPI é a API funcional do frontend; Django não renderiza páginas nem fornece rotas de produto. O Django Admin é uma exceção administrativa explícita.
+- **Banco relacional:** PostgreSQL.
+- **PDF:** pypdf para leitura e separação dos boletins no fluxo de cadastro.
+- **WhatsApp:** Neonize em adaptador Python privado com interface HTTP FastAPI/Pydantic própria. Neonize é uma biblioteca, não um servidor HTTP pronto.
+- **Entrada de desenvolvimento:** Nginx como ponto de entrada LAN; encaminha o frontend Vite, a API FastAPI e a rota administrativa Django para seus serviços correspondentes.
+- **Sem Celery/Redis no MVP:** o endpoint aguarda a conclusão da chamada de envio do Neonize e só então responde. O adaptador pode serializar operações da sessão única; não há promessa de paralelismo.
+
+Produção, HTTPS, hardening e topologia de produção ficam fora do escopo desta especificação de desenvolvimento e serão definidos futuramente.
+
+## Estrutura conceitual
 
 ```text
-Navegador desktop/mobile na LAN
-              │ HTTPS
-              ▼
-        ┌────────────┐       volume static
-        │   Nginx    │◄──────────────────────┐
-        │ TLS / proxy│                       │
-        └─────┬──────┘                       │
-              │ rede Docker interna          │
-              ▼                              │
-        ┌────────────┐     ┌──────────────┐   │
-        │ Django     │────►│ PostgreSQL   │   │
-        │ Gunicorn   │     │ Metadata     │   │
-        └──┬─────┬───┘     └──────────────┘   │
-           │     │                            │
-           │     └── Private PDF volume       │
-           │                                  │
-           │ Internal HTTP: bytes + recipients│
-           ▼                                  │
-   ┌─────────────────┐                       │
-   │ FastAPI adapter  │                       │
-   │ Neonize          │── Internet ──► WhatsApp
-   └────────┬────────┘
-            └── Private session volume
+src/
+  api/
+    v1/
+      <modulo>/
+        endpoints.py
+        service.py
+        schemas.py
+        ...                 # demais arquivos próprios da API
+  core/                     # projeto/apps Django, modelos, migrations, admin e settings
+  manage.py                 # conveniência para comandos Django
+frontend/                   # aplicação React/TypeScript/Vite e configuração pnpm
 ```
 
-Containers propostos: `nginx`, `web` (Django/Gunicorn), `db` (PostgreSQL) e `whatsapp` (FastAPI/Neonize). O Nginx é o único com porta publicada no host. Banco e adaptador não publicam portas. Os volumes de banco, PDFs, estáticos coletados e sessão WhatsApp têm finalidades e permissões separadas.
+Dentro de `src/api/v1`, cada módulo da API mantém endpoints, serviços de aplicação, schemas Pydantic e arquivos relacionados à camada FastAPI. Modelos, configurações, migrations e regras de administração Django ficam sob `src/core`. O `manage.py` pode ficar em `src/`.
 
-## Responsabilidades
+## Desenvolvimento e rede
 
-### Nginx
+O navegador acessa o host pela LAN usando `http://<IP-do-host>:<porta>/`. O Nginx recebe esse tráfego e roteia a aplicação React/Vite e os prefixos da API. O frontend usa URLs relativas para a API, evitando fixar IPs em seu bundle. `localhost` não é o endereço de acesso definido para este fluxo; produção será tratada separadamente.
 
-- Ponto de entrada para a LAN.
-- Termina HTTPS e encaminha requisições para Django/Gunicorn.
-- Serve arquivos estáticos coletados do Django.
-- Aplica limites de request body e timeouts compatíveis com uma importação síncrona; os valores concretos serão configurados e medidos durante a implementação.
-- Não serve diretórios de documentos escolares.
+O Vite é executado em modo de desenvolvimento, com hot reload, atrás do Nginx. Os serviços internos não precisam ser publicados diretamente para outros dispositivos da LAN. Portas e configuração exatas serão decididas na implementação.
 
-### Django / Gunicorn
+## Autenticação e autorização
 
-- Templates web, autenticação, sessão, CSRF, autorização e áreas operacionais próprias de Professor e Administrador.
-- Área do Administrador para gestão diária de Professores, atribuições de curso, boletins e configurações; Django Admin permanece ferramenta complementar para o superusuário.
-- Área do Professor para selecionar e solicitar envio de boletins disponibilizados e não arquivados dos cursos atribuídos. Administrador também pode iniciar envios globais.
-- Recepção e validação do PDF, extração, separação, metadados e revisão de lotes.
-- Persistência de dados no PostgreSQL e PDFs no volume privado.
-- Endpoints JSON internos da mesma origem para alimentar selects e busca, protegidos pela sessão e pelas permissões.
-- Pré-visualização/download autenticado dos PDFs.
-- Registros de solicitações e resultados de entrega.
-- Chamada da interface privada do container Neonize.
+Django Auth é a fonte de usuários e permissões; não se introduz Keycloak nem uma identidade paralela. O frontend usa sessão Django em cookie `HttpOnly` e Axios envia credenciais para a mesma origem. Interceptors podem tratar erros comuns (por exemplo, sessão expirada), mas não são autoridade de segurança. FastAPI valida identidade e autorização no servidor para cada operação, consultando a sessão/permissões Django. O contrato exato de integração/cookie/CSRF deve ser implementado e testado; não se assume que o middleware Django opere automaticamente dentro do FastAPI.
 
-### PostgreSQL
+O Django Admin continua disponível para o Administrador. Essa rota administrativa Django não altera a decisão de que os endpoints funcionais da aplicação são FastAPI.
 
-Fonte oficial para contas, atribuições de curso, cursos, turmas, alunos, lotes, versões, estados, destinos, solicitações e resultados de envio. JSON no navegador é apenas uma representação de leitura derivada do banco.
+## Cadastro e envio de boletins
 
-### Volume de PDFs
+O cadastro de lotes permanece síncrono: o Administrador envia o PDF e aguarda a extração, separação e resposta da operação. Lotes válidos ficam pendentes de revisão até confirmação explícita.
 
-Armazena somente arquivos fora de diretórios públicos. A estrutura lógica/física inicial é `curso/ano/período/turma/<UUID>.<nome-sanitizado>.pdf`. O UUID previne colisão; o nome entregue ao WhatsApp omite o UUID. Não usar matrícula. Toda leitura passa por autorização no Django.
+No envio, o formulário fornece os dados acadêmicos necessários (Curso, Turma e aluno/nome do PDF) e o telefone do Responsável. FastAPI autentica e autoriza o usuário, consulta os dados e resolve o arquivo privado usando a mesma regra de caminho/nome usada no armazenamento. O cliente não escolhe um caminho arbitrário do filesystem. A regra detalhada de normalização, validação de componentes e tratamento de nomes ambíguos será definida durante a implementação.
 
-### Adaptador WhatsApp
+FastAPI encaminha os bytes do PDF e os destinos autorizados ao adaptador HTTP privado de Neonize. A resposta `200` ao professor significa que o adaptador/Neonize confirmou sucesso na operação de envio; não significa entrega ou leitura pelo destinatário. Falha ou timeout antes de confirmação produz erro ou resultado incerto; não haverá retry automático no MVP. O professor poderá verificar manualmente. Não haverá tabela de estado de envio, idempotência persistida ou consulta de status no MVP.
 
-Processo Python independente que mantém uma única sessão Neonize. Expõe somente uma interface FastAPI na rede Docker interna, valida requests com modelos Pydantic e envia documentos recebidos do Django. Não acessa PostgreSQL nem monta o volume de PDFs.
+As rotas FastAPI podem ser `async`, mas isso só evita bloquear o event loop quando as operações de I/O usam interfaces assíncronas ou são executadas fora dele. A integração Neonize precisa respeitar esse requisito. Requisições de vários professores podem coexistir; a sessão única Neonize pode serializar os envios e não há garantia de execução paralela nem prazo de conclusão.
 
-## Forma de comunicação e execução
+## Persistência de documentos
 
-- Navegador ⇄ Nginx ⇄ Django: HTTPS na LAN; Django templates são servidos na mesma origem.
-- Django ⇄ PostgreSQL: rede interna Compose.
-- Django ⇄ adaptador Neonize: HTTP privado na rede Compose, com segredo entre serviços. O pedido inclui bytes do PDF e destinos já validados; não inclui caminho arbitrário de arquivo.
-- Adaptador Neonize ⇄ WhatsApp: conexão de saída à Internet.
-- Upload e processamento do PDF: síncronos e um por vez no MVP. A interface impede outra submissão enquanto aguarda a resposta.
-- Envio: síncrono no MVP; serializado pela sessão única do Neonize. Os resultados e as regras de timeout/retentativa serão detalhados em uma especificação posterior.
+Metadados e relações ficam no PostgreSQL. PDFs ficam em armazenamento privado, fora de diretórios servidos pelo Nginx. O caminho é construído no servidor segundo uma convenção compartilhada entre cadastro e busca para envio. A convenção final e suas regras de validação/sanitização são assunto da implementação; o navegador nunca fornece um caminho absoluto ou relativo para ser aberto diretamente.
 
-## Tecnologias avaliadas e não escolhidas para o MVP
+## Componentes em desenvolvimento
 
-- **FastAPI como backend principal:** não escolhido; Django fornece a integração mais direta de páginas, sessões, usuários e administração. FastAPI é usado apenas na interface interna do adaptador WhatsApp.
-- **Pydantic no backend Django:** não é necessário enquanto Django Forms/validação nativa e templates servirem o frontend. Pydantic valida a interface do processo Neonize.
-- **Node.js/`whatsapp-web.js`:** não será usado. A biblioteca escolhida é Neonize, em Python.
-- **Vite/React/Expo:** não usados para o formulário web simples.
-- **Celery/Redis:** adiados; o volume esperado é baixo e o usuário prefere aguardar as operações síncronas.
-- **OCR:** adiado até que um PDF escaneado se torne requisito.
-- **Object storage:** desnecessário no host único inicial; reavaliar se topologia ou volume crescer.
+Topologia implementada em Compose: Nginx, frontend Vite, API FastAPI, Django Admin/ORM, PostgreSQL e um serviço isolado de saúde do adaptador Neonize. O serviço informa `process_online`, `session_configured` e `session_connected`; a última permanece explicitamente `false`, pois biblioteca, pareamento e envio ainda não existem. A porta publicada pelo Nginx é `8088` por padrão; configuração adicional está em [ambiente de desenvolvimento](development-environment.md).
 
-## Referências técnicas
+## Decisões adiadas
 
-- [Django authentication](https://docs.djangoproject.com/en/6.0/topics/auth/default/), [templates](https://docs.djangoproject.com/en/6.0/topics/templates/) e [static files](https://docs.djangoproject.com/en/6.0/howto/static-files/)
-- [FastAPI](https://fastapi.tiangolo.com/) e [Pydantic](https://docs.pydantic.dev/)
-- [pypdf](https://pypdf.readthedocs.io/en/stable/) e [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
-- [Neonize](https://github.com/krypton-byte/neonize)
-- [Docker Compose em produção](https://docs.docker.com/compose/how-tos/production/) e [ordem/prontidão](https://docs.docker.com/compose/how-tos/startup-order/)
+- Detalhes de integração FastAPI/Django Auth e compartilhamento de sessão/cookie.
+- Regra canônica de caminho, normalização de curso/turma/aluno, colisões e nomes homônimos.
+- Timeouts numéricos, limites de PDF, mensagens de falha e tratamento exato de resultado ambíguo.
+- Estratégia de fila/worker, se o tempo de envio exigir desacoplar a resposta ou sobreviver a reinicializações.
+- Produção, HTTPS, certificados, backup, monitoramento e políticas operacionais.
+- Conjunto definitivo de módulos de API e apps Django conforme a modelagem de domínio detalhada.

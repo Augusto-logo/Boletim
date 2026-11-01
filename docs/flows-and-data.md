@@ -53,15 +53,16 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 
 ## Fluxo de envio em alto nível
 
-1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos. Administrador pode selecionar qualquer curso/turma.
+1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos. Administrador pode selecionar qualquer curso/turma. A API recebe os dados necessários para resolver o arquivo pela convenção do servidor, não um caminho de filesystem livre.
 2. O backend revalida papel e autorização: atribuição Professor–Curso ou alcance global do Administrador; boletim precisa estar disponibilizado e não arquivado.
 3. O solicitante informa telefone brasileiro do Responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional E.164 com `+55`.
 4. O backend obtém do perfil o remetente institucional do Administrador e o destinatário de cópia do perfil de quem solicitou; o navegador não escolhe nem substitui esses números. O remetente deve corresponder à sessão Neonize pareada.
 5. O solicitante confere aluno, boletim, telefone do responsável e destinatário de cópia e confirma o pedido.
-6. Django busca o PDF autorizado e encaminha seus bytes e os dois destinos ao adaptador Neonize.
-7. O número institucional conectado envia o mesmo PDF ao Responsável e ao destinatário de cópia: Professor solicitante ou Administrador solicitante. Os resultados são registrados por destinatário.
+6. FastAPI consulta os registros, resolve e abre o PDF autorizado e encaminha seus bytes e destinos ao adaptador Neonize privado.
+7. O adaptador chama Neonize pela sessão institucional única. FastAPI só responde `200` após receber resposta positiva da operação de envio; isso não confirma entrega nem leitura. Não se promete paralelismo, embora vários pedidos possam chegar simultaneamente.
+8. Em falha/timeout sem confirmação, a API retorna erro ou resultado incerto; não repete automaticamente. O professor pode verificar manualmente. Não se registra estado ou resultado em tabela no MVP.
 
-Os detalhes de idempotência, timeouts, falha parcial, reenvio e resultado incerto não estão fechados aqui; serão especificados antes de implementar o fluxo de entrega.
+Timeouts numéricos, falhas parciais e texto preciso para resultado incerto serão detalhados antes da implementação. Não haverá idempotência persistida nem retry automático no MVP.
 
 ## Dados principais
 
@@ -75,16 +76,14 @@ Os detalhes de idempotência, timeouts, falha parcial, reenvio e resultado incer
 | Aluno | Identidade interna e nome extraído; duplicidades na mesma turma exigem complemento de exibição escolhido na revisão. |
 | Lote | Curso, turma, ano/período, versão, estado, contagens, datas e vínculo à origem enquanto necessária. |
 | Boletim individual | Aluno associado, nome físico, caminho privado e estado/versão do arquivo de duas páginas. |
-| Solicitação de envio | Usuário solicitante (Professor ou Administrador), boletim selecionado, data e estado geral. |
-| Destinatário de envio | Número e resultado de cada envio: Responsável ou telefone de cópia do solicitante (Professor ou Administrador). |
+| Envio | Operação da requisição atual: seleciona um boletim, resolve os destinos autorizados e aguarda a resposta do adaptador. Não cria tabela de status/histórico no MVP. |
 | Auditoria | Ator, ação administrativa bem-sucedida sobre conta/permissão, entidade, horário e resultado, sem senha ou telefone completo. Auditoria de envio é externa a `accounts` e está fora do MVP. |
 
 ## Hierarquia de armazenamento
 
 ```text
-<private-volume>/
-  <curso-sanitizado>/<ano>/<periodo>/<turma-sanitizada>/
-    <uuid>.<nome-aluno-sanitizado>.pdf
+files/                         # raiz privada controlada pelo servidor
+  <turma>/<curso>/<nome-aluno>.pdf   # exemplo conceitual; ordem/normas finais ficam para implementação
 ```
 
-Banco é a fonte oficial do vínculo; nomes de arquivos nunca são recebidos como caminho confiável do navegador. O arquivo enviado ao WhatsApp usa nome legível sem prefixo UUID. Matrícula não é usada como dado do domínio ou nome do arquivo. Cursos/turmas são sanitizados para uso em diretórios. Arquivos permanecem inacessíveis por URL estática.
+O caminho é construído no servidor com os dados recebidos do formulário e segue a mesma convenção usada para salvar o PDF. A hierarquia exata, normalização, colisões e nomes de arquivos serão decididos durante a implementação. O cliente não envia caminho de filesystem arbitrário. Matrícula não é usada como dado do domínio ou nome do arquivo. Arquivos permanecem inacessíveis por URL estática.

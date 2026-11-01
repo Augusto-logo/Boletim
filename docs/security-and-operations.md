@@ -1,11 +1,13 @@
 # Segurança e operação
 
+> O desenho de rotas mudou: React/Vite consome a API FastAPI; Django Auth/ORM permanecem no núcleo e Django Admin é exceção administrativa. As políticas de identidade e autorização abaixo são requisitos, mas as referências a views/formulários Django pertencem ao plano inicial.
+
 O sistema processa documentos escolares, nomes e telefones. Restrição à LAN é apenas uma camada e não substitui autenticação, autorização, TLS e proteção do host.
 
 ## Identidade, sessão e autorização
 
 - Contas locais; sem cadastro público.
-- Django Authentication para credenciais, hash de senha, sessão, permissões e CSRF.
+- Django Authentication para credenciais, hash de senha, sessão e permissões; FastAPI aplica autenticação/autorização no servidor em cada operação. A integração de sessão e CSRF será detalhada na implementação.
 - Há uma única conta Administrador superusuária, criada por bootstrap condicional; primeiro login exige troca de senha.
 - Administrador cadastra Professores pela área operacional própria com senha temporária; primeiro login também exige troca. Professor não altera a própria senha depois; Administrador redefine pela área operacional. O Administrador continua superusuário e pode usar o Django Admin como ferramenta complementar.
 - Professor é usuário comum sem flags/permissões Django administrativas e não acessa `/admin/` ou páginas técnicas.
@@ -28,7 +30,7 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 
 - Volume privado, fora de `static` e fora de qualquer alias público do Nginx.
 - Django autoriza cada prévia, download e uso pelo envio.
-- Adaptador Neonize recebe bytes do documento pelo endpoint interno, não tem acesso direto ao volume de boletins.
+- Adaptador Neonize recebe bytes do documento pela API interna, não tem acesso direto ao volume de boletins.
 - UUID nos arquivos para evitar colisão; nome do aluno no armazenamento e nome amigável da mídia enviada, sem matrícula.
 - Upload validado pelo conteúdo, com limite de tamanho/páginas configurável, paridade de páginas e extração esperada.
 - Temporários privados removidos após conclusão/falha; nenhuma publicação parcial aos professores.
@@ -40,7 +42,7 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 - Não logar senha, segredo entre containers, código de pareamento, conteúdo de PDF ou telefone completo em log técnico.
 - Sessão persistente Neonize é uma credencial: volume separado com acesso somente ao container WhatsApp e administradores autorizados.
 - O painel mostra estado de pareamento/conexão; número conectado pode ser revelado por ação explícita. Teste de conexão envia mensagem ao próprio número apenas após confirmação.
-- API FastAPI privada, não publicada na LAN, com autenticação entre containers e validação de entrada.
+- API do adaptador FastAPI privada, não publicada na LAN, com autenticação entre serviços e validação de entrada.
 
 ## Rede
 
@@ -60,8 +62,8 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 ## Limites e operação
 
 - Valores máximos de upload, páginas e timeout serão configuráveis e definidos após medir um lote representativo.
-- A importação é síncrona e serializada; não há Celery, Redis ou tarefa persistida em fila.
-- A integração Neonize mantém uma sessão única; chamadas de envio são serializadas no adaptador.
+- Cadastro/importação permanece síncrono. A rota de envio aguarda resposta positiva do adaptador Neonize antes de responder; não há Celery/Redis, tabela de status ou retry automático no MVP.
+- A integração Neonize mantém uma sessão única; chamadas podem ser serializadas no adaptador, sem promessa de paralelismo.
 - Servidor web em Gunicorn, não `runserver`.
 - Comandos de implantação devem fornecer status de Nginx, Django, banco e conexão Neonize sem revelar segredos.
 - Operações destrutivas de exclusão permanente mostram escopo/contagem e pedem confirmação explícita.

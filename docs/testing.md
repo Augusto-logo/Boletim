@@ -1,5 +1,7 @@
 # Estratégia de testes
 
+> O código inclui testes Django de modelos/bootstrap, testes de endpoints FastAPI com TestClient e testes de interface React com Vitest/Testing Library. Os fluxos de boletins e envio Neonize seguem como critérios de trabalho futuro, não como capacidades disponíveis.
+
 ## Ferramentas
 
 - `pytest` e `pytest-django` como runner principal.
@@ -7,6 +9,9 @@
 - Testes de integração Django para autenticação, autorização por curso, upload, lote atômico, revisão, prévia protegida, arquivamento, restauração e exclusão.
 - Adaptador/client Neonize falso em testes; CI não usa conta real nem envia mensagens reais.
 - Testes de interface/API interna do adaptador com responses determinísticas sem sessão conectada real.
+- Frontend: testes Vitest + React Testing Library para submissão do formulário, feedbacks, cliente Axios/interceptors e erros/timeout.
+- Os testes do frontend ficam em `frontend/src/test/` e espelham as áreas/páginas de `frontend/src/` (por exemplo, `src/pages/profile/ProfilePage.tsx` corresponde a `src/test/pages/profile/ProfilePage.test.tsx`); o setup compartilhado fica em `frontend/src/test/setup.ts`.
+- API: testes de endpoints FastAPI, validação Pydantic, sessão/identidade Django, autorização por curso e localização autorizada do PDF.
 
 ## Fixtures PDF
 
@@ -54,7 +59,9 @@
 - confirma origem do número remetente e da cópia no backend para solicitações de Professor e Administrador;
 - validação/normalização de telefone brasileiro;
 - request Neonize recebe bytes e destinos autorizados, não caminho;
-- resultados isolados por destinatário e simulações de timeout/resultado incerto a detalhar em especificação de entrega posterior.
+- chamada ao adaptador só retorna sucesso após confirmação da operação Neonize, sem alegar entrega/leitura;
+- múltiplas requisições concorrentes sem exigir paralelismo do adaptador;
+- timeout/resultado incerto não aciona retry automático nem grava status de envio no MVP.
 
 ## Verificações de implantação
 

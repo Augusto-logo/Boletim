@@ -1,5 +1,7 @@
 # Implantação e operação inicial
 
+> **Estado:** documento histórico para a topologia de produção inicialmente planejada com Django templates. Produção está fora do escopo atual e requer uma especificação nova para a arquitetura React/FastAPI/Django-core; não tratar os serviços abaixo como design de produção aprovado.
+
 ## Plataforma suportada inicialmente
 
 - Host Windows de docente/administrador.
@@ -12,10 +14,10 @@
 
 | Serviço | Responsabilidade | Porta no host? | Persistência |
 |---|---|---:|---|
-| `nginx` | HTTPS, proxy Django, arquivos estáticos | Sim, LAN apenas | Certificado/configuração. |
-| `web` | Django + Gunicorn | Não | Configuração; sem PDFs locais no filesystem efêmero. |
+| `nginx` | Proxy/entrada de desenvolvimento LAN | Sim, LAN apenas | Configuração. |
+| `web` | Django + Gunicorn (topologia antiga) | Não | Configuração; sem PDFs locais no filesystem efêmero. |
 | `db` | PostgreSQL | Não | Volume do banco. |
-| `whatsapp` | FastAPI + Neonize | Não | Volume da sessão pareada. |
+| `whatsapp` | Adaptador FastAPI + Neonize | Não | Volume da sessão pareada. |
 
 No desenvolvimento, `compose.dev.yaml` monta `./src` em `/app/src` e executa o Django `runserver`, que recarrega alterações de código e templates. Isso é exclusivo do ambiente Dev; produção usa Gunicorn e não deve montar o código-fonte do host.
 
