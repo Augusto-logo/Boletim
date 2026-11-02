@@ -16,6 +16,8 @@ COPY backend/pyproject.toml backend/uv.lock /app/backend/
 RUN uv sync --locked --no-install-project --no-dev
 
 COPY backend/src /app/backend/src/
+COPY backend/alembic.ini /app/backend/alembic.ini
+COPY backend/migrations /app/backend/migrations/
 
 EXPOSE 8000
 

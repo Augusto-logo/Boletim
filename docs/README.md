@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O backend está em etapa inicial e contém somente uma aplicação FastAPI, Swagger UI, documento OpenAPI e healthcheck. Não há módulos de negócio, autenticação, persistência ou integrações implementados. O PostgreSQL permanece no Compose como infraestrutura, mas não é usado pela API nesta etapa.
+O backend contém uma aplicação FastAPI, Swagger UI, healthchecks e o módulo accounts com persistência PostgreSQL, autenticação Bearer e autorização administrativa. Outros módulos de negócio e integrações ainda não estão implementados.
 
 ## Documentos
 
@@ -13,8 +13,9 @@ O backend está em etapa inicial e contém somente uma aplicação FastAPI, Swag
 - [Integração Neonize](neonize-integration.md) — proposta futura de integração WhatsApp.
 - [Estrutura do backend](backend-structure.md) — composição FastAPI e limites de camadas.
 - [Implantação](deployment.md) — notas operacionais e itens futuros.
-- [Autenticação e autorização](authentication-authorization.md) — requisitos funcionais futuros.
-- [Módulo `accounts`](modules/accounts.md) — requisitos futuros de identidade e contas.
+- [Autenticação e autorização](authentication-authorization.md) — contrato implementado e itens pendentes.
+- [Módulo `accounts`](modules/accounts.md) — comportamento implementado e requisitos futuros.
+- [Migrações do banco](database-migrations.md) — uso do Alembic e alvos Make.
 - [Testes](testing.md) — estratégia e testes existentes nesta etapa.
 - [Ambiente de desenvolvimento](development-environment.md) — Compose e comandos atuais.
 - [Decisões e pendências](decisions.md) — decisões atuais e assuntos adiados.
@@ -22,4 +23,4 @@ O backend está em etapa inicial e contém somente uma aplicação FastAPI, Swag
 
 ## Escopo
 
-O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. As rotas de produto ficarão sob `/api/v1`. A arquitetura modular está descrita em [estrutura do backend](backend-structure.md). Todas as demais capacidades descritas nos documentos são requisitos ou propostas futuras, não funcionalidades implementadas.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login e gerenciamento de contas são expostos sob `/api/v1`. A arquitetura modular está descrita em [estrutura do backend](backend-structure.md); as demais capacidades são requisitos ou propostas futuras.

@@ -20,6 +20,7 @@ services:
       dockerfile: Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://boletim:development-only-password@db:5432/boletim}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Configure JWT_SECRET_KEY in .env}
     depends_on:
       db:
         condition: service_healthy

@@ -1,7 +1,8 @@
 # Vocabulário do domínio
 
 - **Curso**: unidade acadêmica que organiza os alunos e delimita quais boletins um professor pode acessar. Um professor pode ter acesso a um ou mais cursos, conforme definido pelo administrador.
-- **Administrador**: conta única de gestão do MVP, com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma.
+- **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
+- **Superusuário**: conta Administradora especial criada para o provisionamento inicial do sistema; é a autoridade administrativa que não pode ser removida nem ter seu tipo ou identificador especial alterado.
 - **Área operacional do Administrador**: interface de trabalho cotidiano para gerenciar Professores, atribuições de Curso, boletins e configurações administrativas do sistema.
 - **Professor**: usuário do sistema com permissão de solicitar envios de boletins disponibilizados e não arquivados dos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.

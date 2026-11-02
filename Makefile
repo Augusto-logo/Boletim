@@ -1,15 +1,20 @@
 COMPOSE = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help install up health test check down
+.PHONY: help generate_env install up health test check down
 
 help:
 	@printf '%s\n' \
 	  'install       Constrói imagens dos serviços' \
+	  'generate_env  Cria .env local a partir de .env.example' \
 	  'up            Inicia serviços e aguarda healthchecks' \
 	  'health        Verifica saúde do backend, Nginx e frontend' \
 	  'test          Executa testes frontend e backend' \
 	  'check         Executa lint, build e testes' \
 	  'down          Para containers, preservando volumes'
+
+generate_env:
+	@test ! -e .env || (printf '%s\n' '.env já existe; não será sobrescrito.' >&2; exit 1)
+	cp .env.example .env
 
 install:
 	$(COMPOSE) build

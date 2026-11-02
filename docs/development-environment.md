@@ -1,6 +1,6 @@
 # Ambiente de desenvolvimento
 
-O ambiente Compose executa PostgreSQL, backend FastAPI, frontend React/Vite e Nginx. Nesta etapa, o backend não se conecta ao PostgreSQL.
+O ambiente Compose executa PostgreSQL, backend FastAPI, frontend React/Vite e Nginx. O backend usa PostgreSQL para persistir contas e exige uma chave JWT configurada no ambiente.
 
 ## Requisitos
 
@@ -13,10 +13,14 @@ O ambiente Compose executa PostgreSQL, backend FastAPI, frontend React/Vite e Ng
 Na raiz do repositório:
 
 ```sh
+make generate_env
+# Configure JWT_SECRET_KEY no .env antes de iniciar o backend.
 make install
 make up
 make health
 ```
+
+`make generate_env` copia `.env.example` para `.env` e não sobrescreve um `.env` existente. Gere uma chave JWT aleatória, por exemplo com `openssl rand -hex 32`, e coloque o resultado em `JWT_SECRET_KEY` no `.env`. O Compose recusa iniciar sem esse valor; não use uma chave previsível ou compartilhada.
 
 `make test` executa os testes de fumaça do backend e os testes do frontend. `make check` executa as verificações disponíveis.
 
@@ -29,7 +33,7 @@ make health
 | Swagger UI | `http://<IP-do-host>:8088/api/docs` | Documentação interativa FastAPI. |
 | OpenAPI | `http://<IP-do-host>:8088/api/openapi` | Documento JSON. |
 | Health | `http://<IP-do-host>:8088/api/v1/health` | Verifica somente o processo da API. |
-| PostgreSQL | `localhost:5433` | Acessível somente em loopback; não usado pela API nesta etapa. |
+| PostgreSQL | `localhost:5433` | Acessível somente em loopback; usado pela API para persistir contas. |
 
 Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por exemplo, `APP_WEB_SERVER=192.168.100.90`). `0.0.0.0` publica em todas as interfaces. A porta pode ser alterada com `NGINX_PORT`. Não encaminhe a porta para a Internet; o ambiente usa HTTP sem TLS.
 
@@ -38,6 +42,7 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 | Comando | Ação |
 |---|---|
 | `make help` | Lista comandos disponíveis. |
+| `make generate_env` | Cria `.env` copiando `.env.example`, sem sobrescrever arquivo existente. |
 | `make install` | Constrói as imagens. |
 | `make up` | Inicia serviços e aguarda os healthchecks. |
 | `make health` | Verifica backend e roteamento pelo Nginx. |
@@ -49,8 +54,10 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 
 - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`: configuração do container PostgreSQL.
 - `POSTGRES_HOST_PORT`: porta PostgreSQL no loopback do host (padrão `5433`).
+- `DATABASE_URL`: conexão do backend com PostgreSQL.
+- `JWT_SECRET_KEY`: chave aleatória obrigatória para assinar tokens JWT (mínimo de 32 bytes).
 - `APP_WEB_SERVER`: IP/interface do host onde Nginx publica a porta.
 - `NGINX_PORT`: porta HTTP publicada (padrão `8088`).
 - `NGINX_CLIENT_MAX_BODY_SIZE`, `NGINX_PROXY_READ_TIMEOUT`: limites configuráveis do proxy.
 
-O endpoint `/api/v1/health` não verifica banco nem dependências externas. Neonize, autenticação e persistência ainda não fazem parte do runtime.
+O endpoint `/api/v1/health` não verifica banco nem dependências externas. Autenticação JWT e persistência de contas estão implementadas; a integração Neonize permanece futura.

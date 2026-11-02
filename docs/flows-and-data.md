@@ -6,7 +6,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 
 ### Administrador
 
-- Será a única conta Administrador, provisionada por procedimento controlado. Usará a área operacional própria para cadastrar Professores, definir credenciais iniciais e administrar cursos atribuídos.
+- Poderão existir várias contas Administradoras, provisionadas por procedimento controlado. Usarão a área operacional própria para cadastrar Professores, definir credenciais iniciais e administrar cursos atribuídos.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
 - Edita, desativa e reativa contas de Professor e administra cursos atribuídos na área operacional própria. Desativação preserva as atribuições e invalida sessões.
 - Envia PDF em lote, acompanha processamento, confere e disponibiliza ou exclui o lote.

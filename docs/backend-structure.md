@@ -1,6 +1,6 @@
 # Estrutura do backend
 
-Este documento define a organização da aplicação FastAPI. Nesta etapa, o backend contém apenas inicialização, documentação OpenAPI, healthcheck e a estrutura para crescimento futuro. Módulos de negócio, autenticação, persistência e integrações ainda não estão implementados.
+Este documento define a organização da aplicação FastAPI. O backend contém inicialização, documentação OpenAPI, healthcheck, persistência de contas e autenticação; outros módulos de negócio e integrações ainda são futuros.
 
 ## Árvore de referência
 
@@ -20,6 +20,7 @@ backend/
 │   │       └── services.py
 │   ├── integrations/
 │   │   └── neonize/             # somente quando a integração for implementada
+│   ├── accounts/                # usuários, autenticação e autorização
 │   └── core/                    # configuração compartilhada e conexão com o banco
 └── tests/
 ```
@@ -61,7 +62,7 @@ HTTP -> endpoint -> service -> ORM / integration
 - Swagger UI fica em `/api/docs`; o documento OpenAPI fica em `/api/openapi`.
 - `/api/v1/health` informa somente que o processo HTTP responde e aparece no OpenAPI; não verifica banco ou outros serviços. Os healthchecks do Docker consultam essa mesma rota.
 - A API de produto será organizada sob `/api/v1`. Ainda não há rotas de produto.
-- A conexão assíncrona com PostgreSQL é validada no startup; schema e migrations ainda não são criados nem aplicados.
+- A conexão assíncrona com PostgreSQL é validada no startup; migrations Alembic são aplicadas manualmente, nunca no startup.
 - `/api/v1/health-db` verifica conectividade do banco, independentemente do health HTTP `/api/v1/health`.
 - A URL obrigatória é `DATABASE_URL`; a inicialização realiza até cinco tentativas com intervalo de um segundo e falha se a conexão não puder ser estabelecida.
 

@@ -16,3 +16,5 @@ services:
       - "8000"
     volumes:
       - ./backend/src:/app/backend/src
+      - ./backend/alembic.ini:/app/backend/alembic.ini:ro
+      - ./backend/migrations:/app/backend/migrations

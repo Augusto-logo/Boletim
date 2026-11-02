@@ -1,0 +1,183 @@
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlmodel import SQLModel
+
+from accounts.cli import create_super_user
+from accounts.models import AccountRole, User
+from accounts.security import hash_password
+from api.v1.application import create_application
+from core.database import get_session
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+async def test_account_authentication_and_administration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    async with session_factory() as session:
+        session.add_all(
+            [
+                User(
+                    username="admin",
+                    password_hash=hash_password("admin"),
+                    role=AccountRole.ADMINISTRATOR.value,
+                    is_super_user=True,
+                ),
+                User(
+                    username="teacher",
+                    password_hash=hash_password("teacher-password"),
+                    role=AccountRole.PROFESSOR.value,
+                ),
+            ]
+        )
+        await session.commit()
+
+    application = create_application()
+
+    async def override_session() -> AsyncIterator[AsyncSession]:
+        async with session_factory() as session:
+            yield session
+
+    application.dependency_overrides[get_session] = override_session
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://test"
+    ) as client:
+        unauthenticated = await client.get("/api/v1/accounts/users")
+        assert unauthenticated.status_code == 401
+
+        teacher_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher", "password": "teacher-password"},
+        )
+        assert teacher_login.status_code == 200
+        teacher_token = teacher_login.json()["access_token"]
+        forbidden = await client.get(
+            "/api/v1/accounts/users",
+            headers={"Authorization": f"Bearer {teacher_token}"},
+        )
+        assert forbidden.status_code == 403
+
+        admin_login = await client.post(
+            "/api/v1/auth/token", data={"username": "ADMIN", "password": "admin"}
+        )
+        assert admin_login.status_code == 200
+        token_response = admin_login.json()
+        assert token_response["token_type"] == "bearer"
+        admin_headers = {"Authorization": f"Bearer {token_response['access_token']}"}
+
+        created = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "new-teacher",
+                "password": "initial-password",
+                "role": "professor",
+            },
+            headers=admin_headers,
+        )
+        assert created.status_code == 201
+        created_user = created.json()
+        assert created_user["username"] == "new-teacher"
+        assert "password" not in created_user
+        assert "password_hash" not in created_user
+
+        users = await client.get("/api/v1/accounts/users", headers=admin_headers)
+        assert users.status_code == 200
+        assert len(users.json()) == 3
+        assert all("password_hash" not in user for user in users.json())
+
+        protected_update = await client.patch(
+            "/api/v1/accounts/users/1",
+            json={"username": "renamed-admin"},
+            headers=admin_headers,
+        )
+        assert protected_update.status_code == 409
+
+        password_update = await client.patch(
+            "/api/v1/accounts/users/1",
+            json={"password": "new-super-secret"},
+            headers=admin_headers,
+        )
+        assert password_update.status_code == 200
+        assert "password_hash" not in password_update.json()
+
+        duplicate_username = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "ADMIN",
+                "password": "another-password",
+                "role": "administrator",
+            },
+            headers=admin_headers,
+        )
+        assert duplicate_username.status_code == 409
+
+        demoted = await client.patch(
+            f"/api/v1/accounts/users/{created_user['id']}",
+            json={"role": "professor"},
+            headers=admin_headers,
+        )
+        assert demoted.status_code == 200
+        assert demoted.json()["role"] == "professor"
+
+        invalid_role = await client.post(
+            "/api/v1/accounts/users",
+            json={"username": "bad-role", "password": "password", "role": "owner"},
+            headers=admin_headers,
+        )
+        assert invalid_role.status_code == 422
+
+        unknown_privilege = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "fake-super",
+                "password": "password",
+                "role": "administrator",
+                "is_super_user": True,
+            },
+            headers=admin_headers,
+        )
+        assert unknown_privilege.status_code == 422
+
+    await engine.dispose()
+
+
+async def test_create_super_user_is_one_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_path = tmp_path / "accounts.sqlite"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{database_path}")
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    await engine.dispose()
+
+    await create_super_user()
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
+    async with AsyncSession(engine) as session:
+        user = await session.get(User, 1)
+        assert user is not None
+        assert user.username == "admin"
+        assert user.is_super_user is True
+        assert user.role == AccountRole.ADMINISTRATOR.value
+    await engine.dispose()
+
+    with pytest.raises(SystemExit, match="super-user already exists"):
+        await create_super_user()

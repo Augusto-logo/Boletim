@@ -2,10 +2,17 @@
 
 import asyncio
 import os
+from collections.abc import AsyncIterator
 
+from fastapi import Request
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 DATABASE_CONNECT_ATTEMPTS = 5
 DATABASE_RETRY_DELAY_SECONDS = 1
@@ -39,3 +46,12 @@ async def initialize_database() -> AsyncEngine:
 async def shutdown_database(engine: AsyncEngine) -> None:
     """Close pooled database connections during application shutdown."""
     await engine.dispose()
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """Yield a database session for an API request."""
+    session_factory: async_sessionmaker[AsyncSession] = (
+        request.app.state.session_factory
+    )
+    async with session_factory() as session:
+        yield session
