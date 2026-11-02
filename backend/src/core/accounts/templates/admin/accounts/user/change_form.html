@@ -1,7 +1,0 @@
-{% extends "admin/change_form.html" %}
-{% block object-tools-items %}
-  {% if original %}
-    <li><a href="{{ password_reset_url }}">Definir senha temporária</a></li>
-  {% endif %}
-  {{ block.super }}
-{% endblock %}

@@ -1,10 +1,10 @@
 # Integração WhatsApp com Neonize
 
-> **Arquitetura vigente:** o processo FastAPI privado continua sendo um adaptador próprio em torno da biblioteca Neonize. A API principal também é FastAPI; ela consulta/autorizada os dados e chama este adaptador. Neonize não fornece, por si só, um servidor HTTP de envio.
+> **Arquitetura vigente:** Neonize é inicializado como integração da aplicação FastAPI. Services do módulo WhatsApp acessam o client único diretamente; não existe serviço HTTP interno entre FastAPI e Neonize. Neonize é uma biblioteca, não um servidor HTTP.
 
 ## Escolha
 
-Usar **Neonize**, cliente Python não oficial de WhatsApp multi-device, em processo/container separado da API principal. Não usar `whatsapp-web.js`; ele é uma biblioteca Node.js diferente. Neonize permite pareamento por código telefônico, persistência de sessão e envio de documentos PDF segundo a documentação do projeto.
+Usar **Neonize**, cliente Python não oficial de WhatsApp multi-device, integrado ao mesmo processo backend ASGI. Não usar `whatsapp-web.js`; ele é uma biblioteca Node.js diferente. Neonize permite pareamento por código telefônico, persistência de sessão e envio de documentos PDF segundo a documentação do projeto.
 
 Neonize não é a WhatsApp Business Platform oficial. É uma dependência sensível a mudanças do protocolo e dos termos/plataforma; a conta e compatibilidade precisam ser monitoradas. A decisão institucional de autorizar a integração já foi declarada pelo usuário.
 
@@ -12,44 +12,47 @@ Fontes do projeto: [repositório Neonize](https://github.com/krypton-byte/neoniz
 
 ## Container e dependências
 
-- Container Python independente chamado, por exemplo, `whatsapp`.
-- Processo FastAPI apresenta apenas interface de rede privada Compose.
-- Processo mantém uma instância Neonize por sessão institucional; não iniciar múltiplas cópias usando o mesmo banco de sessão.
-- Volume persistente privado para SQLite/estado de sessão, montado somente nesse container.
+- Um serviço backend Python compõe FastAPI, Django e Neonize.
+- O processo mantém uma instância Neonize por sessão institucional.
+- Executar apenas um processo/worker ASGI e uma réplica backend para manter um dono exclusivo da sessão.
+- Volume persistente privado para SQLite/estado de sessão, montado somente no serviço backend.
 - Health endpoint relata estados `não configurado`, `aguardando pareamento`, `conectado`, `desconectado/erro`, sem expor segredo.
-- Django não monta o volume de sessão e o adaptador não monta o volume geral de PDFs.
+- O volume de sessão é montado somente no serviço backend; o banco de sessão é separado do armazenamento geral de PDFs.
 
 ## Pareamento e administração
 
 1. Administrador autenticado configura no perfil da única conta Administrador o número remetente institucional em E.164.
-2. A UI pede ao adaptador um código de pareamento.
+2. A UI pede à API backend um código de pareamento.
 3. Código é exibido somente a administrador e digitado no fluxo WhatsApp de aparelhos conectados, “conectar com número de telefone”. Não é SMS nem mensagem enviada ao número.
 4. Após vincular, a UI mostra estado conectado e permite revelar o número cadastrado por ação explícita.
 5. O número da sessão conectada deve corresponder ao perfil do Administrador; se o telefone for alterado, envios ficam bloqueados até novo pareamento. Teste de conexão envia mensagem de teste para o próprio número somente após confirmação do administrador.
 
-## Interface privada FastAPI
+## Implementação backend: pareamento e teste de conexão
 
-Pydantic define request/response models. Endpoints conceituais:
+O primeiro incremento operacional inclui apenas o pareamento, consulta de estado e mensagem de teste. O envio dos boletins PDF permanece fora deste incremento.
 
-- `GET /health`: estado do processo e conexão, sem credenciais.
-- operação protegida para solicitar/exibir código de pareamento.
-- operação protegida para enviar um documento: bytes PDF, nome de arquivo amigável e lista de destinatários já normalizados/autorizados.
-- resposta de sucesso somente após a operação Neonize concluir positivamente; isso não é confirmação de entrega ou leitura.
-
-O contrato exato e autenticação entre processos serão definidos na implementação. A interface não fica publicada no host nem acessível por navegador.
+- FastAPI expõe endpoints sob `/api/v1/admin/whatsapp` para status, código de pareamento, mensagem de teste e reset; somente Administrador autenticado pode chamá-los. As mutações preservam a proteção CSRF e podem ser exercitadas via Swagger em `/api/docs`.
+- O perfil do Administrador é a única fonte do número. O endpoint não aceita telefone arbitrário do Swagger. Sem telefone configurado não há pareamento nem ping.
+- A integração usa `PairPhone` e suprime callback/saída de QR. O código de pareamento é devolvido somente ao Administrador com validade de cinco minutos; solicitações repetidas para o mesmo número reutilizam o código dentro desse prazo. Trocar o número enquanto há código pendente exige reset; o código é descartado ao parear, expirar ou resetar.
+- `GET /status` informa estado sem revelar telefone conectado. O Administrador pode ver se a sessão corresponde ao perfil; o ping só é permitido com sessão conectada e número correspondente.
+- O ping exige `{ "confirm": true }` e envia o texto fixo “Teste de conexão do sistema Boletim.” ao número institucional. HTTP 200 significa aceitação pela operação Neonize, nunca confirmação de entrega/leitura.
+- `/reset` exige `{ "confirm": true }`, desconecta/desvincula quando possível e remove somente a base de sessão Neonize para novo pareamento. Teste/reset não geram auditoria; auditoria de envio pertence ao módulo de envios.
+- A sessão SQLite é montada no volume exclusivo `neonize_session`; ao reiniciar, o backend tenta reconectar se houver sessão persistida.
+- Operações síncronas do client são executadas fora do event loop e serializadas por lock; requisições aguardam sua vez e resultado, sem fila separada.
+- O código de pareamento pendente pode se perder durante uma reinicialização; uma sessão pareada já persistida permanece e a conexão é restabelecida no startup.
+- Testes usam runtime Neonize falso e não conectam a uma conta real. O pareamento e a mensagem reais são uma verificação manual pelo Swagger.
 
 ## Envio de mídia
 
-- FastAPI principal autentica/autoriza e resolve os bytes do PDF a partir de dados acadêmicos validados.
-- O request interno inclui o PDF e, no máximo, dois destinos: telefone do Responsável e telefone de cópia do usuário solicitante (Professor ou Administrador).
+- O service de envios autentica/autoriza e resolve os bytes do PDF a partir de dados acadêmicos validados.
+- A chamada à integração inclui o PDF e, no máximo, dois destinos: telefone do Responsável e telefone de cópia do usuário solicitante (Professor ou Administrador).
 - O nome da mídia WhatsApp é `<nome-aluno>.pdf`, sem UUID e sem matrícula.
 - O número remetente é o E.164 do perfil da conta Administrador e deve ser igual ao da conta institucional Neonize pareada. O número de perfil do Professor recebe cópia quando ele solicita; envio iniciado pelo Administrador também envia cópia ao telefone do Administrador, inclusive para o contato “EU”. O responsável recebe o outro envio.
-- Sessão única significa que o adaptador pode serializar operações de envio. Não há promessa de paralelismo mesmo com vários requests chegando simultaneamente.
+- Sessão única: lock serializa operações; cada request concorrente aguarda a sua vez e o resultado, sem fila separada.
 
 ## Segurança e limitações
 
-- Somente a API principal pode chamar a interface do adaptador; segredo de serviço não aparece no frontend nem em logs.
-- Limites de tamanho e validação do MIME/PDF na API principal e no adaptador.
+- As rotas administrativas usam sessão, autorização e CSRF; os services validam alvos de envio e limites de tamanho/MIME/PDF.
 - Nunca aceitar caminho de arquivo de um request; o backend principal resolve o arquivo usando os dados do formulário e uma regra controlada.
 - Credenciais/session database tratados como capacidade de controlar a conta WhatsApp.
 - Pode haver desconexão, re-pareamento, mudanças de versão, timeout ou resultado incerto. Não repetir automaticamente no MVP; o professor fará verificação manual. Textos e limites de timeout serão definidos na implementação.

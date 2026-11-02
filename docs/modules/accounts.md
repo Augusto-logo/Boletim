@@ -84,7 +84,7 @@ Não há criação de outro Administrador pelo painel no MVP. Substituição da 
 - Cursos, turmas, alunos e boletins oferecidos ao Professor são filtrados no servidor; endpoints JSON, prévias e URLs verificam a autorização novamente.
 - Boletins pendentes de revisão ou arquivados não podem ser consultados ou enviados por Professor nem Administrador pelo formulário de envio. Administrador tem alcance global somente entre boletins disponibilizados e não arquivados.
 - `accounts` é fonte das atribuições Professor–Curso; `academics` é fonte dos dados dos cursos. Regras sobre lote, disponibilidade e estado do boletim pertencem a `report_cards`; execução e resultado de envio pertencem a `deliveries`.
-- A auditoria de contas não audita solicitações nem execução de envios. Auditoria de envio, inclusive os iniciados por Administrador, está fora deste módulo e do MVP atual.
+- A auditoria de contas não audita operações administrativas de conexão WhatsApp, como status, teste ou reset. Auditoria de envio de boletins, inclusive os iniciados por Administrador, pertence ao módulo `deliveries`.
 
 ## Auditoria de gestão de contas
 
@@ -95,7 +95,7 @@ Registrar operações administrativas concluídas com sucesso:
 - alteração de atribuições Professor–Curso;
 - alteração de dados do perfil Administrador, incluindo o número remetente.
 
-O registro contém ator, ação, entidade, horário e resultado. Não contém senha, telefone completo, conteúdo de PDF ou segredo. Eventos de autenticação, tentativas recusadas/falhas e envios não são registrados por este módulo no MVP. A política de retenção fica para decisão operacional futura.
+O registro contém ator, ação, entidade, horário e resultado. Não contém senha, telefone completo, conteúdo de PDF ou segredo. Eventos de autenticação, tentativas recusadas/falhas, teste/reset de WhatsApp e envios não são registrados por este módulo no MVP. A política de retenção fica para decisão operacional futura.
 
 ## Fora do escopo
 

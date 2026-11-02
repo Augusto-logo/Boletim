@@ -14,14 +14,18 @@ services:
       retries: 10
       start_period: 5s
 
-  django:
+  backend:
     build:
       context: .
       dockerfile: Dockerfile
     environment:
+      DJANGO_SETTINGS_MODULE: core.config.settings
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      ACCOUNTS_LOGIN_MAX_ATTEMPTS: ${ACCOUNTS_LOGIN_MAX_ATTEMPTS:-5}
+      ACCOUNTS_LOGIN_COOLDOWN_SECONDS: ${ACCOUNTS_LOGIN_COOLDOWN_SECONDS:-900}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-development-only-secret-key}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,django,nginx}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,nginx}
       POSTGRES_DB: ${POSTGRES_DB:-boletim}
       POSTGRES_USER: ${POSTGRES_USER:-boletim}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-development-only-password}
@@ -29,42 +33,12 @@ services:
       POSTGRES_PORT: 5432
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin}
-      DJANGO_SETTINGS_MODULE: core.config.settings
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      NEONIZE_SESSION_PATH: /data/neonize.db
     volumes:
       - static_files:/app/static-collected
+      - neonize_session:/data
     depends_on:
       db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: ["uvicorn", "api.v1.app:app", "--app-dir", "/app/backend/src", "--host", "0.0.0.0", "--port", "8000"]
-    environment:
-      DJANGO_SETTINGS_MODULE: core.config.settings
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-development-only-secret-key}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api,nginx}
-      POSTGRES_DB: ${POSTGRES_DB:-boletim}
-      POSTGRES_USER: ${POSTGRES_USER:-boletim}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-development-only-password}
-      POSTGRES_HOST: db
-      POSTGRES_PORT: 5432
-      ACCOUNTS_LOGIN_MAX_ATTEMPTS: ${ACCOUNTS_LOGIN_MAX_ATTEMPTS:-5}
-      ACCOUNTS_LOGIN_COOLDOWN_SECONDS: ${ACCOUNTS_LOGIN_COOLDOWN_SECONDS:-900}
-    depends_on:
-      db:
-        condition: service_healthy
-      django:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)"]
@@ -90,16 +64,6 @@ services:
       retries: 5
       start_period: 15s
 
-  neonize:
-    build:
-      context: ./neonize-adapter
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
   nginx:
     image: nginx:1.27-alpine
     environment:
@@ -112,13 +76,9 @@ services:
       - ./docker/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - static_files:/usr/share/nginx/html/static:ro
     depends_on:
-      django:
-        condition: service_healthy
-      api:
+      backend:
         condition: service_healthy
       frontend:
-        condition: service_healthy
-      neonize:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health/ || exit 1"]
@@ -131,3 +91,4 @@ volumes:
   postgres_data:
   static_files:
   frontend_node_modules:
+  neonize_session:

@@ -8,7 +8,6 @@ implementados estão documentados em [`docs/`](docs/README.md).
 Requisitos: Docker com Docker Compose, GNU Make, `uv` e pnpm.
 
 ```sh
-make generate_env
 make install
 make up
 make migrate
@@ -17,9 +16,9 @@ make bootstrap
 make health
 ```
 
-O Compose inicia PostgreSQL, Django Admin, API FastAPI, frontend Vite com hot reload,
-adaptador de saúde Neonize e Nginx. O frontend e os endpoints da API são acessados
-pela mesma origem; `/api/` encaminha ao FastAPI e `/core/` ao Django.
+O Compose inicia PostgreSQL, um backend ASGI (FastAPI, Django Admin e Neonize),
+frontend Vite com hot reload e Nginx. O frontend, API e Admin são acessados pela
+mesma origem; `/api/` e `/core/` são atendidos pelo mesmo backend.
 
 - Aplicação: `http://<IP-do-host>:8088/`; `/api/docs` abre o Swagger e
   `/core/admin/` abre o Django Admin.
@@ -37,5 +36,6 @@ implementados.
 
 Consulte [`docs/development-environment.md`](docs/development-environment.md) para configuração e comandos.
 
-O adaptador informa quando seu processo está online e se há sessão configurada.
-O pareamento real e o envio via Neonize ainda não estão implementados.
+O backend permite solicitar código de pareamento, consultar a conexão e enviar uma
+mensagem de teste ao número institucional do Administrador pelo Swagger (`/api/docs`).
+O envio dos boletins PDF via Neonize ainda não está implementado.

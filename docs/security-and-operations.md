@@ -30,7 +30,7 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 
 - Volume privado, fora de `static` e fora de qualquer alias público do Nginx.
 - Django autoriza cada prévia, download e uso pelo envio.
-- Adaptador Neonize recebe bytes do documento pela API interna, não tem acesso direto ao volume de boletins.
+- A integração Neonize recebe bytes autorizados pelo service de envio; o client não decide caminhos no volume de boletins.
 - UUID nos arquivos para evitar colisão; nome do aluno no armazenamento e nome amigável da mídia enviada, sem matrícula.
 - Upload validado pelo conteúdo, com limite de tamanho/páginas configurável, paridade de páginas e extração esperada.
 - Temporários privados removidos após conclusão/falha; nenhuma publicação parcial aos professores.
@@ -40,15 +40,16 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 
 - `.env` local não versionado, permissões restritas e excluído de imagens.
 - Não logar senha, segredo entre containers, código de pareamento, conteúdo de PDF ou telefone completo em log técnico.
-- Sessão persistente Neonize é uma credencial: volume separado com acesso somente ao container WhatsApp e administradores autorizados.
+- Sessão persistente Neonize é uma credencial: volume separado com acesso somente ao serviço backend e administradores autorizados.
 - O painel mostra estado de pareamento/conexão; número conectado pode ser revelado por ação explícita. Teste de conexão envia mensagem ao próprio número apenas após confirmação.
-- API do adaptador FastAPI privada, não publicada na LAN, com autenticação entre serviços e validação de entrada.
+- Operações Neonize ficam atrás das rotas administrativas protegidas por sessão, autorização e CSRF.
+- Primeiro incremento tem endpoints Swagger protegidos por sessão de Administrador/CSRF para status, pareamento por código, ping ao telefone do perfil com confirmação explícita e reset confirmado; não implementa ainda envio PDF.
 
 ## Rede
 
 - Só Nginx publica porta no host.
 - Firewall Windows limita acesso ao host/sub-rede da LAN institucional; sem port forwarding para Internet.
-- PostgreSQL e adaptador Neonize não publicam portas.
+- PostgreSQL não publica porta em redes externas; Neonize não tem serviço ou porta HTTP própria.
 - O host tem saída de Internet necessária ao Neonize/WhatsApp; o sistema web continua acessível somente pela LAN.
 - Compose usa redes internas e healthchecks para distinguir container iniciado de serviço pronto.
 
@@ -62,9 +63,9 @@ Para acesso sem alerta de certificado, a escola deve fornecer um nome interno e 
 ## Limites e operação
 
 - Valores máximos de upload, páginas e timeout serão configuráveis e definidos após medir um lote representativo.
-- Cadastro/importação permanece síncrono. A rota de envio aguarda resposta positiva do adaptador Neonize antes de responder; não há Celery/Redis, tabela de status ou retry automático no MVP.
-- A integração Neonize mantém uma sessão única; chamadas podem ser serializadas no adaptador, sem promessa de paralelismo.
-- Servidor web em Gunicorn, não `runserver`.
+- Cadastro/importação permanece síncrono. A rota de envio aguarda resposta positiva do Neonize antes de responder; não há Celery/Redis, tabela de status ou retry automático no MVP.
+- A integração Neonize mantém uma sessão única; operações são serializadas por lock e aguardam resposta, sem fila ou promessa de paralelismo.
+- Servidor ASGI com um único processo/worker e uma réplica backend para garantir propriedade exclusiva do client Neonize.
 - Comandos de implantação devem fornecer status de Nginx, Django, banco e conexão Neonize sem revelar segredos.
 - Operações destrutivas de exclusão permanente mostram escopo/contagem e pedem confirmação explícita.
 

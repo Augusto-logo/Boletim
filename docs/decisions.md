@@ -14,11 +14,13 @@
 - **Autorização:** Professor limitado aos cursos atribuídos pelo Administrador; Administrador tem alcance global apenas sobre boletins disponibilizados e não arquivados.
 - **Interfaces por papel:** uma página de login comum direciona cada papel à sua área. Professor usa uma página principal para o fluxo de envio, com modais para tarefas rápidas quando apropriado. Administrador usa uma área operacional própria, organizada em gerenciamento de Professores e gerenciamento de boletins; os fluxos podem ocupar páginas/etapas próprias quando necessário. O Administrador continua superusuário Django e mantém acesso ao Django Admin em `/core/admin/` como ferramenta complementar; Professor não acessa essa interface.
 - **Módulo `accounts`:** área operacional própria é o caminho cotidiano para cadastrar, editar, ativar/desativar Professores, atribuir cursos, redefinir senhas e gerenciar perfil/configuração institucional. Telefone remetente E.164 fica no perfil Admin e deve corresponder à sessão pareada.
-- **WhatsApp:** Neonize em adaptador HTTP privado separado; uma sessão institucional. Neonize é biblioteca, não servidor HTTP pronto.
+- **WhatsApp:** Neonize integrado diretamente ao backend ASGI, uma sessão institucional e um client iniciado no lifespan; services usam a integração sem HTTP interno.
+- **Backend:** um serviço, um processo e um worker ASGI compõem FastAPI e Django Admin; PostgreSQL permanece serviço separado.
 - **Desenvolvimento:** Nginx como entrada LAN por `http://<IP-do-host>:<porta>/`, encaminhando ao Vite e FastAPI. Não definir produção nesta etapa.
-- **Envio:** sem Celery/Redis, fila durável, tabela de status ou retry automático no MVP. FastAPI aguarda resposta positiva do adaptador/Neonize antes de `200`; sucesso não prova entrega/leitura. Envios podem ser serializados sem promessa de paralelismo.
+- **Envio:** sem Celery/Redis, fila durável, tabela de status ou retry automático no MVP. FastAPI aguarda confirmação Neonize antes de `200`; sucesso não prova entrega/leitura. Um lock serializa chamadas à sessão única.
 - **Arquivos:** backend resolve caminho privado a partir dos dados autorizados; não aceitar caminho de filesystem do cliente. Validação/normalização final será especificada durante implementação.
-- **Testes:** manter testes backend Django/Python e adotar Vitest + React Testing Library no frontend; adaptador Neonize falso em testes.
+- **Testes:** manter testes backend Django/Python e adotar Vitest + React Testing Library no frontend; runtime Neonize falso em testes.
+- **Primeiro incremento Neonize:** backend-only para status, pareamento por código e ping no perfil do Administrador via Swagger; sem envio PDF nesta etapa. Sessão persistida em volume privado do backend.
 
 ## Regras arquiteturais do lote
 
@@ -48,10 +50,9 @@
 - Backup/restore, frequência, destino e retenção.
 - Política definitiva de retenção de documentos escolares e histórico.
 - SSO/LDAP/AD e integração com sistemas institucionais.
-- Integração exata entre sessão Django e FastAPI, incluindo cookies/CSRF.
 - Contratos numéricos de timeout, tratamento de confirmação perdida e mensagens para falha/resultado incerto; retry automático fica fora do MVP.
 - Limites numéricos de upload/timeouts, após medir documentos representativos.
-- Contrato final de endpoints entre FastAPI principal e adaptador Neonize e autenticação interna.
+- Contrato final de envio de documentos via integração Neonize incorporada.
 - Validação e normalização do caminho construído de arquivo, colisão/homonímia e nomes físicos.
 - Portas e configuração exatas do ambiente LAN de desenvolvimento.
 - Arquitetura e requisitos de produção.

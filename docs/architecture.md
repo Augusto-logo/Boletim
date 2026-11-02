@@ -2,7 +2,7 @@
 
 ## Estado deste documento
 
-Esta arquitetura foi implementada para os fluxos de conta existentes. A área de autenticação, perfil, painel inicial e gestão de Professores está funcional em React/FastAPI/Django-core. Os módulos de boletins, processamento de PDFs e envio WhatsApp continuam como trabalho futuro, sem fluxos fictícios na interface. As regras de negócio documentadas permanecem baseline para esses módulos.
+Esta arquitetura está implementada para autenticação, perfil, painel inicial, gestão de Professores e controles operacionais básicos do WhatsApp. Boletins, processamento de PDFs e envio de documentos continuam como trabalho futuro. As regras documentadas permanecem baseline para esses módulos.
 
 ## Objetivo e domínio
 
@@ -18,13 +18,13 @@ As regras atuais de revisão administrativa, autorização por Curso, disponibil
 - **Dados e identidade:** Django mantém ORM, migrations, Django Auth, permissões e Django Admin. O FastAPI é a API funcional do frontend; Django não renderiza páginas nem fornece rotas de produto. O Django Admin é uma exceção administrativa explícita.
 - **Banco relacional:** PostgreSQL.
 - **PDF:** pypdf para leitura e separação dos boletins no fluxo de cadastro.
-- **WhatsApp:** Neonize em adaptador Python privado com interface HTTP FastAPI/Pydantic própria. Neonize é uma biblioteca, não um servidor HTTP pronto.
-- **Entrada de desenvolvimento:** Nginx como ponto de entrada LAN; encaminha o frontend Vite, a API FastAPI e a rota administrativa Django para seus serviços correspondentes.
-- **Sem Celery/Redis no MVP:** o endpoint aguarda a conclusão da chamada de envio do Neonize e só então responde. O adaptador pode serializar operações da sessão única; não há promessa de paralelismo.
+- **WhatsApp:** Neonize é dependência da aplicação backend e possui um único client institucional iniciado no ciclo de vida FastAPI. Services usam a integração diretamente, sem serviço HTTP interno.
+- **Entrada de desenvolvimento:** Nginx como ponto de entrada LAN; encaminha o frontend Vite e API/Django Admin ao serviço backend único.
+- **Sem fila no MVP:** endpoints aguardam a operação Neonize. A integração serializa acesso à sessão única com lock; não há promessa de paralelismo.
 
 Produção, HTTPS, hardening e topologia de produção ficam fora do escopo desta especificação de desenvolvimento e serão definidos futuramente.
 
-## Estrutura conceitual
+## Estrutura do backend
 
 ```text
 src/
@@ -32,25 +32,27 @@ src/
     v1/
       <modulo>/
         endpoints.py
-        service.py
+        services.py
         schemas.py
-        ...                 # demais arquivos próprios da API
+        config.py             # quando necessário
+  integrations/neonize/     # client único, lifecycle, exceções e configuração
+  entrypoints/asgi.py       # bootstrap Django e ASGI combinado
   core/                     # projeto/apps Django, modelos, migrations, admin e settings
   manage.py                 # conveniência para comandos Django
 frontend/                   # aplicação React/TypeScript/Vite e configuração pnpm
 ```
 
-Dentro de `src/api/v1`, cada módulo da API mantém endpoints, serviços de aplicação, schemas Pydantic e arquivos relacionados à camada FastAPI. Modelos, configurações, migrations e regras de administração Django ficam sob `src/core`. O `manage.py` pode ficar em `src/`.
+Cada módulo de negócio separa endpoints, schemas e services, criando apenas os arquivos necessários. Configurações específicas ficam no módulo; configurações globais, modelos, migrations e Admin Django permanecem em `src/core`. A estrutura completa está em [estrutura do backend](backend-structure.md). `entrypoints/asgi.py` inicializa Django e compõe uma única aplicação ASGI.
 
 ## Desenvolvimento e rede
 
-O navegador acessa o host pela LAN usando `http://<IP-do-host>:<porta>/`. O Nginx recebe esse tráfego e roteia a aplicação React/Vite e os prefixos da API. O frontend usa URLs relativas para a API, evitando fixar IPs em seu bundle. `localhost` não é o endereço de acesso definido para este fluxo; produção será tratada separadamente.
+O navegador acessa o host pela LAN usando `http://<IP-do-host>:8088/`. O Nginx roteia a aplicação React/Vite e os prefixos da API/Admin para o backend ASGI único. O frontend usa URLs relativas para a API, evitando fixar IPs em seu bundle. Produção será tratada separadamente.
 
-O Vite é executado em modo de desenvolvimento, com hot reload, atrás do Nginx. Os serviços internos não precisam ser publicados diretamente para outros dispositivos da LAN. Portas e configuração exatas serão decididas na implementação.
+O Vite é executado em modo de desenvolvimento, com hot reload, atrás do Nginx. PostgreSQL e backend não publicam portas para a LAN; a porta PostgreSQL de desenvolvimento é acessível apenas em loopback do host.
 
 ## Autenticação e autorização
 
-Django Auth é a fonte de usuários e permissões; não se introduz Keycloak nem uma identidade paralela. O frontend usa sessão Django em cookie `HttpOnly` e Axios envia credenciais para a mesma origem. Interceptors podem tratar erros comuns (por exemplo, sessão expirada), mas não são autoridade de segurança. FastAPI valida identidade e autorização no servidor para cada operação, consultando a sessão/permissões Django. O contrato exato de integração/cookie/CSRF deve ser implementado e testado; não se assume que o middleware Django opere automaticamente dentro do FastAPI.
+Django Auth é a fonte de usuários e permissões; não se introduz Keycloak nem uma identidade paralela. O frontend usa sessão Django em cookie `HttpOnly` e Axios envia credenciais para a mesma origem. Interceptors podem tratar erros comuns (por exemplo, sessão expirada), mas não são autoridade de segurança. FastAPI valida identidade e autorização no servidor usando middleware de sessão Django e proteção CSRF explícita; Django Admin é atendido pelo handler Django ASGI montado como fallback.
 
 O Django Admin continua disponível para o Administrador. Essa rota administrativa Django não altera a decisão de que os endpoints funcionais da aplicação são FastAPI.
 
@@ -60,9 +62,9 @@ O cadastro de lotes permanece síncrono: o Administrador envia o PDF e aguarda a
 
 No envio, o formulário fornece os dados acadêmicos necessários (Curso, Turma e aluno/nome do PDF) e o telefone do Responsável. FastAPI autentica e autoriza o usuário, consulta os dados e resolve o arquivo privado usando a mesma regra de caminho/nome usada no armazenamento. O cliente não escolhe um caminho arbitrário do filesystem. A regra detalhada de normalização, validação de componentes e tratamento de nomes ambíguos será definida durante a implementação.
 
-FastAPI encaminha os bytes do PDF e os destinos autorizados ao adaptador HTTP privado de Neonize. A resposta `200` ao professor significa que o adaptador/Neonize confirmou sucesso na operação de envio; não significa entrega ou leitura pelo destinatário. Falha ou timeout antes de confirmação produz erro ou resultado incerto; não haverá retry automático no MVP. O professor poderá verificar manualmente. Não haverá tabela de estado de envio, idempotência persistida ou consulta de status no MVP.
+O service de envios usa diretamente a integração Neonize para transmitir bytes do PDF e destinos autorizados. A resposta `200` significa que Neonize confirmou a operação; não significa entrega ou leitura. Falha ou timeout produz erro ou resultado incerto; não haverá retry automático, estado persistido ou consulta de status no MVP.
 
-As rotas FastAPI podem ser `async`, mas isso só evita bloquear o event loop quando as operações de I/O usam interfaces assíncronas ou são executadas fora dele. A integração Neonize precisa respeitar esse requisito. Requisições de vários professores podem coexistir; a sessão única Neonize pode serializar os envios e não há garantia de execução paralela nem prazo de conclusão.
+Rotas FastAPI que usam ORM síncrono executam operações em threadpool. A integração Neonize também executa o client síncrono fora do event loop e serializa operações com lock; requisições concorrentes aguardam a sua vez e o resultado, sem fila separada.
 
 ## Persistência de documentos
 
@@ -70,13 +72,12 @@ Metadados e relações ficam no PostgreSQL. PDFs ficam em armazenamento privado,
 
 ## Componentes em desenvolvimento
 
-Topologia implementada em Compose: Nginx, frontend Vite, API FastAPI, Django Admin/ORM, PostgreSQL e um serviço isolado de saúde do adaptador Neonize. O serviço informa `process_online`, `session_configured` e `session_connected`; a última permanece explicitamente `false`, pois biblioteca, pareamento e envio ainda não existem. A porta publicada pelo Nginx é `8088` por padrão; configuração adicional está em [ambiente de desenvolvimento](development-environment.md).
+Topologia implementada em Compose: Nginx, frontend Vite, um serviço backend ASGI (FastAPI, Django Admin/ORM e Neonize) e PostgreSQL. O backend implementa pareamento por código, status e mensagem de teste; envio de boletins segue futuro. Há um processo/worker backend e uma sessão Neonize persistida em volume. A porta publicada pelo Nginx é `8088` por padrão; configuração adicional está em [ambiente de desenvolvimento](development-environment.md).
 
 ## Decisões adiadas
 
-- Detalhes de integração FastAPI/Django Auth e compartilhamento de sessão/cookie.
 - Regra canônica de caminho, normalização de curso/turma/aluno, colisões e nomes homônimos.
 - Timeouts numéricos, limites de PDF, mensagens de falha e tratamento exato de resultado ambíguo.
-- Estratégia de fila/worker, se o tempo de envio exigir desacoplar a resposta ou sobreviver a reinicializações.
+- Estratégia de fila durável, se o tempo de envio exigir desacoplar a resposta ou sobreviver a reinicializações.
 - Produção, HTTPS, certificados, backup, monitoramento e políticas operacionais.
 - Conjunto definitivo de módulos de API e apps Django conforme a modelagem de domínio detalhada.

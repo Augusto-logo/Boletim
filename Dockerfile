@@ -14,6 +14,7 @@ WORKDIR /app/backend
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
+    libmagic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/pyproject.toml backend/uv.lock /app/backend/
@@ -24,4 +25,4 @@ COPY backend/manage.py /app/backend/manage.py
 
 EXPOSE 8000
 
-CMD ["gunicorn", "core.config.wsgi:application", "--chdir", "/app/backend/src", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-"]
+CMD ["uvicorn", "entrypoints.asgi:application", "--app-dir", "/app/backend/src", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

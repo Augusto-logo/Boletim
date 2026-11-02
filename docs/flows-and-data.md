@@ -58,8 +58,8 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 3. O solicitante informa telefone brasileiro do Responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional E.164 com `+55`.
 4. O backend obtém do perfil o remetente institucional do Administrador e o destinatário de cópia do perfil de quem solicitou; o navegador não escolhe nem substitui esses números. O remetente deve corresponder à sessão Neonize pareada.
 5. O solicitante confere aluno, boletim, telefone do responsável e destinatário de cópia e confirma o pedido.
-6. FastAPI consulta os registros, resolve e abre o PDF autorizado e encaminha seus bytes e destinos ao adaptador Neonize privado.
-7. O adaptador chama Neonize pela sessão institucional única. FastAPI só responde `200` após receber resposta positiva da operação de envio; isso não confirma entrega nem leitura. Não se promete paralelismo, embora vários pedidos possam chegar simultaneamente.
+6. FastAPI consulta os registros e resolve o PDF autorizado; o service de envio transmite bytes e destinos pela integração Neonize incorporada.
+7. A integração Neonize chama a sessão institucional única. FastAPI só responde `200` após resposta positiva da operação de envio; isso não confirma entrega nem leitura. O lock serializa pedidos concorrentes, sem fila separada.
 8. Em falha/timeout sem confirmação, a API retorna erro ou resultado incerto; não repete automaticamente. O professor pode verificar manualmente. Não se registra estado ou resultado em tabela no MVP.
 
 Timeouts numéricos, falhas parciais e texto preciso para resultado incerto serão detalhados antes da implementação. Não haverá idempotência persistida nem retry automático no MVP.
@@ -76,7 +76,7 @@ Timeouts numéricos, falhas parciais e texto preciso para resultado incerto ser�
 | Aluno | Identidade interna e nome extraído; duplicidades na mesma turma exigem complemento de exibição escolhido na revisão. |
 | Lote | Curso, turma, ano/período, versão, estado, contagens, datas e vínculo à origem enquanto necessária. |
 | Boletim individual | Aluno associado, nome físico, caminho privado e estado/versão do arquivo de duas páginas. |
-| Envio | Operação da requisição atual: seleciona um boletim, resolve os destinos autorizados e aguarda a resposta do adaptador. Não cria tabela de status/histórico no MVP. |
+| Envio | Operação da requisição atual: seleciona um boletim, resolve destinos autorizados e aguarda a resposta da integração Neonize. Não cria tabela de status/histórico no MVP. |
 | Auditoria | Ator, ação administrativa bem-sucedida sobre conta/permissão, entidade, horário e resultado, sem senha ou telefone completo. Auditoria de envio é externa a `accounts` e está fora do MVP. |
 
 ## Hierarquia de armazenamento

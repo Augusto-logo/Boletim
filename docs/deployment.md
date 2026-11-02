@@ -1,6 +1,6 @@
 # Implantação e operação inicial
 
-> **Estado:** documento histórico para a topologia de produção inicialmente planejada com Django templates. Produção está fora do escopo atual e requer uma especificação nova para a arquitetura React/FastAPI/Django-core; não tratar os serviços abaixo como design de produção aprovado.
+> **Estado:** documento histórico de implantação. Produção está fora do escopo e requer especificação própria; a tabela abaixo não define a topologia atual de desenvolvimento.
 
 ## Plataforma suportada inicialmente
 
@@ -15,11 +15,11 @@
 | Serviço | Responsabilidade | Porta no host? | Persistência |
 |---|---|---:|---|
 | `nginx` | Proxy/entrada de desenvolvimento LAN | Sim, LAN apenas | Configuração. |
-| `web` | Django + Gunicorn (topologia antiga) | Não | Configuração; sem PDFs locais no filesystem efêmero. |
+| `backend` | FastAPI + Django ASGI + Neonize, um processo/worker | Não | Sessão Neonize persistida em volume próprio. |
 | `db` | PostgreSQL | Não | Volume do banco. |
-| `whatsapp` | Adaptador FastAPI + Neonize | Não | Volume da sessão pareada. |
+| `frontend` | Vite em desenvolvimento | Não | Código montado no container. |
 
-No desenvolvimento, `compose.dev.yaml` monta `./src` em `/app/src` e executa o Django `runserver`, que recarrega alterações de código e templates. Isso é exclusivo do ambiente Dev; produção usa Gunicorn e não deve montar o código-fonte do host.
+No desenvolvimento, `compose.dev.yaml` monta o backend e frontend e executa Uvicorn com reload. A topologia de produção ainda deve definir servidor ASGI, proxy, TLS e estratégia de disponibilidade sem multiplicar a sessão Neonize.
 
 Volume persistente adicional para PDFs e volume estático coletado. Separar dados persistentes de containers/imagens; reiniciar/remover containers não deve apagar volumes.
 
@@ -37,7 +37,7 @@ Volume persistente adicional para PDFs e volume estático coletado. Separar dado
 2. Obter o pacote/repositório e configurar o arquivo local de ambiente.
 3. Construir imagens e iniciar Compose.
 4. Executar migrações de forma controlada e bootstrap inicial se necessário.
-5. Healthchecks confirmam PostgreSQL, Django, Nginx e adaptador WhatsApp.
+5. Healthchecks confirmam PostgreSQL, backend ASGI, Nginx e frontend.
 6. Administrador acessa a URL LAN em HTTPS e realiza pareamento institucional.
 
 Comandos exatos são parte de uma implementação futura, não presumidos nesta documentação.
@@ -49,14 +49,14 @@ Comandos exatos são parte de uma implementação futura, não presumidos nesta 
 - A TI fornece DNS/nome interno e certificado confiável ou instala CA corporativa nos clientes.
 - O firewall Windows permite a porta web apenas da rede/sub-rede autorizada.
 - Sem port forwarding/exposição pública.
-- Django, PostgreSQL e FastAPI/Neonize estão em rede Docker interna.
-- Adaptador WhatsApp necessita saída à Internet para a conta pareada.
+- Backend e PostgreSQL estão em rede Docker interna.
+- Backend necessita saída à Internet para a conta WhatsApp pareada.
 
 ## Estáticos e uploads
 
 - Build/entrypoint executa `collectstatic` de forma controlada; Nginx serve somente arquivos estáticos coletados.
 - PDFs vivem em volume privado e nunca são servidos diretamente pelo Nginx.
-- Upload é sincronizado e serializado. Nginx/Gunicorn devem ter body size e timeouts coerentes com o tamanho máximo futuro.
+- Upload é sincronizado e serializado. Nginx e servidor ASGI devem ter body size e timeouts coerentes com o tamanho máximo futuro.
 
 ## Fora do MVP
 

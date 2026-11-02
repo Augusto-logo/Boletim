@@ -11,3 +11,7 @@ This is a single-context repository. See `docs/agents/domain.md` for domain-docu
 ### Commit
 
 Never apply a commit, always show the commit message and let the user decide whether to apply it.
+
+### Backend structure
+
+When changing backend modules, follow `docs/backend-structure.md` for layer boundaries, application composition, and the single-client Neonize lifecycle.

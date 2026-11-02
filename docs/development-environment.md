@@ -1,6 +1,6 @@
 # Ambiente de desenvolvimento
 
-> O ambiente Compose abaixo executa a arquitetura atual de desenvolvimento: React/Vite, FastAPI, Django Admin, PostgreSQL, adaptador de healthcheck Neonize e Nginx.
+> O ambiente Compose abaixo executa React/Vite, backend ASGI combinado (FastAPI, Django Admin e Neonize), PostgreSQL e Nginx.
 
 ## Requisitos
 
@@ -17,7 +17,6 @@ um terminal WSL com integração Docker habilitada.
 Na raiz do repositório, crie sua configuração local e prepare os serviços:
 
 ```sh
-make generate_env
 make install
 make up
 make migrate
@@ -39,8 +38,7 @@ Serviços e endereços padrão:
 | Schema OpenAPI | `http://<IP-do-host>:8088/api/openapi.json` | Documento JSON consumido pelo Swagger. |
 | Django Admin | `http://<IP-do-host>:8088/core/admin/` | Disponível para a conta Administrador. |
 | PostgreSQL | `localhost:5433` | Publicado somente em loopback; não acessível diretamente pela LAN. |
-| API, Django e Vite | Interno ao Compose | Não publicam portas do host. |
-| Neonize health | Interno ao Compose | Mostra processo online, configuração de sessão e `session_connected=false`; pareamento/envio não implementados. |
+| Backend e Vite | Interno ao Compose | Um serviço backend atende API e Django Admin; serviços internos não publicam portas. |
 
 Para publicar o Nginx em um IP específico da LAN, defina `DJANGO_WEB_SERVER` em
 `.env` com o IP da interface do host (por exemplo, `DJANGO_WEB_SERVER=192.168.100.90`).
@@ -57,13 +55,12 @@ e não utilize dados reais/sensíveis.
 | Comando | Ação |
 |---|---|
 | `make help` | Lista comandos. |
-| `make generate_env` | Cria `.env` a partir de `.env.example`; não sobrescreve arquivo existente. |
 | `make install` | Constrói as imagens com dependências travadas em `backend/uv.lock` e `frontend/pnpm-lock.yaml`. |
 | `make up` | Inicia os containers e aguarda ficarem saudáveis. |
 | `make migrate` | Aplica migrações Django. |
 | `make collectstatic` | Coleta arquivos estáticos do Django Admin. |
 | `make bootstrap` | Cria o Administrador inicial, caso ainda não exista. |
-| `make health` | Verifica PostgreSQL, API, Neonize e roteamento pelo Nginx. |
+| `make health` | Verifica PostgreSQL, backend e roteamento pelo Nginx. |
 | `make test` | Executa testes do frontend e backend. |
 | `make check` | Executa lint, typecheck e testes das duas aplicações. |
 | `make down` | Para/remove containers; preserva volumes de dados. |
@@ -99,7 +96,10 @@ verifica uma consulta ao banco; Nginx também tem healthcheck próprio.
 ## Dependências
 
 As dependências Python e frontend são travadas em `backend/uv.lock` e
-`frontend/pnpm-lock.yaml`. Use os Makefiles específicos para executar lint,
-typecheck e testes locais. O serviço de healthcheck Neonize não instala a
-biblioteca nem envia mensagens: `session_configured` informa apenas a configuração
-de ambiente, não confirma pareamento real.
+`frontend/pnpm-lock.yaml`; Neonize é fixado em `backend/pyproject.toml`.
+Use os Makefiles específicos para executar lint, typecheck e testes locais. Para
+parear, cadastre antes o telefone E.164 no perfil do Administrador, abra `/api/docs`,
+autentique-se como Administrador e solicite o código. No WhatsApp do telefone, abra
+**Aparelhos conectados → Conectar aparelho → Conectar com número de telefone** e
+informe o código. Depois consulte o status e, se o número corresponder, acione a
+mensagem de teste com `{ "confirm": true }`. Não compartilhe o `.env` nem o código de pareamento.
