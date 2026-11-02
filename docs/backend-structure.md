@@ -66,3 +66,10 @@ HTTP -> endpoint -> service -> ORM / integration
 ## Uso por agentes
 
 Antes de alterar o backend, consulte este documento. Ao adicionar um módulo, mantenha o fluxo `endpoint -> service`, contratos HTTP em `schemas.py` e inicialização centralizada na composição da aplicação. Atualize testes e documentação quando uma fronteira arquitetural mudar.
+
+## Qualidade do código Python
+
+- **Ruff** aplica lint (`B`, `E`, `F`, `I`, `UP`) e formatação; as ferramentas de desenvolvimento são gerenciadas pelo `uv` em `backend/`.
+- **Mypy** roda em modo estrito sobre `src/` e `tests/`.
+- O pre-commit executa lint com correções automáticas e formatação Ruff nos arquivos Python alterados. A verificação completa fica em `make -C backend check`, que executa lint, conferência de formatação, Mypy e pytest.
+- Comandos individuais: `make -C backend format`, `lint`, `format-check`, `typecheck` e `test`.
