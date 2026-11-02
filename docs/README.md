@@ -22,4 +22,4 @@ O backend está em etapa inicial e contém somente uma aplicação FastAPI, Swag
 
 ## Escopo
 
-O backend responde em `/health/`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. As rotas de produto ficarão sob `/api/v1`. A arquitetura modular está descrita em [estrutura do backend](backend-structure.md). Todas as demais capacidades descritas nos documentos são requisitos ou propostas futuras, não funcionalidades implementadas.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. As rotas de produto ficarão sob `/api/v1`. A arquitetura modular está descrita em [estrutura do backend](backend-structure.md). Todas as demais capacidades descritas nos documentos são requisitos ou propostas futuras, não funcionalidades implementadas.

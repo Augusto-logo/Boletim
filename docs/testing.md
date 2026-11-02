@@ -12,7 +12,7 @@ O backend tem testes de fumaça para inicialização da aplicação FastAPI, hea
 
 ## Cobertura atual do backend
 
-- `GET /health/` retorna HTTP 200 e `{ "status": "ok" }` sem consultar serviços externos.
+- `GET /api/v1/health` retorna HTTP 200 e `{ "status": "ok" }` sem consultar serviços externos.
 - `/api/docs` serve Swagger UI e aponta para `/api/openapi`.
 - `/api/openapi` retorna o documento OpenAPI da aplicação.
 

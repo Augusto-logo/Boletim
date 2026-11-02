@@ -1,5 +1,6 @@
 import httpx
 import pytest
+
 from api.v1.app import application
 
 pytestmark = pytest.mark.anyio
@@ -13,7 +14,7 @@ def anyio_backend() -> str:
 async def test_health_reports_process_status() -> None:
     transport = httpx.ASGITransport(app=application)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/health/")
+        response = await client.get("/api/v1/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
@@ -36,3 +37,6 @@ async def test_openapi_document_is_available() -> None:
 
     assert response.status_code == 200
     assert response.json()["info"]["title"] == "Boletim API"
+    assert "/api/v1/health" in response.json()["paths"]
+    assert "/api/v1/health-db" in response.json()["paths"]
+    assert "/health/" not in response.json()["paths"]

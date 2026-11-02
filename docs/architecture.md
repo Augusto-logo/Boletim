@@ -16,7 +16,7 @@ O sistema futuro apoiará o cadastro de Professores e boletins escolares, o proc
 - **Persistência futura:** PostgreSQL está presente no Compose; conexão e escolha/configuração da ORM são trabalho futuro.
 - **PDF futuro:** pypdf é a biblioteca proposta para leitura e separação de boletins.
 - **WhatsApp futuro:** Neonize está descrito como integração proposta, ainda não conectada ao backend.
-- **Entrada de desenvolvimento:** Nginx encaminha as rotas da API e do healthcheck ao backend e as demais rotas ao frontend Vite.
+- **Entrada de desenvolvimento:** Nginx encaminha `/api/`, incluindo o healthcheck, ao backend e as demais rotas ao frontend Vite.
 
 ## Estrutura do backend
 
@@ -36,7 +36,7 @@ Cada módulo futuro cria somente os arquivos necessários, separando endpoints, 
 
 ## Desenvolvimento e rede
 
-O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx encaminha `/api/` e `/health/` ao backend e as demais rotas ao frontend. Apenas Nginx publica uma porta no host, `8088` por padrão. O backend não depende do banco nesta etapa.
+O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx encaminha `/api/` ao backend e as demais rotas ao frontend. Apenas Nginx publica uma porta no host, `8088` por padrão. O backend não depende do banco nesta etapa.
 
 ## Próximas áreas de trabalho
 

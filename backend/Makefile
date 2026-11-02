@@ -5,7 +5,7 @@
 help:
 	@printf '%s\n' \
 	  'format      Formata o código Python com Ruff' \
-	  'lint        Verifica regras de lint com Ruff' \
+	  'lint        Verifica e corrige regras de lint com Ruff' \
 	  'format-check Verifica a formatação sem alterar arquivos' \
 	  'typecheck   Verifica tipos estritamente com Mypy' \
 	  'test   Executa os testes do backend' \
@@ -15,7 +15,7 @@ format:
 	uv run ruff format .
 
 lint:
-	uv run ruff check .
+	uv run ruff check --fix .
 
 format-check:
 	uv run ruff format --check .

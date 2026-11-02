@@ -18,7 +18,7 @@ O backend inicial expõe apenas Swagger/OpenAPI e um healthcheck de processo. N�
 - Apenas Nginx publica porta no host; PostgreSQL fica limitado a loopback do host.
 - O ambiente usa HTTP sem TLS e não deve receber dados reais ou sensíveis.
 - Não configurar encaminhamento da porta de desenvolvimento para a Internet.
-- O healthcheck `/health/` atesta somente que a aplicação responde; não implica disponibilidade do banco ou de serviços externos.
+- O healthcheck `/api/v1/health` atesta somente que a aplicação responde; não implica disponibilidade do banco ou de serviços externos.
 
 ## Decisões futuras
 

@@ -29,7 +29,7 @@ O frontend React existe, mas as capacidades de produto descritas abaixo são req
 
 ## Execução de desenvolvimento e acesso LAN
 
-O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha `/api/` e `/health/` para FastAPI; as demais rotas vão para Vite. A porta de Vite não é publicada diretamente. Swagger UI fica em `/api/docs` e OpenAPI em `/api/openapi`.
+O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha `/api/` para FastAPI e as demais rotas vão para Vite. A porta de Vite não é publicada diretamente. Swagger UI fica em `/api/docs` e OpenAPI em `/api/openapi`.
 
 O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o mesmo host e evitar codificar um IP no frontend. O acesso via `localhost` e requisitos de produção não fazem parte do escopo atual.
 

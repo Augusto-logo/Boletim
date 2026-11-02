@@ -28,7 +28,7 @@ make health
 | API | `http://<IP-do-host>:8088/api/v1/` | Prefixo reservado; ainda sem rotas de produto. |
 | Swagger UI | `http://<IP-do-host>:8088/api/docs` | Documentação interativa FastAPI. |
 | OpenAPI | `http://<IP-do-host>:8088/api/openapi` | Documento JSON. |
-| Health | `http://<IP-do-host>:8088/health/` | Verifica somente o processo da API. |
+| Health | `http://<IP-do-host>:8088/api/v1/health` | Verifica somente o processo da API. |
 | PostgreSQL | `localhost:5433` | Acessível somente em loopback; não usado pela API nesta etapa. |
 
 Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por exemplo, `APP_WEB_SERVER=192.168.100.90`). `0.0.0.0` publica em todas as interfaces. A porta pode ser alterada com `NGINX_PORT`. Não encaminhe a porta para a Internet; o ambiente usa HTTP sem TLS.
@@ -53,4 +53,4 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 - `NGINX_PORT`: porta HTTP publicada (padrão `8088`).
 - `NGINX_CLIENT_MAX_BODY_SIZE`, `NGINX_PROXY_READ_TIMEOUT`: limites configuráveis do proxy.
 
-O endpoint `/health/` não verifica banco nem dependências externas. Neonize, autenticação e persistência ainda não fazem parte do runtime.
+O endpoint `/api/v1/health` não verifica banco nem dependências externas. Neonize, autenticação e persistência ainda não fazem parte do runtime.

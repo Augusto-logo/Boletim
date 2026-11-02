@@ -20,7 +20,7 @@ backend/
 │   │       └── services.py
 │   ├── integrations/
 │   │   └── neonize/             # somente quando a integração for implementada
-│   └── core/                    # configuração compartilhada e futura camada ORM
+│   └── core/                    # configuração compartilhada e conexão com o banco
 └── tests/
 ```
 
@@ -39,7 +39,7 @@ Os módulos futuros — como `accounts`, `boletins` e `envios` — seguem o mesm
 - **`<modulo>/services.py`** contém lógica de aplicação do módulo, incluindo coordenação de ORM ou integrações, sem depender de `Request`, `Response` ou roteamento.
 - **`<modulo>/config.py`** guarda constantes, enums e mensagens específicas do módulo, quando necessárias. Configuração compartilhada pertence a `core/`.
 - **`integrations/<nome>/`** encapsula bibliotecas externas e seus detalhes técnicos. O módulo consumidor usa a integração por meio de seu service.
-- **`core/`** contém configuração compartilhada e, futuramente, componentes de domínio e persistência. A escolha e implementação de uma ORM ficam para etapa própria.
+- **`core/`** contém configuração compartilhada e infraestrutura transversal, incluindo a engine SQLModel/SQLAlchemy.
 - **`tests/`** cobre composição da aplicação, endpoints e, conforme módulos forem adicionados, schemas, services e integrações.
 
 ## Fluxo e limites
@@ -59,9 +59,11 @@ HTTP -> endpoint -> service -> ORM / integration
 
 - FastAPI é servida como aplicação ASGI por um único processo/worker.
 - Swagger UI fica em `/api/docs`; o documento OpenAPI fica em `/api/openapi`.
-- `/health/` informa somente que o processo HTTP responde; não verifica banco ou outros serviços.
+- `/api/v1/health` informa somente que o processo HTTP responde e aparece no OpenAPI; não verifica banco ou outros serviços. Os healthchecks do Docker consultam essa mesma rota.
 - A API de produto será organizada sob `/api/v1`. Ainda não há rotas de produto.
-- Nenhuma dependência de banco, autenticação, autorização ou integração externa é inicializada nesta etapa.
+- A conexão assíncrona com PostgreSQL é validada no startup; schema e migrations ainda não são criados nem aplicados.
+- `/api/v1/health-db` verifica conectividade do banco, independentemente do health HTTP `/api/v1/health`.
+- A URL obrigatória é `DATABASE_URL`; a inicialização realiza até cinco tentativas com intervalo de um segundo e falha se a conexão não puder ser estabelecida.
 
 ## Uso por agentes
 

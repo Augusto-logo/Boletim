@@ -19,7 +19,7 @@ O frontend e backend são acessados pela mesma origem. Nesta etapa, a API não u
 PostgreSQL; módulos de negócio e autenticação ainda não foram implementados.
 
 - Aplicação: `http://<IP-do-host>:8088/`; `/api/docs` abre o Swagger UI,
-  `/api/openapi` serve o documento OpenAPI e `/health/` verifica o processo API.
+  `/api/openapi` serve o documento OpenAPI e `/api/v1/health` verifica o processo API.
 - PostgreSQL: `localhost:5433`, acessível somente pela máquina host.
 - Para publicar em um IP específico da LAN, configure `APP_WEB_SERVER` no
   `.env` (por exemplo, `APP_WEB_SERVER=192.168.100.90`) e acesse

@@ -13,11 +13,6 @@ server {
         proxy_read_timeout ${NGINX_PROXY_READ_TIMEOUT};
     }
 
-    location /health/ {
-        proxy_pass http://backend:8000/health/;
-        proxy_set_header Host $http_host;
-    }
-
     location / {
         proxy_pass http://frontend:5173;
         proxy_http_version 1.1;
