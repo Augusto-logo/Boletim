@@ -23,7 +23,7 @@ dist/
 .coverage.*
 htmlcov/
 
-# Artefatos locais do Django
+# Artefatos locais de execução e persistência
 /static-collected/
 /media/
 /uploads/

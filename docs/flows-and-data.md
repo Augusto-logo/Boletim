@@ -6,7 +6,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 
 ### Administrador
 
-- É a única conta Administrador, provisionada por bootstrap. Usa a área operacional própria para cadastrar Professores, definir username, nome, senha temporária e telefone WhatsApp e administrar cursos atribuídos. O Django Admin fica disponível como ferramenta complementar.
+- Será a única conta Administrador, provisionada por procedimento controlado. Usará a área operacional própria para cadastrar Professores, definir credenciais iniciais e administrar cursos atribuídos.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
 - Edita, desativa e reativa contas de Professor e administra cursos atribuídos na área operacional própria. Desativação preserva as atribuições e invalida sessões.
 - Envia PDF em lote, acompanha processamento, confere e disponibiliza ou exclui o lote.
@@ -18,7 +18,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 ### Professor
 
 - Autentica com conta criada pelo administrador e troca a senha inicial antes de utilizar o restante do sistema.
-- Não acessa Django Admin, páginas técnicas ou endpoints administrativos; não altera a própria senha após o primeiro acesso. Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
+- Não acessa páginas técnicas ou operações administrativas; não altera a própria senha após o primeiro acesso. Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
 - Seleciona somente cursos atribuídos a seu perfil.
 - Seleciona curso, turma e aluno em controles dependentes com busca.
 - Informa o telefone brasileiro do responsável com DDD em seletor e número local.
@@ -31,7 +31,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 ## Fluxo arquitetural de cadastro de lote
 
 1. O administrador envia um PDF institucional padronizado, sem informar curso, turma ou período em campos separados.
-2. O Django verifica permissão, tamanho e tipo, grava o upload temporariamente e mantém a operação síncrona, impedindo upload concorrente.
+2. O backend valida permissão, tamanho e tipo, grava o upload temporariamente e mantém a operação síncrona, impedindo upload concorrente.
 3. O processador confirma que o arquivo é um PDF legível, não escaneado no MVP, e que tem número par de páginas.
 4. O pypdf examina a primeira dupla de páginas e a última dupla. A primeira página da última dupla é a penúltima página do documento (`page_count - 2`, índice baseado em zero).
 5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema notifica o administrador de que o lote contém dados acadêmicos incompatíveis e **não persiste o lote nem os PDFs individuais**.
@@ -54,12 +54,12 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 ## Fluxo de envio em alto nível
 
 1. Professor seleciona curso, turma e aluno; os dados oferecidos são derivados do PostgreSQL e limitados aos cursos atribuídos. Administrador pode selecionar qualquer curso/turma. A API recebe os dados necessários para resolver o arquivo pela convenção do servidor, não um caminho de filesystem livre.
-2. O backend revalida papel e autorização: atribuição Professor–Curso ou alcance global do Administrador; boletim precisa estar disponibilizado e não arquivado.
+2. O backend futuro revalidará papel e autorização: atribuição Professor–Curso ou alcance global do Administrador; boletim precisa estar disponibilizado e não arquivado.
 3. O solicitante informa telefone brasileiro do Responsável. A UI seleciona DDD brasileiro; o backend normaliza para forma internacional E.164 com `+55`.
 4. O backend obtém do perfil o remetente institucional do Administrador e o destinatário de cópia do perfil de quem solicitou; o navegador não escolhe nem substitui esses números. O remetente deve corresponder à sessão Neonize pareada.
 5. O solicitante confere aluno, boletim, telefone do responsável e destinatário de cópia e confirma o pedido.
-6. FastAPI consulta os registros e resolve o PDF autorizado; o service de envio transmite bytes e destinos pela integração Neonize incorporada.
-7. A integração Neonize chama a sessão institucional única. FastAPI só responde `200` após resposta positiva da operação de envio; isso não confirma entrega nem leitura. O lock serializa pedidos concorrentes, sem fila separada.
+6. A API consultará os registros e resolverá o PDF autorizado; o service de envio transmitirá bytes e destinos pela integração Neonize proposta.
+7. A integração Neonize proposta chamará a sessão institucional única. A API só responderá `200` após resposta positiva da operação de envio; isso não confirma entrega nem leitura. O lock serializará pedidos concorrentes, sem fila separada.
 8. Em falha/timeout sem confirmação, a API retorna erro ou resultado incerto; não repete automaticamente. O professor pode verificar manualmente. Não se registra estado ou resultado em tabela no MVP.
 
 Timeouts numéricos, falhas parciais e texto preciso para resultado incerto serão detalhados antes da implementação. Não haverá idempotência persistida nem retry automático no MVP.

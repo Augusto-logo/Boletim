@@ -23,13 +23,13 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-5 flex h-17 items-center justify-between border-b border-boletim-border bg-white px-[34px] max-[620px]:h-15 max-[620px]:px-[17px]">
+      <header className="border-boletim-border sticky top-0 z-5 flex h-17 items-center justify-between border-b bg-white px-[34px] max-[620px]:h-15 max-[620px]:px-[17px]">
         <NavLink
-          className="flex items-center gap-[10px] text-lg font-bold tracking-[-0.4px] text-boletim-navy"
+          className="text-boletim-navy flex items-center gap-[10px] text-lg font-bold tracking-[-0.4px]"
           to="/dashboard"
           aria-label="Boletim início"
         >
-          <span className="inline-grid size-[34px] place-items-center rounded-[9px] bg-boletim-navy text-white">
+          <span className="bg-boletim-navy inline-grid size-[34px] place-items-center rounded-[9px] text-white">
             <BookOpen size={19} />
           </span>
           <span>Boletim</span>
@@ -39,7 +39,7 @@ export function AppShell() {
             {user?.display_name || user?.username}
           </span>
           <button
-            className="cursor-pointer rounded-lg border-0 bg-transparent p-2 text-[#6e7b88] hover:bg-[#f0f4f6] hover:text-boletim-navy"
+            className="hover:text-boletim-navy cursor-pointer rounded-lg border-0 bg-transparent p-2 text-[#6e7b88] hover:bg-[#f0f4f6]"
             onClick={signOut}
             aria-label="Sair"
             title="Sair"
@@ -49,7 +49,7 @@ export function AppShell() {
         </div>
       </header>
       <div className="flex min-h-[calc(100vh-68px)] max-[620px]:min-h-[calc(100vh-60px)]">
-        <aside className="flex w-60 flex-none flex-col gap-[7px] border-r border-boletim-border bg-white px-[17px] py-[30px] max-[850px]:w-[195px] max-[620px]:w-[58px] max-[620px]:items-center max-[620px]:px-2 max-[620px]:py-[22px]">
+        <aside className="border-boletim-border flex w-60 flex-none flex-col gap-[7px] border-r bg-white px-[17px] py-[30px] max-[850px]:w-[195px] max-[620px]:w-[58px] max-[620px]:items-center max-[620px]:px-2 max-[620px]:py-[22px]">
           <span className="px-[13px] pb-[10px] text-[10px] font-bold tracking-[1.05px] text-[#7b8996] max-[620px]:p-0 max-[620px]:text-[0px]">
             MENU
           </span>
@@ -82,16 +82,6 @@ export function AppShell() {
             >
               <UserRound size={17} /> Perfil institucional
             </NavLink>
-          )}
-          {user?.role === 'administrator' && (
-            <div className="mt-auto border-t border-boletim-border px-[13px] pt-[15px] max-[620px]:px-0">
-              <a
-                href="/core/admin/"
-                className="text-xs text-[#778693] hover:text-boletim-navy max-[620px]:text-[0px]"
-              >
-                Django Admin ↗
-              </a>
-            </div>
           )}
         </aside>
         <main className="min-w-0 flex-1 px-[clamp(22px,4vw,62px)] py-[38px] max-[850px]:px-[22px] max-[850px]:py-[30px] max-[620px]:px-[14px] max-[620px]:py-[25px]">

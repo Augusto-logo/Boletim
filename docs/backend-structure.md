@@ -1,88 +1,68 @@
 # Estrutura do backend
 
-Este documento define a organização obrigatória dos módulos de negócio do backend. Aplica-se aos módulos existentes e aos que forem adicionados. Cada módulo cria somente os arquivos que utiliza, sem misturar responsabilidades distintas em um arquivo.
+Este documento define a organização da aplicação FastAPI. Nesta etapa, o backend contém apenas inicialização, documentação OpenAPI, healthcheck e a estrutura para crescimento futuro. Módulos de negócio, autenticação, persistência e integrações ainda não estão implementados.
 
 ## Árvore de referência
 
 ```text
-backend/src/
-├── entrypoints/
-│   └── asgi.py
-├── api/v1/
-│   ├── app.py
-│   ├── application.py
-│   ├── routes.py
-│   ├── middleware/
-│   │   ├── django_session.py
-│   │   └── csrf.py
-│   ├── system/
-│   │   ├── endpoints.py
-│   │   ├── schemas.py
-│   │   └── services.py
-│   ├── auth/
-│   │   ├── dependencies.py
-│   │   ├── endpoints.py
-│   │   ├── schemas.py
-│   │   └── services.py
-│   ├── admin/
-│   │   ├── dependencies.py
-│   │   ├── endpoints.py
-│   │   ├── schemas.py
-│   │   └── services.py
-│   └── whatsapp/
-│       ├── config.py
-│       ├── endpoints.py
-│       ├── schemas.py
-│       └── services.py
-├── integrations/neonize/
-│   ├── client.py
-│   ├── config.py
-│   ├── exceptions.py
-│   └── lifecycle.py
-└── core/
-    ├── config/                      # settings, URLs e bootstrap/config Django
-    └── accounts/                    # modelos, migrations, Django Admin e regras Django
+backend/
+├── src/
+│   ├── entrypoints/
+│   │   └── asgi.py
+│   ├── api/v1/
+│   │   ├── app.py
+│   │   ├── application.py
+│   │   ├── routes.py
+│   │   ├── middleware/
+│   │   └── system/
+│   │       ├── endpoints.py
+│   │       ├── schemas.py
+│   │       └── services.py
+│   ├── integrations/
+│   │   └── neonize/             # somente quando a integração for implementada
+│   └── core/                    # configuração compartilhada e futura camada ORM
+└── tests/
 ```
 
-## Responsabilidade de cada camada
+Os módulos futuros — como `accounts`, `boletins` e `envios` — seguem o mesmo padrão, criando apenas os arquivos que utilizarem.
 
-- **`entrypoints/asgi.py`** define ambiente e settings Django, executa `django.setup()` uma vez e publica a aplicação ASGI composta. Não contém endpoints nem regras de negócio.
-- **`api/v1/app.py`** expõe a aplicação para importadores e servidores ASGI. A composição pertence a `application.py`.
-- **`api/v1/application.py`** cria FastAPI, registra middleware e routers, integra o Django ASGI sob `/core/` e inicia/encerra recursos compartilhados via lifespan.
-- **`api/v1/routes.py`** inclui os routers de módulos; não define endpoints nem lógica.
-- **`api/v1/middleware/`** guarda apenas middlewares HTTP, separados por preocupação, por exemplo sessão Django e CSRF.
-- **`api/v1/system/`** possui rotas e serviços técnicos, como Swagger, health e token CSRF.
-- **`<modulo>/endpoints.py`** declara rotas, parâmetros HTTP, dependências, response models e conversão de resultado/erro. Encaminha a operação para o service.
-- **`<modulo>/schemas.py`** contém schemas Pydantic de request/response, restrições, sanitizações e validações da fronteira HTTP. Exemplo: `Field(pattern=r"^\+[1-9]\d{7,14}$")`.
-- **`<modulo>/services.py`** contém lógica de aplicação: coordenação de ORM, transações e integrações. Services não conhecem `Request`/`Response` nem roteamento; recebem dados/dependências explícitos e retornam dados ou levantam erros de domínio/aplicação.
-- **`<modulo>/config.py`** contém constantes, enums, mensagens e configurações específicas do módulo. Configuração global do Django/ambiente fica em `core/config/settings.py`.
-- **`<modulo>/dependencies.py`** contém dependências FastAPI próprias do módulo, como resolver Administrador autenticado.
-- **`core/<app>/`** contém elementos Django: modelos, migrations, `apps.py`, `admin.py` e, quando apropriado, services Django. Não contém schemas Pydantic.
-- **`integrations/<nome>/`** encapsula bibliotecas externas, ciclo de vida, chamadas bloqueantes e exceções técnicas. Services chamam a integração; endpoints não a importam.
-- **`tests/`** espelha os limites: schemas/services, endpoints HTTP, integração com fake client/gateway e testes Django.
+## Responsabilidade dos arquivos e camadas
 
-## Regras de fluxo
+- **`entrypoints/asgi.py`** é o ponto de entrada do servidor ASGI e exporta a aplicação pronta. Não declara endpoints nem regras de negócio.
+- **`api/v1/app.py`** expõe a aplicação para importadores e servidores; não espalha composição, rotas ou inicialização.
+- **`api/v1/application.py`** compõe FastAPI e configura ciclo de vida, middlewares e routers.
+- **`api/v1/routes.py`** registra routers da API; não declara endpoints nem lógica.
+- **`api/v1/middleware/`** contém exclusivamente middlewares HTTP, separados por responsabilidade quando forem necessários.
+- **`api/v1/system/`** contém endpoints e schemas transversais, como documentação, health e, futuramente, operações de sistema. Serviços correspondentes ficam em `services.py` quando houver lógica de aplicação.
+- **`<modulo>/endpoints.py`** declara endpoints, dependências HTTP e conexão com o service apropriado.
+- **`<modulo>/schemas.py`** define modelos Pydantic e validações da fronteira de entrada/saída.
+- **`<modulo>/services.py`** contém lógica de aplicação do módulo, incluindo coordenação de ORM ou integrações, sem depender de `Request`, `Response` ou roteamento.
+- **`<modulo>/config.py`** guarda constantes, enums e mensagens específicas do módulo, quando necessárias. Configuração compartilhada pertence a `core/`.
+- **`integrations/<nome>/`** encapsula bibliotecas externas e seus detalhes técnicos. O módulo consumidor usa a integração por meio de seu service.
+- **`core/`** contém configuração compartilhada e, futuramente, componentes de domínio e persistência. A escolha e implementação de uma ORM ficam para etapa própria.
+- **`tests/`** cobre composição da aplicação, endpoints e, conforme módulos forem adicionados, schemas, services e integrações.
+
+## Fluxo e limites
 
 ```text
 HTTP -> endpoint -> service -> ORM / integration
-                   schemas validam a fronteira ↑
+        schema valida a fronteira
 ```
 
-1. Endpoint não implementa regra de negócio nem acessa ORM/integração diretamente.
-2. Schema não consulta banco ou serviços externos.
-3. Service não importa endpoint, router ou schema; dados validados são passados como valores ou tipos independentes de FastAPI.
-4. ORM síncrono é executado fora do event loop, por threadpool/adaptador async-to-sync testado.
-5. Transações ficam no service que coordena uma operação atômica de banco.
-6. Helpers ficam no módulo proprietário ou num componente compartilhado com responsabilidade clara.
+1. Endpoints não implementam regras de negócio nem acessam diretamente ORM ou integrações.
+2. Schemas não consultam banco ou serviços externos.
+3. Services recebem dados/dependências explícitos e não importam endpoints, routers ou schemas HTTP.
+4. Operações bloqueantes não devem executar no event loop.
+5. Transações devem ficar no service que coordena a operação atômica.
 
-## ASGI combinado e Neonize
+## Aplicação inicial
 
-FastAPI é a aplicação ASGI principal. Suas rotas registradas têm precedência; a aplicação ASGI Django fica como fallback para caminhos não reconhecidos, incluindo `/core/admin/`. O Django Admin continua usando seu middleware Django no handler ASGI. `get_asgi_application()` inicializa Django antes de módulos de API importarem modelos.
-
-O lifespan cria um único `NeonizeRuntime`, expõe a instância em `app.state` e a encerra no shutdown. A execução usa um processo/worker e uma réplica backend. O client Neonize é síncrono: operações executam no threadpool e um `asyncio.Lock` serializa status/pareamento/teste/reset e futuro envio. Não há fila separada; cada request espera sua vez e resultado.
-
-A sessão Neonize fica no volume `neonize_session`, acessível somente ao serviço backend. Não há token nem endpoint HTTP privado de adaptador. A autorização administrativa permanece por sessão, papel e CSRF. O código de pareamento pendente vive em memória; após reinício pode ser solicitado novamente. A sessão já pareada continua persistida.
+- FastAPI é servida como aplicação ASGI por um único processo/worker.
+- Swagger UI fica em `/api/docs`; o documento OpenAPI fica em `/api/openapi`.
+- `/health/` informa somente que o processo HTTP responde; não verifica banco ou outros serviços.
+- A API de produto será organizada sob `/api/v1`. Ainda não há rotas de produto.
+- Nenhuma dependência de banco, autenticação, autorização ou integração externa é inicializada nesta etapa.
 
 ## Uso por agentes
 
-Antes de alterar o backend, consulte este documento. Ao adicionar um módulo, mantenha `endpoint -> service`, contratos HTTP em `schemas.py` e arquivos separados para inicialização, middlewares, configuração e integrações. Atualize testes e documentação quando uma fronteira arquitetural mudar.
+Antes de alterar o backend, consulte este documento. Ao adicionar um módulo, mantenha o fluxo `endpoint -> service`, contratos HTTP em `schemas.py` e inicialização centralizada na composição da aplicação. Atualize testes e documentação quando uma fronteira arquitetural mudar.

@@ -15,18 +15,18 @@
 | Serviço | Responsabilidade | Porta no host? | Persistência |
 |---|---|---:|---|
 | `nginx` | Proxy/entrada de desenvolvimento LAN | Sim, LAN apenas | Configuração. |
-| `backend` | FastAPI + Django ASGI + Neonize, um processo/worker | Não | Sessão Neonize persistida em volume próprio. |
+| `backend` | FastAPI, um processo/worker | Não | Nenhuma persistência de backend nesta etapa. |
 | `db` | PostgreSQL | Não | Volume do banco. |
 | `frontend` | Vite em desenvolvimento | Não | Código montado no container. |
 
-No desenvolvimento, `compose.dev.yaml` monta o backend e frontend e executa Uvicorn com reload. A topologia de produção ainda deve definir servidor ASGI, proxy, TLS e estratégia de disponibilidade sem multiplicar a sessão Neonize.
+No desenvolvimento, `compose.dev.yaml` monta o código do backend e frontend. A topologia de produção ainda deve definir servidor ASGI, proxy, TLS e estratégia de disponibilidade.
 
 Volume persistente adicional para PDFs e volume estático coletado. Separar dados persistentes de containers/imagens; reiniciar/remover containers não deve apagar volumes.
 
 ## Configuração
 
-- `.env` local não versionado para configurações e segredo Django.
-- Bootstrap administrativo lê username/senha inicial de configuração protegida e cria conta apenas se não houver administrador.
+- `.env` local não versionado para configurações e segredos.
+- Provisionamento administrativo será definido junto com a autenticação.
 - Configurar domínio/IP interno, `ALLOWED_HOSTS`, CSRF trusted origins e URL HTTPS.
 - Certificado TLS confiável nos dispositivos é fornecido pela escola/TI.
 - Variáveis secretas não devem ser embutidas na imagem ou exibidas em terminal/logs.
@@ -36,9 +36,8 @@ Volume persistente adicional para PDFs e volume estático coletado. Separar dado
 1. Instalar/abrir Docker Desktop e habilitar WSL2.
 2. Obter o pacote/repositório e configurar o arquivo local de ambiente.
 3. Construir imagens e iniciar Compose.
-4. Executar migrações de forma controlada e bootstrap inicial se necessário.
-5. Healthchecks confirmam PostgreSQL, backend ASGI, Nginx e frontend.
-6. Administrador acessa a URL LAN em HTTPS e realiza pareamento institucional.
+4. Healthchecks confirmam backend ASGI, Nginx e frontend; PostgreSQL tem healthcheck próprio, mas não é usado pelo backend nesta etapa.
+5. Autenticação, migrações e pareamento só serão adicionados em etapas futuras.
 
 Comandos exatos são parte de uma implementação futura, não presumidos nesta documentação.
 
@@ -50,11 +49,11 @@ Comandos exatos são parte de uma implementação futura, não presumidos nesta 
 - O firewall Windows permite a porta web apenas da rede/sub-rede autorizada.
 - Sem port forwarding/exposição pública.
 - Backend e PostgreSQL estão em rede Docker interna.
-- Backend necessita saída à Internet para a conta WhatsApp pareada.
+- Requisitos de acesso externo serão definidos quando integrações forem implementadas.
 
 ## Estáticos e uploads
 
-- Build/entrypoint executa `collectstatic` de forma controlada; Nginx serve somente arquivos estáticos coletados.
+- Assets do frontend são servidos pelo Vite no ambiente de desenvolvimento.
 - PDFs vivem em volume privado e nunca são servidos diretamente pelo Nginx.
 - Upload é sincronizado e serializado. Nginx e servidor ASGI devem ter body size e timeouts coerentes com o tamanho máximo futuro.
 

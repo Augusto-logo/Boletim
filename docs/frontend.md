@@ -10,7 +10,7 @@
 - ESLint e Prettier para análise e formatação.
 - Vitest e React Testing Library para testes.
 
-O frontend React foi iniciado com login, troca de senha obrigatória, dashboards iniciais, perfil do Administrador e gestão de Professores. Não se usa Django templates para páginas de produto.
+O frontend React existe, mas as capacidades de produto descritas abaixo são requisitos planejados e não implicam que o backend correspondente esteja implementado.
 
 ## Padrões de implementação
 
@@ -29,15 +29,15 @@ O frontend React foi iniciado com login, troca de senha obrigatória, dashboards
 
 ## Execução de desenvolvimento e acesso LAN
 
-O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha `/api/` para FastAPI e `/core/` para Django; as demais rotas vão para Vite. A porta de Vite não é publicada diretamente. A documentação Swagger fica em `/api/docs` e o schema em `/api/openapi.json`.
+O frontend roda com o servidor de desenvolvimento Vite, com hot reload. O acesso a partir de dispositivos é feito pelo IP LAN do host e porta publicada pelo Nginx: `http://<IP-do-host>:8088/`. O Nginx encaminha `/api/` e `/health/` para FastAPI; as demais rotas vão para Vite. A porta de Vite não é publicada diretamente. Swagger UI fica em `/api/docs` e OpenAPI em `/api/openapi`.
 
 O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o mesmo host e evitar codificar um IP no frontend. O acesso via `localhost` e requisitos de produção não fazem parte do escopo atual.
 
 ## Cliente HTTP e autenticação
 
-Um cliente Axios compartilhado concentra a URL-base relativa, credenciais de sessão e um interceptor CSRF para mutações. A interface apresenta o fluxo de autenticação e mensagens de erro; FastAPI repete autenticação, validação e permissão em cada endpoint.
+Um cliente Axios compartilhado poderá concentrar a URL-base relativa, credenciais de sessão e proteção contra requisições forjadas quando autenticação for implementada. A interface apresenta os fluxos de produto; o backend será a fonte de verdade para autenticação, validação e permissão.
 
-O login FastAPI cria sessão com o formato Django no banco compartilhado e define cookie `HttpOnly`; mutações exigem token CSRF. No Swagger, um interceptor obtém o token antes de cada mutação e envia o header `X-CSRFToken`; a autenticação continua usando a sessão por cookie, sem Bearer token. A API valida hash de sessão, papel, status da conta e troca obrigatória de senha.
+O mecanismo de autenticação, sessão, cookies, proteção contra requisições forjadas e autorização ainda será decidido e implementado. Não há login funcional nesta etapa.
 
 ## Fluxo do Professor
 

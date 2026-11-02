@@ -15,7 +15,3 @@ services:
       - "8000"
     volumes:
       - ./backend/src:/app/backend/src
-      - ./backend/manage.py:/app/backend/manage.py
-    environment:
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}

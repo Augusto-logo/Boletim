@@ -12,16 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app/backend
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 \
-    libmagic1 \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY backend/pyproject.toml backend/uv.lock /app/backend/
-RUN uv sync --locked --no-install-project
+RUN uv sync --locked --no-install-project --no-dev
 
 COPY backend/src /app/backend/src/
-COPY backend/manage.py /app/backend/manage.py
 
 EXPOSE 8000
 

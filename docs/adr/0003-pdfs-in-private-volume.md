@@ -1,5 +1,5 @@
 # PDFs em volume privado
 
-> **Status: princípio preservado; detalhes revisáveis.** O armazenamento privado continua sendo o design desejado. A organização física e a regra de caminho/nome serão redefinidas na implementação para atender a estrutura de busca escolhida, mantendo a regra de não aceitar caminhos arbitrários do cliente.
+> **Status: requisito futuro, não implementado.** O armazenamento privado é uma diretriz para a implementação futura; não há persistência de boletins nesta etapa.
 
-Metadados e relações ficam em PostgreSQL, enquanto PDFs individuais ficam em volume privado persistente, não em coluna do banco nem em diretório público. Isso mantém o banco menor e dá ao backend controle de autorização por documento; Nginx nunca serve os PDFs diretamente e a integração Neonize recebe somente os bytes necessários ao envio.
+Metadados e relações deverão ficar em PostgreSQL, enquanto PDFs individuais deverão ficar em volume privado persistente, não em coluna do banco nem em diretório público. Isso mantém o banco menor e permite ao backend controlar a autorização por documento; Nginx não deverá servir os PDFs diretamente e a integração de envio receberá somente os bytes necessários.

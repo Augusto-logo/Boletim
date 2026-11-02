@@ -14,4 +14,8 @@ Never apply a commit, always show the commit message and let the user decide whe
 
 ### Backend structure
 
-When changing backend modules, follow `docs/backend-structure.md` for layer boundaries, application composition, and the single-client Neonize lifecycle.
+When changing the backend, follow `docs/backend-structure.md` for layer boundaries and FastAPI application composition. Backend modules and integrations are future work unless explicitly implemented.
+
+### Implementation summaries
+
+For every repository implementation task, the final response must include a concise summary of changes and the commands actually used to implement or verify them, don't show git or verification commands, like "check", "docker verify commands", etc. instead, show "uv add", "pnpm add", "docker build", etc. Separate successful checks from failed or incomplete checks, and report failures with their relevant reason. List commands executed through the shell; summarize dedicated tool actions (such as file reads/patches) by outcome instead of presenting them as shell commands. Never imply the list is a complete shell history when it is not.
