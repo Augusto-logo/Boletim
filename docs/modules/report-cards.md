@@ -1,0 +1,35 @@
+# Módulo `report-cards`
+
+## Objetivo e escopo atual
+
+O módulo cadastra boletins individuais a partir de um PDF institucional em lote e fornece metadados para o frontend selecionar um aluno posteriormente. O envio/retorno do PDF individual e a integração com WhatsApp não fazem parte desta etapa.
+
+## Carga de boletins
+
+- Somente Administradores podem enviar um PDF de até 20 MB.
+- O PDF contém duas páginas por aluno; curso, turma, ano e período são extraídos do documento, não do formulário.
+- O processamento é síncrono e integral: PDF inválido, dados acadêmicos inconsistentes ou falha na extração de qualquer aluno rejeitam toda a carga.
+- Um lote identifica curso, turma, ano e período. Uma segunda carga para a mesma combinação retorna `409 Conflict` com `Dados duplicados, lote já enviado`; não há substituição ou versionamento.
+- O cadastro persiste um registro por boletim individual. O PDF original é descartado após sucesso; os PDFs individuais ficam em volume privado persistente.
+- O volume é montado no backend em `/data/report-cards` por padrão; `REPORT_CARD_STORAGE_DIR` permite configurar outro caminho dentro do container.
+- Boletins são disponibilizados imediatamente após o processamento completo. Revisão visual, arquivamento e exclusão de lotes são futuros.
+
+## Consulta e período corrente
+
+- Administradores e Professores autenticados podem listar boletins por curso e turma. Nesta etapa, Professores não são filtrados por atribuições de curso.
+- A listagem retorna curso, turma, ano, período e nome de exibição do aluno; não expõe caminhos de filesystem nem PDF.
+- Ano e período devem ser informados juntos ou omitidos juntos. Quando omitidos, a listagem usa o período corrente persistido.
+- Administradores consultam e alteram o período corrente. Até sua configuração inicial, consultas sem período retornam erro claro. Upload sempre usa os dados extraídos do PDF, independentemente do período corrente.
+- Alterar o período corrente não modifica boletins já cadastrados.
+
+## Endpoints
+
+- `POST /api/v1/report-cards/batches`: upload multipart de `file` PDF, somente Administrador; retorna `201` com resumo do lote.
+- `GET /api/v1/report-cards?course=…&class_name=…&academic_year=…&academic_term=…`: requer usuário autenticado. Curso e turma são obrigatórios; ano e período devem ser fornecidos juntos ou omitidos juntos.
+- `GET /api/v1/report-cards/current-period`: consulta autenticada da configuração corrente; retorna `404` se ainda não configurada.
+- `PUT /api/v1/report-cards/current-period`: cria ou atualiza o período corrente, somente Administrador, com `academic_year` e `academic_term` no corpo.
+- Upload de lote duplicado retorna `409`; arquivo maior que 20 MB retorna `413`; tipo de conteúdo inválido retorna `415`; PDF ou dados acadêmicos inválidos retornam `422`.
+
+## Identidade do aluno
+
+O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibição recebem sufixos numéricos, por exemplo `Nome (1)` e `Nome (2)`. A identificação estável do boletim individual para uma futura rota de obtenção do arquivo está pendente de decisão registrada na ADR 0007.

@@ -1,0 +1,164 @@
+from collections.abc import AsyncIterator
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from pypdf import PdfReader, PdfWriter
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlmodel import SQLModel, select
+
+from report_cards.models import ReportCard, ReportCardBatch
+from report_cards.schemas import AcademicPeriod, IndividualReport, ProcessedBatch
+from report_cards.services import (
+    DuplicateReportCardBatch,
+    persist_processed_batch,
+)
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def _make_individual_pdf() -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer.add_blank_page(width=612, height=792)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+@pytest.fixture
+async def session_factory(
+    tmp_path: Path,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'reports.db'}")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    yield async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    await engine.dispose()
+
+
+async def test_persists_batch_and_disambiguates_homonyms(
+    session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    processed = ProcessedBatch(
+        academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+        reports=(
+            IndividualReport("Ana Silva", _make_individual_pdf()),
+            IndividualReport("Ana Silva", _make_individual_pdf()),
+            IndividualReport("João Souza", _make_individual_pdf()),
+        ),
+    )
+
+    async with session_factory() as session:
+        batch = await persist_processed_batch(session, processed, tmp_path / "storage")
+        assert batch.id is not None
+        cards = list(
+            await session.scalars(
+                select(ReportCard).where(ReportCard.batch_id == batch.id)
+            )
+        )
+
+    assert [card.display_name for card in cards] == [
+        "Ana Silva (1)",
+        "Ana Silva (2)",
+        "João Souza",
+    ]
+    assert all((tmp_path / "storage" / card.storage_key).is_file() for card in cards)
+    assert all(
+        len(PdfReader(tmp_path / "storage" / card.storage_key).pages) == 2
+        for card in cards
+    )
+    assert not list((tmp_path / "storage" / ".staging").iterdir())
+
+
+async def test_duplicate_academic_period_rolls_back_and_keeps_original_files(
+    session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    storage_dir = tmp_path / "storage"
+    processed = ProcessedBatch(
+        academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+    )
+
+    async with session_factory() as session:
+        first_batch = await persist_processed_batch(session, processed, storage_dir)
+        first_card = await session.scalar(select(ReportCard))
+        assert first_card is not None
+        first_path = storage_dir / first_card.storage_key
+        original_contents = first_path.read_bytes()
+
+        with pytest.raises(DuplicateReportCardBatch):
+            await persist_processed_batch(session, processed, storage_dir)
+
+        batches = list(await session.scalars(select(ReportCardBatch)))
+        cards = list(await session.scalars(select(ReportCard)))
+
+    assert len(batches) == 1
+    assert batches[0].id == first_batch.id
+    assert len(cards) == 1
+    assert first_path.read_bytes() == original_contents
+    assert not list((storage_dir / ".staging").iterdir())
+
+
+async def test_storage_failure_leaves_no_database_records_or_partial_files(
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    processed = ProcessedBatch(
+        academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+    )
+
+    from report_cards import services
+
+    def fail_while_writing(
+        staging_dir: Path,
+        staged_paths: list[tuple[Path, Path]],
+        _processed: ProcessedBatch,
+    ) -> None:
+        staging_dir.mkdir(parents=True)
+        staged_paths[0][0].write_bytes(b"partial file")
+        raise OSError("simulated storage failure")
+
+    monkeypatch.setattr(services, "_write_staged_files", fail_while_writing)
+
+    async with session_factory() as session:
+        with pytest.raises(OSError, match="simulated storage failure"):
+            await persist_processed_batch(session, processed, storage_dir)
+        assert list(await session.scalars(select(ReportCardBatch))) == []
+        assert list(await session.scalars(select(ReportCard))) == []
+
+    assert not list(storage_dir.rglob("*.pdf"))
+
+
+async def test_commit_failure_removes_moved_files_and_rolls_back_records(
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    processed = ProcessedBatch(
+        academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+    )
+
+    async with session_factory() as session:
+
+        async def fail_commit() -> None:
+            raise OSError("simulated database commit failure")
+
+        monkeypatch.setattr(session, "commit", fail_commit)
+        with pytest.raises(OSError, match="simulated database commit failure"):
+            await persist_processed_batch(session, processed, storage_dir)
+
+    async with session_factory() as session:
+        assert list(await session.scalars(select(ReportCardBatch))) == []
+        assert list(await session.scalars(select(ReportCard))) == []
+    assert not list(storage_dir.rglob("*.pdf"))

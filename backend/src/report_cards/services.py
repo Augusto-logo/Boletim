@@ -1,0 +1,319 @@
+"""Business operations for processing report-card batch PDFs."""
+
+import asyncio
+import re
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from typing import Any, cast
+from uuid import uuid4
+
+from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PdfReadError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from report_cards.models import CurrentAcademicPeriod, ReportCard, ReportCardBatch
+from report_cards.schemas import (
+    AcademicPeriod,
+    IndividualReport,
+    ProcessedBatch,
+    ReportCardListItemData,
+)
+from report_cards.utils import (
+    ACADEMIC_DATA_PATTERN,
+    MAX_UPLOAD_BYTES,
+    STUDENT_NAME_PATTERN,
+    get_storage_dir,
+)
+
+
+class PdfProcessingError(Exception):
+    """Raised when a batch PDF is invalid or expected data cannot be read."""
+
+
+class AcademicDataMismatch(PdfProcessingError):
+    """Raised when academic fields differ between first and last students."""
+
+
+class DuplicateReportCardBatch(Exception):
+    """Raised when the academic period already has a report-card batch."""
+
+
+class CurrentPeriodNotConfigured(Exception):
+    """Raised when a query relies on an unset current academic period."""
+
+
+def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
+    """Validate a batch, extract metadata, and split it into individual PDFs."""
+    if not pdf_bytes:
+        raise PdfProcessingError("The uploaded PDF is empty")
+    if len(pdf_bytes) > MAX_UPLOAD_BYTES:
+        raise PdfProcessingError("PDF exceeds the 20 MB upload limit")
+    if not pdf_bytes.startswith(b"%PDF-"):
+        raise PdfProcessingError("Uploaded file is not a PDF")
+
+    try:
+        reader = PdfReader(BytesIO(pdf_bytes), strict=True)
+        if reader.is_encrypted:
+            raise PdfProcessingError("Encrypted PDFs are not supported")
+        page_count = len(reader.pages)
+        if page_count == 0 or page_count % 2 != 0:
+            raise PdfProcessingError("PDF must contain a non-zero even number of pages")
+
+        texts = [page.extract_text() or "" for page in reader.pages]
+    except PdfProcessingError:
+        raise
+    except (PdfReadError, ValueError, OSError) as error:
+        raise PdfProcessingError("Unable to read uploaded PDF") from error
+
+    first_period = _extract_academic_period("\n".join(texts[:2]))
+    last_period = _extract_academic_period("\n".join(texts[-2:]))
+    if first_period != last_period:
+        raise AcademicDataMismatch(
+            "Course, class, or academic period differs between the "
+            "first and last student"
+        )
+
+    reports: list[IndividualReport] = []
+    for page_index in range(0, page_count, 2):
+        student_text = "\n".join(texts[page_index : page_index + 2])
+        name_match = STUDENT_NAME_PATTERN.search(student_text)
+        if name_match is None:
+            raise PdfProcessingError(
+                "Unable to extract student name for pages "
+                f"{page_index + 1}-{page_index + 2}"
+            )
+        student_name = " ".join(name_match.group("name").split())
+        if not student_name:
+            raise PdfProcessingError(
+                f"Student name is blank for pages {page_index + 1}-{page_index + 2}"
+            )
+
+        writer = PdfWriter()
+        writer.add_page(reader.pages[page_index])
+        writer.add_page(reader.pages[page_index + 1])
+        output = BytesIO()
+        writer.write(output)
+        reports.append(IndividualReport(student_name, output.getvalue()))
+
+    return ProcessedBatch(first_period, tuple(reports))
+
+
+def _extract_academic_period(text: str) -> AcademicPeriod:
+    match = ACADEMIC_DATA_PATTERN.search(text)
+    if match is None:
+        raise PdfProcessingError(
+            "Unable to extract course, class, and academic period from PDF"
+        )
+    course = " ".join(match.group("course").split())
+    class_name = match.group("class_name").strip()
+    if not course or not class_name:
+        raise PdfProcessingError("Course and class values cannot be blank")
+    return AcademicPeriod(
+        course=course,
+        class_name=class_name,
+        year=int(match.group("year")),
+        term=int(match.group("term")),
+    )
+
+
+async def persist_processed_batch(
+    session: AsyncSession,
+    processed: ProcessedBatch,
+    storage_dir: Path | None = None,
+) -> ReportCardBatch:
+    """Persist all individual PDFs and their records, compensating on failure."""
+    root = storage_dir or get_storage_dir()
+    academic = processed.academic_period
+    batch = ReportCardBatch(
+        course=academic.course,
+        class_name=academic.class_name,
+        academic_year=academic.year,
+        academic_term=academic.term,
+    )
+    token = uuid4().hex
+    staging_dir = root / ".staging" / token
+    staged_paths: list[tuple[Path, Path]] = []
+    final_paths: list[Path] = []
+
+    try:
+        session.add(batch)
+        await session.flush()
+        if batch.id is None:
+            raise RuntimeError("Report-card batch was not assigned an ID")
+
+        display_names = _make_display_names(
+            [report.student_name for report in processed.reports]
+        )
+        reports: list[ReportCard] = []
+        for report, display_name in zip(processed.reports, display_names, strict=True):
+            report_id = uuid4().hex
+            storage_key = _make_storage_key(academic, report_id)
+            final_path = root / storage_key
+            staged_path = staging_dir / f"{report_id}.pdf"
+            staged_paths.append((staged_path, final_path))
+            final_paths.append(final_path)
+            reports.append(
+                ReportCard(
+                    batch_id=batch.id,
+                    student_name=report.student_name,
+                    display_name=display_name,
+                    storage_key=storage_key,
+                )
+            )
+
+        await asyncio.to_thread(
+            _write_staged_files, staging_dir, staged_paths, processed
+        )
+        session.add_all(reports)
+        await session.flush()
+
+        await asyncio.to_thread(_move_to_final_storage, staged_paths)
+        await session.commit()
+        try:
+            await asyncio.to_thread(_remove_paths, [], staging_dir)
+        except OSError:
+            # A stale private staging directory is recoverable; committed reports
+            # must not be removed after the database transaction has succeeded.
+            pass
+        return batch
+    except IntegrityError as error:
+        await session.rollback()
+        await asyncio.to_thread(_remove_paths, final_paths, staging_dir)
+        if _is_duplicate_batch_error(error):
+            raise DuplicateReportCardBatch from error
+        raise
+    except Exception:
+        await session.rollback()
+        await asyncio.to_thread(_remove_paths, final_paths, staging_dir)
+        raise
+
+
+def _make_display_names(student_names: list[str]) -> list[str]:
+    totals: dict[str, int] = {}
+    for name in student_names:
+        totals[name] = totals.get(name, 0) + 1
+
+    occurrences: dict[str, int] = {}
+    display_names: list[str] = []
+    for name in student_names:
+        if totals[name] == 1:
+            display_names.append(name)
+            continue
+        occurrences[name] = occurrences.get(name, 0) + 1
+        display_names.append(f"{name} ({occurrences[name]})")
+    return display_names
+
+
+def _make_storage_key(academic: AcademicPeriod, report_id: str) -> str:
+    course_key = sha256(academic.course.encode()).hexdigest()[:24]
+    class_key = sha256(academic.class_name.encode()).hexdigest()[:24]
+    return f"{course_key}/{academic.year}/{academic.term}/{class_key}/{report_id}.pdf"
+
+
+def _write_staged_files(
+    staging_dir: Path,
+    staged_paths: list[tuple[Path, Path]],
+    processed: ProcessedBatch,
+) -> None:
+    staging_dir.mkdir(parents=True, exist_ok=False)
+    for (staged_path, _), report in zip(staged_paths, processed.reports, strict=True):
+        staged_path.write_bytes(report.pdf_bytes)
+
+
+def _move_to_final_storage(staged_paths: list[tuple[Path, Path]]) -> None:
+    for staged_path, final_path in staged_paths:
+        final_path.parent.mkdir(parents=True, exist_ok=True)
+        staged_path.replace(final_path)
+
+
+def _remove_paths(paths: list[Path], staging_dir: Path) -> None:
+    for path in paths:
+        path.unlink(missing_ok=True)
+    if staging_dir.exists():
+        for path in staging_dir.iterdir():
+            path.unlink(missing_ok=True)
+        staging_dir.rmdir()
+
+
+def _is_duplicate_batch_error(error: IntegrityError) -> bool:
+    """Recognize only the academic-period unique constraint as a duplicate."""
+    message = str(error.orig)
+    return "uq_report_card_batch_academic_period" in message or bool(
+        re.search(
+            r"UNIQUE constraint failed: report_card_batches\.course, "
+            r"report_card_batches\.class_name, report_card_batches\.academic_year, "
+            r"report_card_batches\.academic_term",
+            message,
+        )
+    )
+
+
+async def get_current_academic_period(
+    session: AsyncSession,
+) -> CurrentAcademicPeriod:
+    """Return the configured period or raise when initial setup is incomplete."""
+    period = await session.get(CurrentAcademicPeriod, 1)
+    if period is None:
+        raise CurrentPeriodNotConfigured
+    return period
+
+
+async def set_current_academic_period(
+    session: AsyncSession, academic_year: int, academic_term: int
+) -> CurrentAcademicPeriod:
+    """Create or update the single current academic-period setting."""
+    period = await session.get(CurrentAcademicPeriod, 1)
+    if period is None:
+        period = CurrentAcademicPeriod(
+            id=1, academic_year=academic_year, academic_term=academic_term
+        )
+        session.add(period)
+    else:
+        period.academic_year = academic_year
+        period.academic_term = academic_term
+    await session.commit()
+    await session.refresh(period)
+    return period
+
+
+async def list_report_cards(
+    session: AsyncSession,
+    course: str,
+    class_name: str,
+    academic_year: int | None,
+    academic_term: int | None,
+) -> list[ReportCardListItemData]:
+    """Find individual report-card names for one academic selection."""
+    if academic_year is None and academic_term is None:
+        current = await get_current_academic_period(session)
+        academic_year = current.academic_year
+        academic_term = current.academic_term
+    if academic_year is None or academic_term is None:
+        raise ValueError("Academic year and term must be provided together")
+
+    batch_model = cast(Any, ReportCardBatch)
+    report_model = cast(Any, ReportCard)
+    result = await session.execute(
+        select(ReportCardBatch, ReportCard)
+        .join(report_model, report_model.batch_id == batch_model.id)
+        .where(
+            batch_model.course == course,
+            batch_model.class_name == class_name,
+            batch_model.academic_year == academic_year,
+            batch_model.academic_term == academic_term,
+        )
+        .order_by(report_model.display_name, report_model.id)
+    )
+    return [
+        ReportCardListItemData(
+            course=batch.course,
+            class_name=batch.class_name,
+            academic_year=batch.academic_year,
+            academic_term=batch.academic_term,
+            student_name=report.display_name,
+        )
+        for batch, report in result
+    ]

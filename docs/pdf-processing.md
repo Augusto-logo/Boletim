@@ -28,32 +28,37 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
 6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
 7. Produzir todos os arquivos temporários em área privada.
-8. Persistir todos os arquivos e registros como lote pendente de conferência, com limpeza compensatória se uma etapa de persistência falhar.
-9. Exibir resumo e amostra para o administrador; só a confirmação disponibiliza o lote.
+8. Persistir todos os arquivos e registros atomicamente, com limpeza compensatória se uma etapa de persistência falhar.
+9. Disponibilizar os boletins após o processamento integral. A revisão visual é futura e não integra esta etapa.
 
 A biblioteca lê a estrutura PDF, mas o arquivo não possui necessariamente uma camada semântica formal. Extração e parsing de labels têm de ser testados contra o formato institucional real. Não codificar posição de lista arbitrária sem testes que detectem mudança de template.
 
 ## Consistência dos metadados
 
-Curso/turma/período da primeira e última dupla devem coincidir. A regra assume que todo documento pertence a uma turma. A comparação de extremidades e a conferência visual são checks acordados; não inspecionam semanticamente cada página intermediária para provar curso/turma.
+Curso/turma/período da primeira e última dupla devem coincidir. A regra assume que todo documento pertence a uma turma. A comparação de extremidades é uma validação de consistência acordada, não prova formal sobre cada página intermediária.
 
 ## Persistência
 
-Banco armazena curso, turma, ano/período, aluno, lote, versão, estado e referência ao PDF. Binários vivem num volume privado, fora do Nginx static root e sem URL previsível. Hierarquia inicial:
+Banco armazena curso, turma, ano/período, nomes original e de exibição do aluno, lote e referência ao PDF. Binários individuais vivem num volume Docker privado persistente, fora do Nginx static root e sem URL previsível. O backend usa `/data/report-cards` por padrão, configurável por `REPORT_CARD_STORAGE_DIR`. O PDF original do lote não é mantido nesta etapa. Hierarquia inicial:
 
 ```text
-<volume>/<curso>/<ano>/<período>/<turma>/<UUID>.<nome-aluno>.pdf
+<volume>/<hash-curso>/<ano>/<período>/<hash-turma>/<UUID>.pdf
 ```
 
-Curso/turma/nome são sanitizados para uso no filesystem; UUID previne colisão. Nome de download/envio remove UUID e não inclui matrícula.
+O caminho usa ID interno único e não incorpora nome do aluno ou dados recebidos do cliente. Nome de download/envio não inclui matrícula. Nomes homônimos recebem sufixos numéricos no nome de exibição (por exemplo, `Nome (1)`, `Nome (2)`), preservando também o nome original extraído.
 
 ## Revisão, versão e exclusão
 
-- Lote válido é persistido em estado pendente, invisível a professores.
-- Tela mostra metadados, contagens, lista completa de alunos, warnings e amostras inline autenticadas.
-- Confirmar libera os boletins; excluir lote pendente apaga os arquivos e metadados permanentemente.
-- Upload para combinação já existente gera nova versão pendente; versão vigente permanece; confirmação da nova arquiva a anterior.
-- Soft delete de lotes confirmados é reversível; hard delete exige confirmação explícita e remove documentos e metadados relacionados.
+- Revisão visual e confirmação explícita de disponibilização são futuras; nesta etapa o lote válido fica disponível após persistência integral.
+- Uma segunda carga para curso/turma/ano/período já existente é rejeitada com conflito; não há versionamento ou substituição nesta etapa.
+- Exclusão lógica ou permanente de lotes não faz parte desta etapa e terá política definida futuramente.
+
+## Listagem e período corrente
+
+- A listagem exige curso e turma. Ano e período são aceitos em conjunto; se omitidos, o período corrente persistido é usado.
+- A configuração do período corrente é administrada por endpoint protegido. Uma consulta sem ano/período falha se a configuração inicial ainda não tiver sido definida.
+- Professores autenticados podem listar boletins de todos os cursos nesta etapa; a filtragem por cursos atribuídos fica para o futuro.
+- A listagem retorna nome de exibição, curso, turma, ano e período. A identificação estável para recuperação do PDF individual permanece uma decisão futura.
 
 ## Futuro: grifo de notas
 

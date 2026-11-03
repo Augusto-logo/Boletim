@@ -21,6 +21,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://boletim:development-only-password@db:5432/boletim}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Configure JWT_SECRET_KEY in .env}
+      REPORT_CARD_STORAGE_DIR: ${REPORT_CARD_STORAGE_DIR:-/data/report-cards}
+    volumes:
+      - report_card_files:${REPORT_CARD_STORAGE_DIR:-/data/report-cards}
     depends_on:
       db:
         condition: service_healthy
@@ -73,3 +76,4 @@ services:
 volumes:
   postgres_data:
   frontend_node_modules:
+  report_card_files:
