@@ -54,6 +54,7 @@ class UserResponse(BaseModel):
     username: str
     role: AccountRole
     is_super_user: bool
+    is_deleted: bool
 
 
 class TokenResponse(BaseModel):

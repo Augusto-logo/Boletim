@@ -15,12 +15,15 @@ from accounts.security import create_access_token
 from accounts.services import (
     InvalidCredentials,
     SuperUserImmutable,
+    UserDeletionForbidden,
     UsernameAlreadyExists,
     UserNotFound,
     authenticate,
     create_user,
+    delete_user,
     get_user,
     list_users,
+    reactivate_user,
     update_user,
 )
 
@@ -94,3 +97,30 @@ async def update_account(
             status_code=409,
             detail="The super-user can only have its password changed",
         ) from error
+
+
+@users_router.delete("/{user_id}", response_model=UserResponse)
+async def delete_account(
+    user_id: int,
+    session: SessionDependency,
+    administrator: Annotated[User, Depends(require_administrator)],
+) -> User:
+    try:
+        user = await get_user(session, user_id)
+        return await delete_user(session, user, administrator)
+    except UserNotFound as error:
+        raise HTTPException(status_code=404, detail="User not found") from error
+    except UserDeletionForbidden as error:
+        raise HTTPException(
+            status_code=409,
+            detail="The super-user and the current administrator cannot be deleted",
+        ) from error
+
+
+@users_router.post("/{user_id}/reactivate", response_model=UserResponse)
+async def reactivate_account(user_id: int, session: SessionDependency) -> User:
+    try:
+        user = await get_user(session, user_id)
+        return await reactivate_user(session, user)
+    except UserNotFound as error:
+        raise HTTPException(status_code=404, detail="User not found") from error

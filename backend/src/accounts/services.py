@@ -1,6 +1,6 @@
 """Application operations for local users and authentication."""
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,10 @@ class SuperUserImmutable(Exception):
     """Raised when a protected super-user field is being changed."""
 
 
+class UserDeletionForbidden(Exception):
+    """Raised when a user is not allowed to delete an account."""
+
+
 async def create_user(session: AsyncSession, data: UserCreate) -> User:
     user = User(
         username=data.username.strip(),
@@ -42,7 +46,9 @@ async def create_user(session: AsyncSession, data: UserCreate) -> User:
 
 
 async def list_users(session: AsyncSession) -> list[User]:
-    result = await session.scalars(select(User).order_by("id"))
+    result = await session.scalars(
+        select(User).where(text("is_deleted = false")).order_by("id")
+    )
     return list(result)
 
 
@@ -72,10 +78,30 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
     return user
 
 
+async def delete_user(session: AsyncSession, user: User, actor: User) -> User:
+    if user.is_super_user or user.id == actor.id:
+        raise UserDeletionForbidden
+    user.is_deleted = True
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+async def reactivate_user(session: AsyncSession, user: User) -> User:
+    user.is_deleted = False
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
 async def authenticate(session: AsyncSession, username: str, password: str) -> User:
     user = await session.scalar(
         select(User).where(func.lower(User.username) == username.strip().lower())
     )
-    if user is None or not verify_password(password, user.password_hash):
+    if (
+        user is None
+        or user.is_deleted
+        or not verify_password(password, user.password_hash)
+    ):
         raise InvalidCredentials
     return user

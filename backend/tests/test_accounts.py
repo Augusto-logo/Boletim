@@ -94,13 +94,123 @@ async def test_account_authentication_and_administration(
         assert created.status_code == 201
         created_user = created.json()
         assert created_user["username"] == "new-teacher"
+        assert created_user["is_deleted"] is False
         assert "password" not in created_user
         assert "password_hash" not in created_user
 
+        created_admin = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "second-admin",
+                "password": "initial-password",
+                "role": "administrator",
+            },
+            headers=admin_headers,
+        )
+        assert created_admin.status_code == 201
+        second_admin_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "second-admin", "password": "initial-password"},
+        )
+        assert second_admin_login.status_code == 200
+        second_admin_headers = {
+            "Authorization": f"Bearer {second_admin_login.json()['access_token']}"
+        }
+        self_delete = await client.delete(
+            f"/api/v1/accounts/users/{created_admin.json()['id']}",
+            headers=second_admin_headers,
+        )
+        assert self_delete.status_code == 409
+        deleted_admin = await client.delete(
+            f"/api/v1/accounts/users/{created_admin.json()['id']}",
+            headers=admin_headers,
+        )
+        assert deleted_admin.status_code == 200
+        assert deleted_admin.json()["is_deleted"] is True
+        reactivated_admin = await client.post(
+            f"/api/v1/accounts/users/{created_admin.json()['id']}/reactivate",
+            headers=admin_headers,
+        )
+        assert reactivated_admin.status_code == 200
+        assert reactivated_admin.json()["is_deleted"] is False
+        new_teacher_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "new-teacher", "password": "initial-password"},
+        )
+        assert new_teacher_login.status_code == 200
+        new_teacher_token = new_teacher_login.json()["access_token"]
+
         users = await client.get("/api/v1/accounts/users", headers=admin_headers)
         assert users.status_code == 200
-        assert len(users.json()) == 3
+        assert len(users.json()) == 4
         assert all("password_hash" not in user for user in users.json())
+
+        # Deleted users retain their identity but lose authentication immediately.
+        deleted = await client.delete(
+            f"/api/v1/accounts/users/{created_user['id']}", headers=admin_headers
+        )
+        assert deleted.status_code == 200
+        assert deleted.json()["is_deleted"] is True
+        duplicate_deleted_username = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "new-teacher",
+                "password": "another-password",
+                "role": "professor",
+            },
+            headers=admin_headers,
+        )
+        assert duplicate_deleted_username.status_code == 409
+        deleted_user_access = await client.get(
+            "/api/v1/accounts/users",
+            headers={"Authorization": f"Bearer {new_teacher_token}"},
+        )
+        assert deleted_user_access.status_code == 401
+        repeated_delete = await client.delete(
+            f"/api/v1/accounts/users/{created_user['id']}", headers=admin_headers
+        )
+        assert repeated_delete.status_code == 200
+        assert repeated_delete.json()["is_deleted"] is True
+        users_after_delete = await client.get(
+            "/api/v1/accounts/users", headers=admin_headers
+        )
+        assert all(
+            user["id"] != created_user["id"] for user in users_after_delete.json()
+        )
+        deleted_by_id = await client.get(
+            f"/api/v1/accounts/users/{created_user['id']}", headers=admin_headers
+        )
+        assert deleted_by_id.status_code == 200
+        assert deleted_by_id.json()["is_deleted"] is True
+        blocked_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "new-teacher", "password": "initial-password"},
+        )
+        assert blocked_login.status_code == 401
+
+        reactivated = await client.post(
+            f"/api/v1/accounts/users/{created_user['id']}/reactivate",
+            headers=admin_headers,
+        )
+        assert reactivated.status_code == 200
+        assert reactivated.json()["is_deleted"] is False
+        repeated_reactivation = await client.post(
+            f"/api/v1/accounts/users/{created_user['id']}/reactivate",
+            headers=admin_headers,
+        )
+        assert repeated_reactivation.status_code == 200
+        assert repeated_reactivation.json()["is_deleted"] is False
+        assert (
+            await client.post(
+                "/api/v1/auth/token",
+                data={"username": "new-teacher", "password": "initial-password"},
+            )
+        ).status_code == 200
+
+        cannot_delete_super_user = await client.delete(
+            "/api/v1/accounts/users/1", headers=admin_headers
+        )
+        assert cannot_delete_super_user.status_code == 409
 
         protected_update = await client.patch(
             "/api/v1/accounts/users/1",

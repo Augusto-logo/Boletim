@@ -14,7 +14,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Podem existir várias contas Administradoras.
 - Uma conta Superusuária Administradora é provisionada inicialmente pelo comando `make -C backend create_super_user`.
-- O Superusuário não pode ser removido; seu username e tipo são imutáveis pela API, podendo somente ter sua senha alterada.
+- O Superusuário não pode ser removido ou desativado; seu username e tipo são imutáveis pela API, podendo somente ter sua senha alterada.
 - Gerencia contas de Professores, cursos atribuídos e configurações institucionais.
 - Pode solicitar operações sobre boletins disponibilizados e não arquivados de qualquer curso.
 - Pode alterar sua própria credencial após concluir a troca inicial; recuperação exige procedimento operacional autorizado.
@@ -30,7 +30,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Autenticação local sem cadastro público; eventual integração institucional é futura.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
-- O modelo implementado contém `id`, `username`, hash de senha, tipo (`administrator` ou `professor`) e indicador `is_super_user`.
+- O modelo implementado contém `id`, `username`, hash de senha, tipo (`administrator` ou `professor`), indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
 - Os perfis adicionais de Professor e Administrador (nome de exibição e telefones) permanecem fora da implementação atual.
 - Atribuições Professor–Curso pertencem a `accounts`; Curso, Turma, Aluno e Período letivo pertencem ao módulo acadêmico futuro.
 
@@ -39,8 +39,10 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Senhas nunca são armazenadas em texto claro; são armazenadas com hash Argon2.
 - O login usa formulário OAuth2 Password e emite JWT Bearer com validade de 15 minutos. Não há sessões persistidas, refresh token, logout ou revogação antecipada nesta etapa.
 - As rotas de gerenciamento de usuários exigem token válido de Administrador.
-- A API oferece criação, listagem, consulta por ID e atualização parcial de usuários. Não há exclusão, filtros ou paginação.
-- Respostas públicas de usuário contêm `id`, `username`, tipo e `is_super_user`; nunca incluem senha ou hash.
+- A API oferece criação, listagem, consulta por ID, atualização parcial, exclusão lógica e reativação de usuários. A listagem contém somente contas ativas; a consulta por ID também retorna contas desativadas.
+- Exclusão e reativação são operações administrativas idempotentes. O Superusuário e a própria conta do administrador autenticado não podem ser excluídos; a conta excluída não libera o username para reutilização.
+- Respostas públicas de usuário contêm `id`, `username`, tipo, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.
+- Contas desativadas não podem autenticar nem usar tokens emitidos anteriormente. A reativação restaura o acesso sem alterar a identidade da conta.
 - A troca obrigatória da credencial inicial ainda não está implementada.
 - O token expira após 15 minutos; não há sessões persistidas nem estado para revogação antecipada.
 - As operações implementadas validam o tipo Administrador no servidor; regras de atribuição/recursos são futuras junto com os módulos de produto.

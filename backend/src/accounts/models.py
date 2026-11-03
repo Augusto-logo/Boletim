@@ -38,3 +38,4 @@ class User(SQLModel, table=True):
     password_hash: str = Field(sa_type=String(255))
     role: str = Field(sa_type=String(20))
     is_super_user: bool = Field(default=False, nullable=False)
+    is_deleted: bool = Field(default=False, nullable=False)

@@ -26,7 +26,10 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return await get_user(session, user_id)
+        user = await get_user(session, user_id)
+        if user.is_deleted:
+            raise UserNotFound
+        return user
     except UserNotFound as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
