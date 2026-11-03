@@ -88,6 +88,7 @@ async def test_account_authentication_and_administration(
                 "username": "new-teacher",
                 "password": "initial-password",
                 "role": "professor",
+                "phone_number": "5511999999999",
             },
             headers=admin_headers,
         )
@@ -95,6 +96,7 @@ async def test_account_authentication_and_administration(
         created_user = created.json()
         assert created_user["username"] == "new-teacher"
         assert created_user["is_deleted"] is False
+        assert created_user["phone_number"] == "+5511999999999"
         assert "password" not in created_user
         assert "password_hash" not in created_user
 
@@ -227,6 +229,14 @@ async def test_account_authentication_and_administration(
         assert password_update.status_code == 200
         assert "password_hash" not in password_update.json()
 
+        phone_update = await client.patch(
+            "/api/v1/accounts/users/1",
+            json={"phone_number": "5521988887777"},
+            headers=admin_headers,
+        )
+        assert phone_update.status_code == 200
+        assert phone_update.json()["phone_number"] == "+5521988887777"
+
         duplicate_username = await client.post(
             "/api/v1/accounts/users",
             json={
@@ -252,6 +262,18 @@ async def test_account_authentication_and_administration(
             headers=admin_headers,
         )
         assert invalid_role.status_code == 422
+
+        invalid_phone = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "invalid-phone",
+                "password": "password",
+                "role": "professor",
+                "phone_number": "11999999999",
+            },
+            headers=admin_headers,
+        )
+        assert invalid_phone.status_code == 422
 
         unknown_privilege = await client.post(
             "/api/v1/accounts/users",

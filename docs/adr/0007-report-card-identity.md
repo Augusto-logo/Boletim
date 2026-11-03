@@ -1,19 +1,20 @@
 # ADR 0007: Identificação provisória de boletins individuais
 
-- **Status:** Decisão provisória aceita; identidade para obtenção do PDF pendente
+- **Status:** Decisão aceita
 - **Data:** 2026-11-02
 
 ## Contexto
 
-Um lote pode conter alunos homônimos. A interface precisa distinguir os nomes ao listar boletins, mas o fluxo atual ainda não inclui a rota que obtém ou envia o PDF individual. Usar apenas curso, turma e nome pode ser ambíguo, inclusive quando existem boletins de períodos diferentes.
+Um lote pode conter alunos homônimos. A interface precisa distinguir os nomes ao listar boletins. Nome, curso, turma e período são dados de apresentação/filtro e podem não identificar unicamente um boletim.
 
 ## Decisão provisória
 
-Preservar o nome extraído do documento e criar um nome de exibição com sufixos numéricos para homônimos no mesmo lote, como `Nome (1)` e `Nome (2)`. A listagem atual usa o nome de exibição e não define ainda o identificador da requisição futura para obter o PDF.
+Preservar o nome extraído do documento e criar um nome de exibição com sufixos numéricos para homônimos no mesmo lote, como `Nome (1)` e `Nome (2)`. A API identifica o boletim individual pelo ID inteiro do registro persistido; a listagem retorna esse ID para uso nas requisições de envio.
 
 ## Consequências
 
 - A desambiguação de apresentação não altera o dado original extraído.
 - O endpoint futuro não deve assumir que nome de exibição é uma identidade estável ou globalmente única.
-- Antes de implementar a obtenção/envio do PDF individual, decidir o identificador do boletim e atualizar esta ADR; opções incluem ID opaco do registro ou uma identidade acadêmica estável, caso disponível e autorizada.
+- O ID inteiro é a identidade do registro do boletim individual nas operações da API; não é uma identidade de domínio do aluno e pode mudar se o registro for recriado.
+- Nomes de exibição podem repetir entre lotes e não devem ser usados como identificador para obter ou enviar o PDF.
 - Matrícula não será adotada como identificador de domínio nesta decisão.

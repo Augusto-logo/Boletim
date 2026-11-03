@@ -2,7 +2,9 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from core.phone_numbers import normalize_brazilian_phone
 
 
 class PairingRequest(BaseModel):
@@ -36,3 +38,23 @@ class WhatsAppPingResponse(BaseModel):
 
     status: Literal["sent", "disconnected"]
     message: str | None = None
+
+
+class SendPdfRequest(BaseModel):
+    """One report-card PDF and one Brazilian E.164 destination."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    report_card_id: int = Field(gt=0)
+    phone: str = Field(min_length=12, max_length=13, pattern=r"^[0-9]+$")
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, phone: str) -> str:
+        return normalize_brazilian_phone(phone)[1:]
+
+
+class SendPdfResponse(BaseModel):
+    """Confirms Neonize accepted one document-send operation."""
+
+    status: Literal["sent"]

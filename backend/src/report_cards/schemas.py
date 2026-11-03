@@ -39,6 +39,7 @@ class ReportCardListItemData:
     class_name: str
     academic_year: int
     academic_term: int
+    report_card_id: int
     student_name: str
 
 
@@ -60,6 +61,7 @@ class ReportCardListItem(BaseModel):
     class_name: str
     academic_year: int
     academic_term: int
+    report_card_id: int
     student_name: str
 
 

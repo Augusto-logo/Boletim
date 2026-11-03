@@ -15,6 +15,7 @@ from accounts.models import AccountRole, User
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
+from report_cards.models import ReportCard, ReportCardBatch
 from whatsapp.services import (
     PairingConflict,
     WhatsAppConnectionState,
@@ -38,6 +39,7 @@ class FakeWhatsAppClient:
         self.is_connected = False
         self.is_logged_in = False
         self.messages: list[tuple[str, str]] = []
+        self.documents: list[tuple[str, bytes, str]] = []
         self.pairing_requests: list[str] = []
         self.start_calls = 0
         self.closed = False
@@ -66,6 +68,10 @@ class FakeWhatsAppClient:
     async def send_message(self, phone: str, message: str) -> None:
         """Armazena mensagens enviadas para permitir asserções."""
         self.messages.append((phone, message))
+
+    async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
+        """Armazena documentos para testar envio sem chamar WhatsApp real."""
+        self.documents.append((phone, pdf_bytes, filename))
 
     @property
     def account_exists(self) -> bool:
@@ -170,9 +176,28 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
                 ),
+                ReportCardBatch(
+                    id=1,
+                    course="Curso",
+                    class_name="Turma",
+                    academic_year=2026,
+                    academic_term=1,
+                ),
+                ReportCard(
+                    id=1,
+                    batch_id=1,
+                    student_name="Aluno",
+                    display_name="Aluno",
+                    storage_key="batch/boletim.pdf",
+                ),
             ]
         )
         await session.commit()
+
+    storage_dir = tmp_path / "report-cards"
+    (storage_dir / "batch").mkdir(parents=True)
+    (storage_dir / "batch" / "boletim.pdf").write_bytes(b"%PDF-test")
+    monkeypatch.setattr("report_cards.services.get_storage_dir", lambda: storage_dir)
 
     application = create_application()
     fake_client = FakeWhatsAppClient()
@@ -255,5 +280,37 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         assert connected_ping.status_code == 200
         assert connected_ping.json() == {"status": "sent", "message": "ping"}
         assert fake_client.messages == [("14155552671", "ping")]
+
+        professor_send = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 1, "phone": "5511999999999"},
+            headers=teacher_headers,
+        )
+        assert professor_send.status_code == 403
+
+        invalid_send = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 1, "phone": "+5511999999999"},
+            headers=admin_headers,
+        )
+        assert invalid_send.status_code == 422
+
+        sent_pdf = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 1, "phone": "5511999999999"},
+            headers=admin_headers,
+        )
+        assert sent_pdf.status_code == 200
+        assert sent_pdf.json() == {"status": "sent"}
+        assert fake_client.documents == [
+            ("5511999999999", b"%PDF-test", "boletim-1.pdf")
+        ]
+
+        missing_pdf = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 99, "phone": "5511999999999"},
+            headers=admin_headers,
+        )
+        assert missing_pdf.status_code == 404
 
     await engine.dispose()

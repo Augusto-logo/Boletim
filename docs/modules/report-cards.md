@@ -17,7 +17,7 @@ O módulo cadastra boletins individuais a partir de um PDF institucional em lote
 ## Consulta e período corrente
 
 - Administradores e Professores autenticados podem listar boletins por curso e turma. Nesta etapa, Professores não são filtrados por atribuições de curso.
-- A listagem retorna curso, turma, ano, período e nome de exibição do aluno; não expõe caminhos de filesystem nem PDF.
+- A listagem retorna ID inteiro do boletim individual, curso, turma, ano, período e nome de exibição do aluno; não expõe caminhos de filesystem nem PDF. Nomes podem se repetir, por isso não identificam boletins de forma estável.
 - Ano e período devem ser informados juntos ou omitidos juntos. Quando omitidos, a listagem usa o período corrente persistido.
 - Administradores consultam e alteram o período corrente. Até sua configuração inicial, consultas sem período retornam erro claro. Upload sempre usa os dados extraídos do PDF, independentemente do período corrente.
 - Alterar o período corrente não modifica boletins já cadastrados.
@@ -32,4 +32,4 @@ O módulo cadastra boletins individuais a partir de um PDF institucional em lote
 
 ## Identidade do aluno
 
-O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibição recebem sufixos numéricos, por exemplo `Nome (1)` e `Nome (2)`. A identificação estável do boletim individual para uma futura rota de obtenção do arquivo está pendente de decisão registrada na ADR 0007.
+O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibição recebem sufixos numéricos, por exemplo `Nome (1)` e `Nome (2)`. A API usa o ID inteiro do registro do boletim individual para obter/enviar o PDF, conforme a ADR 0007.

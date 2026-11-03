@@ -121,6 +121,7 @@ async def report_cards(
             class_name=item.class_name,
             academic_year=item.academic_year,
             academic_term=item.academic_term,
+            report_card_id=item.report_card_id,
             student_name=item.student_name,
         )
         for item in results

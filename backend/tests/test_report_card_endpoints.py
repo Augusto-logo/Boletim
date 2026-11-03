@@ -131,6 +131,7 @@ async def test_report_card_routes(
         assert listed_by_teacher.status_code == 200
         assert len(listed_by_teacher.json()) == 41
         assert listed_by_teacher.json()[0]["student_name"]
+        assert isinstance(listed_by_teacher.json()[0]["report_card_id"], int)
         assert "storage_key" not in listed_by_teacher.json()[0]
 
         partial_period = await client.get(

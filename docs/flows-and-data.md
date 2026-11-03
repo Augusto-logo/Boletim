@@ -12,7 +12,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 - Envia PDF em lote e acompanha o processamento síncrono. Nesta etapa, boletins válidos são disponibilizados após o cadastro; revisão visual, arquivamento e exclusão ficam para etapas futuras.
 - Configura o período letivo corrente usado por consultas que não informem ano e período.
 - Configura e verifica a sessão institucional Neonize.
-- Envia pelo formulário web qualquer boletim disponibilizado e não arquivado, independentemente de curso/turma; a cópia vai ao próprio telefone (“EU” no WhatsApp).
+- Pode solicitar pelo formulário web o envio de um boletim disponibilizado e não arquivado, independentemente de curso/turma, a um único telefone escolhido para cada solicitação.
 - A área operacional do Administrador apresenta seções de gerenciamento de Professores e de boletins; tarefas com várias etapas podem abrir páginas próprias.
 
 ### Professor
@@ -38,7 +38,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 6. Se coincidir, o processador percorre o documento de duas em duas páginas, extraindo nome do aluno e gerando um PDF individual para cada dupla.
 7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural ou falha de extração impede persistência parcial e limpa os artefatos da operação.
 8. Depois do processamento integral, arquivos e metadados são persistidos atomicamente e disponibilizados imediatamente. Falha em banco ou armazenamento deve deixar o lote sem registros nem arquivos parciais.
-9. O endpoint retorna resumo do lote. O frontend consulta separadamente os nomes dos alunos para preencher o formulário de envio futuro.
+9. O endpoint retorna resumo do lote. O frontend consulta separadamente os alunos, incluindo o ID do boletim individual, para preencher o formulário de envio.
 10. A revisão visual será definida em etapa futura; não faz parte do fluxo atual.
 
 Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o documento institucional contém uma só turma e período. A comparação de extremidades é uma validação acordada, não prova formal sobre cada página intermediária.
@@ -53,20 +53,21 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 
 ## Fluxo futuro de envio
 
-1. Professor ou Administrador seleciona curso, turma e aluno; nesta etapa, Professores consultam todos os cursos sem filtro por atribuição.
-2. A API futura receberá identificadores acadêmicos, resolverá o arquivo por metadados do servidor e nunca aceitará caminho de filesystem do cliente. A identificação estável do boletim individual será decidida antes de implementar a obtenção do PDF.
-3. O solicitante informa telefone brasileiro do Responsável com DDD; o backend normaliza para forma internacional E.164 com `+55`.
-4. O backend obtém do perfil o remetente institucional do Administrador e o destinatário de cópia do perfil de quem solicitou; o navegador não escolhe nem substitui esses números.
-5. O solicitante confere aluno, boletim, telefone do responsável e destinatário de cópia e confirma o pedido.
-6. A API consultará os registros e resolverá o PDF autorizado; o service de envio transmitirá bytes e destinos pela integração Neonize proposta.
-7. A integração Neonize proposta chamará a sessão institucional única. A API só responderá `200` após resposta positiva da operação de envio; isso não confirma entrega nem leitura.
-8. Em falha/timeout sem confirmação, a API retorna erro ou resultado incerto; não repete automaticamente. Não se registra estado ou resultado em tabela no MVP.
+1. O usuário escolhe um boletim na listagem, que inclui o ID inteiro do boletim individual. Nome de exibição pode se repetir e não é chave de identificação.
+2. Administradores podem solicitar envio para qualquer boletim disponível nesta etapa. Professores só serão habilitados após implementação da autorização por curso.
+3. Cada solicitação tem um único PDF e um único destinatário. A interface poderá oferecer as ações “Enviar para mim” e “Enviar para responsável”, fazendo ambas uma chamada ao mesmo endpoint; o valor de `phone` representa o destino selecionado, sem um campo que identifique o tipo da ação.
+4. O telefone do perfil do usuário é opcional, administrado pelo Administrador e armazenado em E.164 com `+`. Para chamadas de envio, o frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone.
+   - A API atual não oferece consulta do próprio perfil; disponibilizar o telefone ao frontend para “Enviar para mim” dependerá de uma etapa futura de integração de perfil/autenticação.
+5. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor; nunca aceita caminho de filesystem do cliente.
+6. O service coordena o envio dos bytes do PDF a um único destino pela integração Neonize e pela sessão institucional única.
+7. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma aceitação do envio, não entrega nem leitura.
+8. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há tabela de histórico de envio no MVP.
 
 ## Dados principais
 
 | Registro | Responsabilidade |
 |---|---|
-| Usuário | Credenciais, papel, estado ativo e obrigação de trocar a senha inicial. |
+| Usuário | Credenciais, papel, estado ativo, telefone WhatsApp opcional e obrigação de trocar a senha inicial. |
 | Curso | Unidade extraída dos boletins e usada futuramente para filtrar autorização. |
 | Turma | Agrupamento de alunos dentro de curso e período letivo. |
 | Período corrente | Ano e período usados como padrão em consultas sem período explícito. |

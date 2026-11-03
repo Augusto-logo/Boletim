@@ -21,5 +21,5 @@
 - **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados; nesta etapa, ocorre após o cadastro completo e a conferência visual é futura.
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
 - **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
-- **Número do professor**: número WhatsApp cadastrado no perfil do professor e usado como destinatário da cópia do envio; não é o número remetente institucional.
-- **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) ao WhatsApp do Responsável e, como cópia, ao telefone associado ao usuário solicitante.
+- **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.
+- **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) a um único número WhatsApp escolhido para aquela solicitação.

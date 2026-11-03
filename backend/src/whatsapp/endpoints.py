@@ -4,10 +4,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from accounts.dependencies import require_administrator
+from accounts.dependencies import SessionDependency, require_administrator
+from report_cards.services import ReportCardNotFound
 from whatsapp.schemas import (
     PairingRequest,
     PairingResponse,
+    SendPdfRequest,
+    SendPdfResponse,
     WhatsAppPingResponse,
     WhatsAppStatusResponse,
 )
@@ -82,3 +85,32 @@ async def ping_whatsapp(
             detail="WhatsApp não aceitou o envio do ping",
         ) from error
     return WhatsAppPingResponse(status="sent", message="ping")
+
+
+@router.post("/send-pdf", response_model=SendPdfResponse)
+async def send_pdf(
+    payload: SendPdfRequest,
+    session: SessionDependency,
+    service: WhatsAppServiceDependency,
+) -> SendPdfResponse:
+    """Envia um PDF de boletim a um único telefone por solicitação."""
+    try:
+        await service.send_pdf(session, payload.report_card_id, payload.phone)
+    except WhatsAppNotConnected as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="WhatsApp não está conectado",
+        ) from error
+    except ReportCardNotFound as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Boletim individual não encontrado",
+        ) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "WhatsApp não confirmou o envio do boletim; não repita automaticamente"
+            ),
+        ) from error
+    return SendPdfResponse(status="sent")

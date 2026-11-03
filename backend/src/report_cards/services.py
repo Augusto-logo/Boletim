@@ -45,6 +45,10 @@ class CurrentPeriodNotConfigured(Exception):
     """Raised when a query relies on an unset current academic period."""
 
 
+class ReportCardNotFound(Exception):
+    """Raised when a report-card record or its private PDF is unavailable."""
+
+
 def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
     """Validate a batch, extract metadata, and split it into individual PDFs."""
     if not pdf_bytes:
@@ -313,7 +317,27 @@ async def list_report_cards(
             class_name=batch.class_name,
             academic_year=batch.academic_year,
             academic_term=batch.academic_term,
+            report_card_id=cast(int, report.id),
             student_name=report.display_name,
         )
         for batch, report in result
     ]
+
+
+async def get_report_card_pdf(
+    session: AsyncSession, report_card_id: int
+) -> tuple[bytes, str]:
+    """Resolve an individual report PDF by its database ID, never by client path."""
+    report = await session.get(ReportCard, report_card_id)
+    if report is None:
+        raise ReportCardNotFound
+
+    storage_dir = get_storage_dir().resolve()
+    pdf_path = (storage_dir / report.storage_key).resolve()
+    if not pdf_path.is_relative_to(storage_dir):
+        raise ReportCardNotFound
+    try:
+        pdf_bytes = await asyncio.to_thread(pdf_path.read_bytes)
+    except OSError as error:
+        raise ReportCardNotFound from error
+    return pdf_bytes, f"boletim-{report.id}.pdf"

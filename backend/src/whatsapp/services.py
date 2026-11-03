@@ -8,6 +8,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.phone_numbers import normalize_brazilian_phone
+from report_cards.services import get_report_card_pdf
+
 WHATSAPP_SESSION_DIR = Path("/data/whatsapp")
 
 
@@ -35,6 +40,9 @@ class WhatsAppClient(Protocol):
 
     async def send_message(self, phone: str, message: str) -> None:
         """Envia uma mensagem de texto."""
+
+    async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
+        """Envia um documento PDF."""
 
     async def close(self) -> None:
         """Encerra a conexão."""
@@ -191,6 +199,19 @@ class WhatsAppService:
         ):
             raise WhatsAppNotConnected
         await self._client.send_message(self._phone_number[1:], "ping")
+
+    async def send_pdf(
+        self, session: AsyncSession, report_card_id: int, phone: str
+    ) -> None:
+        """Resolve a private PDF and sends it once to one validated destination."""
+        if (
+            not self._client.is_connected
+            or self._state != WhatsAppConnectionState.CONNECTED
+        ):
+            raise WhatsAppNotConnected
+        normalized_phone = normalize_brazilian_phone(phone)
+        pdf_bytes, filename = await get_report_card_pdf(session, report_card_id)
+        await self._client.send_document(normalized_phone[1:], pdf_bytes, filename)
 
     async def close(self) -> None:
         """Encerra a conexão Neonize durante o shutdown da aplicação."""

@@ -37,5 +37,6 @@ class User(SQLModel, table=True):
     username: str = Field(sa_type=String(100), min_length=1, max_length=100)
     password_hash: str = Field(sa_type=String(255))
     role: str = Field(sa_type=String(20))
+    phone_number: str | None = Field(default=None, sa_type=String(16))
     is_super_user: bool = Field(default=False, nullable=False)
     is_deleted: bool = Field(default=False, nullable=False)

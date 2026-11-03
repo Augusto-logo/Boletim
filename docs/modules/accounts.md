@@ -30,8 +30,9 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Autenticação local sem cadastro público; eventual integração institucional é futura.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
-- O modelo implementado contém `id`, `username`, hash de senha, tipo (`administrator` ou `professor`), indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
-- Os perfis adicionais de Professor e Administrador (nome de exibição e telefones) permanecem fora da implementação atual.
+- O modelo implementado contém `id`, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
+- O telefone de perfil é mantido pelo Administrador, aceito nas operações de criação/atualização de conta em dígitos E.164 brasileiro e armazenado em formato E.164 com `+`. Não é único, pois mais de uma conta pode compartilhar telefone.
+- Nome de exibição e demais informações de perfil ainda não fazem parte do modelo implementado.
 - Atribuições Professor–Curso pertencem a `accounts`; Curso, Turma, Aluno e Período letivo pertencem ao módulo acadêmico futuro.
 
 ## Credenciais e autorização

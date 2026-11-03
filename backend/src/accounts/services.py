@@ -34,6 +34,7 @@ async def create_user(session: AsyncSession, data: UserCreate) -> User:
         username=data.username.strip(),
         password_hash=hash_password(data.password),
         role=data.role.value,
+        phone_number=data.phone_number,
     )
     session.add(user)
     try:
@@ -61,7 +62,7 @@ async def get_user(session: AsyncSession, user_id: int) -> User:
 
 async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> User:
     changes = data.model_dump(exclude_unset=True)
-    if user.is_super_user and set(changes) != {"password"}:
+    if user.is_super_user and not set(changes).issubset({"password", "phone_number"}):
         raise SuperUserImmutable
     if "username" in changes:
         user.username = changes["username"]
@@ -69,6 +70,8 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
         user.password_hash = hash_password(changes["password"])
     if "role" in changes:
         user.role = changes["role"].value
+    if "phone_number" in changes:
+        user.phone_number = changes["phone_number"]
     try:
         await session.commit()
     except IntegrityError as error:
