@@ -1,6 +1,6 @@
 # Estrutura do backend
 
-Este documento define a organização da aplicação FastAPI. O backend contém inicialização, documentação OpenAPI, healthcheck, persistência de contas e autenticação; outros módulos de negócio e integrações ainda são futuros.
+Este documento define a organização da aplicação FastAPI. O backend contém composição, documentação OpenAPI, healthchecks, persistência de contas e autenticação. O módulo WhatsApp usa uma integração isolada com Neonize.
 
 ## Árvore de referência
 
@@ -19,13 +19,14 @@ backend/
 │   │       ├── schemas.py
 │   │       └── services.py
 │   ├── integrations/
-│   │   └── neonize/             # somente quando a integração for implementada
+│   │   └── neonize/             # cliente e eventos da biblioteca Neonize
+│   ├── whatsapp/                # pareamento, estado e envio de mensagens
 │   ├── accounts/                # usuários, autenticação e autorização
 │   └── core/                    # configuração compartilhada e conexão com o banco
 └── tests/
 ```
 
-Os módulos futuros — como `accounts`, `boletins` e `envios` — seguem o mesmo padrão, criando apenas os arquivos que utilizarem.
+Os módulos seguem o mesmo padrão, criando apenas os arquivos que utilizarem.
 
 ## Responsabilidade dos arquivos e camadas
 
@@ -61,10 +62,11 @@ HTTP -> endpoint -> service -> ORM / integration
 - FastAPI é servida como aplicação ASGI por um único processo/worker.
 - Swagger UI fica em `/api/docs`; o documento OpenAPI fica em `/api/openapi`.
 - `/api/v1/health` informa somente que o processo HTTP responde e aparece no OpenAPI; não verifica banco ou outros serviços. Os healthchecks do Docker consultam essa mesma rota.
-- A API de produto será organizada sob `/api/v1`. Ainda não há rotas de produto.
+- A API de produto é organizada sob `/api/v1`; as operações WhatsApp ficam em `/api/v1/whatsapp`.
 - A conexão assíncrona com PostgreSQL é validada no startup; migrations Alembic são aplicadas manualmente, nunca no startup.
 - `/api/v1/health-db` verifica conectividade do banco, independentemente do health HTTP `/api/v1/health`.
 - A URL obrigatória é `DATABASE_URL`; a inicialização realiza até cinco tentativas com intervalo de um segundo e falha se a conexão não puder ser estabelecida.
+- O Neonize é inicializado no lifespan e seus arquivos SQLite ficam em `WHATSAPP_SESSION_DIR` (padrão `/data/whatsapp`), em volume persistente dedicado. A aplicação deve usar uma única instância/worker para a conta institucional.
 
 ## Uso por agentes
 

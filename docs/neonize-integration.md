@@ -1,22 +1,19 @@
-# Integração futura com Neonize
+# Integração WhatsApp com Neonize
 
 ## Estado
 
-Neonize não está instalado nem integrado ao backend. Este documento registra uma proposta futura, não comportamento disponível.
+Neonize é usado pelo backend para parear e enviar mensagens da conta institucional. O protocolo é não oficial e pode mudar ou sofrer restrições do WhatsApp.
 
 ## Proposta
 
-Avaliar Neonize como biblioteca Python para uma integração WhatsApp no próprio processo backend. A integração deve ficar encapsulada em `integrations/neonize/`, e o service do módulo consumidor deve controlar o uso; endpoints não devem conhecer detalhes do client.
+A integração fica encapsulada em `backend/src/integrations/neonize/`; `backend/src/whatsapp/services.py` coordena o uso e endpoints não conhecem detalhes do cliente. A sessão SQLite e os metadados de telefone ficam no diretório persistente `WHATSAPP_SESSION_DIR` (padrão `/data/whatsapp`). Execute uma única instância de backend para esta conta.
 
 Fontes para avaliação: [repositório Neonize](https://github.com/krypton-byte/neonize), documentação de [autenticação](https://github.com/krypton-byte/neonize/blob/master/docs/getting-started/authentication.md), [sessões](https://github.com/krypton-byte/neonize/blob/master/docs/core-concepts/sessions-and-storage.md), [mensagens](https://github.com/krypton-byte/neonize/blob/master/docs/guides/sending-messages.md) e [mídia](https://github.com/krypton-byte/neonize/blob/master/docs/guides/media-handling.md).
 
-## Questões para a implementação
+## Endpoints
 
-- Confirmar adequação da biblioteca, compatibilidade e riscos de conta/termos.
-- Definir propriedade e persistência da sessão, ciclo de vida e limites de processos.
-- Executar operações bloqueantes fora do event loop e definir serialização/concor­rência.
-- Definir autorização, proteção de operações administrativas, mensagens de teste e pareamento.
-- Usar fakes em testes automatizados; testes reais requerem autorização e ambiente controlado.
-- Não tratar aceitação de uma operação como confirmação de entrega ou leitura.
+- `POST /api/v1/whatsapp/pairing`: recebe telefone E.164 e retorna o código temporário de pareamento.
+- `GET /api/v1/whatsapp/status`: consulta `not_configured`, `pairing`, `connected` ou `disconnected`, sem enviar mensagens.
+- `POST /api/v1/whatsapp/ping`: envia exatamente `ping` ao telefone vinculado somente quando conectado.
 
-Integração, endpoints de pareamento, status, teste, reset e envio permanecem fora do escopo atual.
+Todas as rotas exigem Administrador. O código só é retornado na resposta do pareamento e os callbacks não o registram em logs. Testes automatizados usam doubles, sem conta real. A confirmação de envio não significa entrega ou leitura.

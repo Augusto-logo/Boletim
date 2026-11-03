@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.30,<1.0",
     "fastapi>=0.115,<1.0",
     "greenlet>=3.0,<4.0",
+    "neonize>=0.10,<0.11",
     "pwdlib[argon2]>=0.2,<1.0",
     "pyjwt>=2.10,<3.0",
     "pypdf>=5,<7",
@@ -33,7 +34,7 @@ src = ["src"]
 select = ["B", "E", "F", "I", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["accounts", "api", "core", "report_cards"]
+known-first-party = ["accounts", "api", "core", "integrations", "report_cards", "whatsapp"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -41,6 +42,10 @@ strict = true
 enable_error_code = ["deprecated"]
 mypy_path = "src"
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["neonize.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

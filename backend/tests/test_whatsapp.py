@@ -1,0 +1,259 @@
+"""Testes isolados para a API e os serviços WhatsApp."""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlmodel import SQLModel
+
+from accounts.models import AccountRole, User
+from accounts.security import hash_password
+from api.v1.application import create_application
+from core.database import get_session
+from whatsapp.services import (
+    PairingConflict,
+    WhatsAppConnectionState,
+    WhatsAppNotConnected,
+    WhatsAppService,
+)
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Executa os testes assíncronos usando o backend asyncio."""
+    return "asyncio"
+
+
+class FakeWhatsAppClient:
+    """Simula o adaptador Neonize sem rede ou sessão real."""
+
+    def __init__(self) -> None:
+        self.is_connected = False
+        self.is_logged_in = False
+        self.messages: list[tuple[str, str]] = []
+        self.pairing_requests: list[str] = []
+        self.start_calls = 0
+        self.closed = False
+        self.callbacks: dict[str, Any] = {}
+        self.code = "AB12CD34"
+
+    async def start(
+        self,
+        on_connected: Callable[[], Awaitable[None]],
+        on_disconnected: Callable[[], Awaitable[None]],
+        on_pair_status: Callable[[bool, bool], Awaitable[None]],
+    ) -> None:
+        """Guarda callbacks e conta inicializações do fake."""
+        self.callbacks = {
+            "on_connected": on_connected,
+            "on_disconnected": on_disconnected,
+            "on_pair_status": on_pair_status,
+        }
+        self.start_calls += 1
+
+    async def request_pairing_code(self, phone: str) -> str:
+        """Retorna código fixo e registra o telefone solicitado."""
+        self.pairing_requests.append(phone)
+        return self.code
+
+    async def send_message(self, phone: str, message: str) -> None:
+        """Armazena mensagens enviadas para permitir asserções."""
+        self.messages.append((phone, message))
+
+    @property
+    def account_exists(self) -> bool:
+        """Indica se a sessão simulada já possui conta."""
+        return self.is_logged_in
+
+    async def close(self) -> None:
+        """Registra o encerramento do fake."""
+        self.closed = True
+
+
+async def test_service_pairing_conflict_and_ping_persist_state(tmp_path: Path) -> None:
+    """Confirma bloqueio de nova tentativa e ping após vínculo confirmado."""
+    client = FakeWhatsAppClient()
+    service = WhatsAppService(client, tmp_path / "account.json")
+
+    code = await service.request_pairing("+14155552671")
+    assert code == "AB12CD34"
+    assert await service.get_status() == WhatsAppConnectionState.PAIRING
+    with pytest.raises(PairingConflict):
+        await service.request_pairing("+14155552672")
+
+    client.is_logged_in = True
+    client.is_connected = True
+    service._phone_number = "+14155552671"
+    await client.callbacks["on_pair_status"](True, False)
+    assert await service.get_status() == WhatsAppConnectionState.CONNECTED
+    assert json.loads((tmp_path / "account.json").read_text()) == {
+        "phone_number": "+14155552671"
+    }
+
+    await service.send_ping()
+    assert client.messages == [("14155552671", "ping")]
+
+
+async def test_failed_and_expired_pairing_can_be_retried(tmp_path: Path) -> None:
+    """Libera nova tentativa em falha de vínculo e expiração do código."""
+    client = FakeWhatsAppClient()
+    service = WhatsAppService(client, tmp_path / "account.json")
+
+    await service.request_pairing("+14155552671")
+    await client.callbacks["on_pair_status"](False, True)
+    assert await service.get_status() == WhatsAppConnectionState.NOT_CONFIGURED
+    await service.request_pairing("+14155552672")
+
+    service._pairing_deadline = asyncio.get_running_loop().time() - 1
+    assert await service.get_status() == WhatsAppConnectionState.NOT_CONFIGURED
+    await service.request_pairing("+14155552673")
+    assert client.pairing_requests == ["14155552671", "14155552672", "14155552673"]
+
+
+async def test_ping_when_disconnected_does_not_send(tmp_path: Path) -> None:
+    """Não envia nada quando não há cliente conectado e conta vinculada."""
+    client = FakeWhatsAppClient()
+    service = WhatsAppService(client, tmp_path / "account.json")
+
+    with pytest.raises(WhatsAppNotConnected):
+        await service.send_ping()
+
+    assert client.messages == []
+
+
+async def test_restore_reconnects_and_refuses_repairing_existing_account(
+    tmp_path: Path,
+) -> None:
+    """Restaura telefone vinculado e bloqueia pareamento para sessão existente."""
+    state_path = tmp_path / "account.json"
+    state_path.write_text(json.dumps({"phone_number": "+14155552671"}))
+    client = FakeWhatsAppClient()
+    service = WhatsAppService(client, state_path)
+
+    await service.restore()
+    assert client.start_calls == 1
+    assert await service.get_status() == WhatsAppConnectionState.DISCONNECTED
+    with pytest.raises(PairingConflict):
+        await service.request_pairing("+14155552672")
+
+
+async def test_whatsapp_routes_are_admin_only_and_use_fake(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Testa autenticação, status, pareamento e ping nos endpoints FastAPI."""
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    async with session_factory() as session:
+        session.add_all(
+            [
+                User(
+                    username="admin",
+                    password_hash=hash_password("admin-password"),
+                    role=AccountRole.ADMINISTRATOR.value,
+                    is_super_user=True,
+                ),
+                User(
+                    username="teacher",
+                    password_hash=hash_password("teacher-password"),
+                    role=AccountRole.PROFESSOR.value,
+                ),
+            ]
+        )
+        await session.commit()
+
+    application = create_application()
+    fake_client = FakeWhatsAppClient()
+    service = WhatsAppService(fake_client, tmp_path / "account.json")
+    application.state.whatsapp_service = service
+
+    async def override_session() -> AsyncIterator[AsyncSession]:
+        """Injeta o banco SQLite temporário na autenticação da API."""
+        async with session_factory() as session:
+            yield session
+
+    application.dependency_overrides[get_session] = override_session
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://test"
+    ) as client:
+        admin_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "admin", "password": "admin-password"},
+        )
+        teacher_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher", "password": "teacher-password"},
+        )
+        admin_headers = {
+            "Authorization": f"Bearer {admin_login.json()['access_token']}"
+        }
+        teacher_headers = {
+            "Authorization": f"Bearer {teacher_login.json()['access_token']}"
+        }
+
+        unauthorized = await client.get("/api/v1/whatsapp/status")
+        denied = await client.post(
+            "/api/v1/whatsapp/pairing",
+            json={"phone_number": "+14155552671"},
+            headers=teacher_headers,
+        )
+        assert unauthorized.status_code == 401
+        assert denied.status_code == 403
+
+        invalid_phone = await client.post(
+            "/api/v1/whatsapp/pairing",
+            json={"phone_number": "14155552671"},
+            headers=admin_headers,
+        )
+        assert invalid_phone.status_code == 422
+
+        initial_status = await client.get(
+            "/api/v1/whatsapp/status", headers=admin_headers
+        )
+        assert initial_status.json() == {"status": "not_configured"}
+
+        disconnected_ping = await client.post(
+            "/api/v1/whatsapp/ping", headers=admin_headers
+        )
+        assert disconnected_ping.status_code == 503
+        assert fake_client.messages == []
+
+        pairing = await client.post(
+            "/api/v1/whatsapp/pairing",
+            json={"phone_number": "+14155552671"},
+            headers=admin_headers,
+        )
+        assert pairing.status_code == 200
+        assert pairing.json() == {"code": "AB12CD34", "status": "pairing"}
+        assert "AB12CD34" not in caplog.text
+
+        conflict = await client.post(
+            "/api/v1/whatsapp/pairing",
+            json={"phone_number": "+14155552672"},
+            headers=admin_headers,
+        )
+        assert conflict.status_code == 409
+
+        fake_client.is_connected = True
+        fake_client.is_logged_in = True
+        await fake_client.callbacks["on_pair_status"](True, False)
+        connected_ping = await client.post(
+            "/api/v1/whatsapp/ping", headers=admin_headers
+        )
+        assert connected_ping.status_code == 200
+        assert connected_ping.json() == {"status": "sent", "message": "ping"}
+        assert fake_client.messages == [("14155552671", "ping")]
+
+    await engine.dispose()
