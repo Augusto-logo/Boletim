@@ -2,7 +2,7 @@
 
 ## Estado de implementação
 
-O backend possui uma aplicação FastAPI com Swagger UI, documento OpenAPI, healthchecks e módulo accounts com persistência PostgreSQL, autenticação e autorização administrativa. Processamento de PDFs, boletins, envios e integrações são trabalho futuro.
+O backend possui aplicação FastAPI, Swagger UI, OpenAPI, healthchecks, persistência PostgreSQL, contas, catálogo de cursos, processamento de boletins e integração WhatsApp via Neonize. A autorização Professor–Curso, perfil ampliado e vínculo canônico dos boletins aos cursos estão em implementação.
 
 ## Objetivo do produto
 
@@ -15,8 +15,8 @@ O sistema futuro apoiará o cadastro de Professores e boletins escolares, o proc
 - **Documentação HTTP:** Swagger UI em `/api/docs`; OpenAPI em `/api/openapi`.
 - **Persistência:** PostgreSQL com SQLModel/SQLAlchemy assíncrono; Alembic versiona o schema.
 - **Autenticação:** tokens JWT Bearer de curta duração; as contas armazenam hashes Argon2.
-- **PDF futuro:** pypdf é a biblioteca proposta para leitura e separação de boletins.
-- **WhatsApp futuro:** Neonize está descrito como integração proposta, ainda não conectada ao backend.
+- **PDF:** pypdf lê e separa os boletins em lote em documentos individuais.
+- **WhatsApp:** Neonize é encapsulado por uma integração do backend para pareamento, estado e envio.
 - **Entrada de desenvolvimento:** Nginx encaminha `/api/`, incluindo o healthcheck, ao backend e as demais rotas ao frontend Vite.
 
 ## Estrutura do backend
@@ -43,8 +43,9 @@ O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx enca
 ## Próximas áreas de trabalho
 
 - Integração do frontend com o contrato Bearer do backend.
-- Autorização das futuras operações de produto.
-- Processamento e armazenamento privado de PDFs.
-- Módulos de boletins e envios.
-- Integração WhatsApp e operação do client Neonize.
+- Vínculo dos lotes a cursos cadastrados e atribuição de cursos a Professores.
+- Autorização por curso nas consultas e envios de boletins.
+- Perfil de usuário com nome e edição própria/administrativa.
+- Exclusão de curso com contagem e limpeza dos dados associados.
+- Armazenamento de PDFs individuais por ID do boletim.
 - Requisitos de produção, TLS, backup, monitoramento e políticas operacionais.

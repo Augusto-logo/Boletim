@@ -1,0 +1,1 @@
+"""Course catalog domain module."""

@@ -1,12 +1,13 @@
 # Vocabulário do domínio
 
-- **Curso**: unidade acadêmica que organiza os alunos e delimita quais boletins um professor pode acessar. Um professor pode ter acesso a um ou mais cursos, conforme definido pelo administrador.
+- **Curso**: unidade acadêmica cadastrada pelo Administrador, que organiza os boletins e delimita quais boletins um Professor pode acessar. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
 - **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
 - **Superusuário**: conta Administradora especial criada para o provisionamento inicial do sistema; é a autoridade administrativa que não pode ser removida nem ter seu tipo ou identificador especial alterado.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.
 - **Área operacional do Administrador**: interface de trabalho cotidiano para gerenciar Professores, atribuições de Curso, boletins e configurações administrativas do sistema.
 - **Professor**: usuário do sistema com permissão de solicitar envios de boletins disponibilizados e não arquivados dos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.
+- **Nome normalizado de curso**: forma usada para comparar nomes de curso, ignorando diferenças de caixa e espaços excedentes, sem inferir equivalência entre grafias diferentes.
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
 - **Período corrente**: ano e período letivo que o sistema considera padrão para consultas em que o usuário não especifica o período.
 - **Boletim em lote**: PDF padronizado que reúne os boletins de vários alunos de um curso, turma e período letivo.

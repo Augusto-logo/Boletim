@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-O backend contém uma aplicação FastAPI, Swagger UI, healthchecks e o módulo accounts com persistência PostgreSQL, autenticação Bearer e autorização administrativa. Outros módulos de negócio e integrações ainda não estão implementados.
+O backend contém a aplicação FastAPI, persistência PostgreSQL, autenticação e gerenciamento de contas, catálogo administrativo de cursos, processamento de boletins em lote e integração WhatsApp via Neonize. A autorização por curso, o perfil completo e os vínculos canônicos dos lotes estão em implementação.
 
 ## Documentos
 
@@ -15,6 +15,7 @@ O backend contém uma aplicação FastAPI, Swagger UI, healthchecks e o módulo 
 - [Implantação](deployment.md) — notas operacionais e itens futuros.
 - [Autenticação e autorização](authentication-authorization.md) — contrato implementado e itens pendentes.
 - [Módulo `accounts`](modules/accounts.md) — comportamento implementado e requisitos futuros.
+- [Módulo `courses`](modules/courses.md) — cadastro e normalização de cursos.
 - [Migrações do banco](database-migrations.md) — uso do Alembic e alvos Make.
 - [Testes](testing.md) — estratégia e testes existentes nesta etapa.
 - [Ambiente de desenvolvimento](development-environment.md) — Compose e comandos atuais.
@@ -23,4 +24,4 @@ O backend contém uma aplicação FastAPI, Swagger UI, healthchecks e o módulo 
 
 ## Escopo
 
-O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login e gerenciamento de contas são expostos sob `/api/v1`. A arquitetura modular está descrita em [estrutura do backend](backend-structure.md); as demais capacidades são requisitos ou propostas futuras.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas e cursos são expostos sob `/api/v1`; boletins e WhatsApp também possuem implementação. Consulte cada documento de módulo para distinguir estado implementado e pendências do MVP.
