@@ -43,6 +43,62 @@ class ReportCardListItemData:
     student_name: str
 
 
+@dataclass(frozen=True)
+class ReportCardSelectionStudentData:
+    report_card_id: int
+    student_name: str
+
+
+@dataclass(frozen=True)
+class ReportCardSelectionClassData:
+    class_name: str
+    students: tuple[ReportCardSelectionStudentData, ...]
+
+
+@dataclass(frozen=True)
+class ReportCardSelectionCourseData:
+    course_id: int
+    course_name: str
+    classes: tuple[ReportCardSelectionClassData, ...]
+
+
+@dataclass(frozen=True)
+class ReportCardSelectionOptionsData:
+    academic_year: int
+    academic_term: int
+    courses: tuple[ReportCardSelectionCourseData, ...]
+
+
+@dataclass(frozen=True)
+class ReportCardBatchListItemData:
+    """Batch summary used by the administrator's report-card table."""
+
+    batch_id: int
+    course: str
+    class_name: str
+    academic_year: int
+    academic_term: int
+    report_count: int
+
+
+@dataclass(frozen=True)
+class ReportCardBatchDeletionData:
+    """Result of deleting a batch and the reports that belong to it."""
+
+    batch_id: int
+    course: str
+    class_name: str
+    academic_year: int
+    academic_term: int
+    deleted: bool
+    initial_report_card_count: int
+    deleted_report_card_count: int
+    deleted_file_count: int
+    missing_file_count: int
+    remaining_report_card_count: int
+    errors: list[str]
+
+
 class BatchCreatedResponse(BaseModel):
     """Summary returned after a report-card batch is imported."""
 
@@ -63,6 +119,57 @@ class ReportCardListItem(BaseModel):
     academic_term: int
     report_card_id: int
     student_name: str
+
+
+class ReportCardSelectionStudent(BaseModel):
+    report_card_id: int
+    student_name: str
+
+
+class ReportCardSelectionClass(BaseModel):
+    class_name: str
+    students: list[ReportCardSelectionStudent]
+
+
+class ReportCardSelectionCourse(BaseModel):
+    course_id: int
+    course_name: str
+    classes: list[ReportCardSelectionClass]
+
+
+class ReportCardSelectionOptions(BaseModel):
+    academic_year: int
+    academic_term: int
+    courses: list[ReportCardSelectionCourse]
+
+
+class ReportCardBatchListItem(BaseModel):
+    """Summary of an imported batch, including its individual report count."""
+
+    batch_id: int
+    course: str
+    class_name: str
+    academic_year: int
+    academic_term: int
+    report_count: int
+
+
+class ReportCardBatchDeletionResponse(BaseModel):
+    """Batch deletion outcome, including any reports left after partial failure."""
+
+    batch_id: int
+    course: str
+    class_name: str
+    academic_year: int
+    academic_term: int
+    deleted: bool
+    initial_report_card_count: int
+    deleted_report_card_count: int
+    deleted_file_count: int
+    missing_file_count: int
+    remaining_report_card_count: int
+    errors: list[str]
+    error_count: int
 
 
 class AcademicPeriodPayload(BaseModel):

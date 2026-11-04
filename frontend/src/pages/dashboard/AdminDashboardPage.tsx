@@ -39,10 +39,10 @@ export function AdminDashboardPage() {
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
             ÁREA ADMINISTRATIVA
           </span>
-          <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
+          <h1 className="my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] text-boletim-navy max-[620px]:text-[25px]">
             Olá, {user?.display_name || user?.username}
           </h1>
-          <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
+          <p className="m-0 text-[13px] leading-[1.65] text-boletim-muted">
             Gerenciamento de professores e boletins.
           </p>
         </div>
@@ -56,10 +56,10 @@ export function AdminDashboardPage() {
           <span className={`${iconClass} bg-[#eaf1f7] text-[#315c7b]`}>
             <BookOpen size={20} />
           </span>
-          <h2 className="text-boletim-navy m-0 text-[15px] font-semibold">
+          <h2 className="m-0 text-[15px] font-semibold text-boletim-navy">
             Gerenciar boletins
           </h2>
-          <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
+          <p className="mt-2 mb-0 text-xs/5 text-boletim-muted">
             Envie lotes em PDF e consulte boletins individuais.
           </p>
           <Link className={cardLinkClass} to="/report-cards">
@@ -70,13 +70,13 @@ export function AdminDashboardPage() {
           <span className={`${iconClass} bg-[#e8f5ef] text-[#31825b]`}>
             <UsersRound size={20} />
           </span>
-          <h2 className="text-boletim-navy m-0 text-[15px] font-semibold">
+          <h2 className="m-0 text-[15px] font-semibold text-boletim-navy">
             Gerenciar professores
           </h2>
-          <strong className="text-boletim-navy mt-3 text-[27px] leading-[1.2] max-[620px]:text-[23px]">
+          <strong className="mt-3 text-[27px] leading-[1.2] text-boletim-navy max-[620px]:text-[23px]">
             {professorCount ?? '—'}
           </strong>
-          <span className="text-boletim-muted mt-1 text-xs">
+          <span className="mt-1 text-xs text-boletim-muted">
             professores cadastrados
           </span>
           <Link className={cardLinkClass} to="/professors">
@@ -87,12 +87,15 @@ export function AdminDashboardPage() {
           <span className={`${iconClass} bg-[#fbf1df] text-[#a87824]`}>
             <Send size={19} />
           </span>
-          <h2 className="text-boletim-navy m-0 text-[15px] font-semibold">
+          <h2 className="m-0 text-[15px] font-semibold text-boletim-navy">
             Formulário de envio de boletins
           </h2>
-          <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
+          <p className="mt-2 mb-0 text-xs/5 text-boletim-muted">
             Envie boletins individuais aos responsáveis.
           </p>
+          <Link className={cardLinkClass} to="/send-report-card">
+            Abrir formulário <ArrowUpRight size={15} />
+          </Link>
         </article>
       </section>
     </div>

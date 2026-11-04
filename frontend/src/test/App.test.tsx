@@ -1,6 +1,6 @@
 import { MemoryRouter } from 'react-router-dom'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App'
 import { AuthContext } from '@/auth/AuthContext'
@@ -40,6 +40,8 @@ function renderApp(path: string) {
 }
 
 describe('App access routes', () => {
+  afterEach(cleanup)
+
   it('allows a temporary-password user to see the dashboard notice', () => {
     renderApp('/dashboard')
 
@@ -54,6 +56,14 @@ describe('App access routes', () => {
 
   it('keeps administrative pages behind the initial-password change', () => {
     renderApp('/professors')
+
+    expect(
+      screen.getByRole('heading', { name: 'Defina sua senha' }),
+    ).toBeInTheDocument()
+  })
+
+  it('requires an initial-password change before opening the sending form', () => {
+    renderApp('/send-report-card')
 
     expect(
       screen.getByRole('heading', { name: 'Defina sua senha' }),

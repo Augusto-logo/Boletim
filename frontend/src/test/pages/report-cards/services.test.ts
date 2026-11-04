@@ -2,27 +2,33 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@api/client'
 import {
+  createCourse,
+  deleteCourse,
+  deleteReportCardBatch,
   getCourses,
-  getCurrentAcademicPeriod,
-  searchReportCards,
+  getReportCardBatches,
+  updateCourse,
   uploadReportCardBatch,
 } from '@pages/report-cards/services'
 
 describe('report-card services', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('loads the course list and current academic period', async () => {
-    const courses = [{ id: 2, name: 'Agrimensura' }]
-    const period = { academic_year: 2025, academic_term: 1 }
-    const get = vi.spyOn(api, 'get')
-    get
-      .mockResolvedValueOnce({ data: courses })
-      .mockResolvedValueOnce({ data: period })
+  it('loads batch summaries from the administrator endpoint', async () => {
+    const batches = [
+      {
+        batch_id: 2,
+        course: 'Agrimensura',
+        class_name: '1A',
+        academic_year: 2025,
+        academic_term: 1,
+        report_count: 10,
+      },
+    ]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: batches })
 
-    await expect(getCourses()).resolves.toEqual(courses)
-    await expect(getCurrentAcademicPeriod()).resolves.toEqual(period)
-    expect(get).toHaveBeenNthCalledWith(1, '/courses')
-    expect(get).toHaveBeenNthCalledWith(2, '/report-cards/current-period')
+    await expect(getReportCardBatches()).resolves.toEqual(batches)
+    expect(get).toHaveBeenCalledWith('/report-cards/batches')
   })
 
   it('uploads a PDF batch as multipart form data', async () => {
@@ -45,34 +51,33 @@ describe('report-card services', () => {
     )
   })
 
-  it('searches individual report cards with filters', async () => {
-    const reports = [
-      {
-        course: 'Agrimensura',
-        class_name: '1A',
-        academic_year: 2025,
-        academic_term: 1,
-        report_card_id: 7,
-        student_name: 'Estudante Exemplo',
-      },
-    ]
-    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: reports })
+  it('uses the course CRUD endpoints', async () => {
+    const course = { id: 3, name: 'Edificações' }
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: [course] })
+    await expect(getCourses()).resolves.toEqual([course])
+    expect(get).toHaveBeenCalledWith('/courses')
 
-    await expect(
-      searchReportCards({
-        course_id: 2,
-        class_name: '1A',
-        academic_year: 2025,
-        academic_term: 1,
-      }),
-    ).resolves.toEqual(reports)
-    expect(get).toHaveBeenCalledWith('/report-cards', {
-      params: {
-        course_id: 2,
-        class_name: '1A',
-        academic_year: 2025,
-        academic_term: 1,
-      },
-    })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: course })
+    await expect(createCourse('Edificações')).resolves.toEqual(course)
+    expect(post).toHaveBeenCalledWith('/courses', { name: 'Edificações' })
+
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: course })
+    await expect(updateCourse(3, 'Edificações')).resolves.toEqual(course)
+    expect(patch).toHaveBeenCalledWith('/courses/3', { name: 'Edificações' })
+
+    const courseDeletion = { course_id: 3, deleted: true }
+    const deleteRequest = vi
+      .spyOn(api, 'delete')
+      .mockResolvedValue({ data: courseDeletion })
+    await expect(deleteCourse(3)).resolves.toEqual(courseDeletion)
+    expect(deleteRequest).toHaveBeenNthCalledWith(1, '/courses/3')
+  })
+
+  it('deletes report-card batches through their dedicated endpoint', async () => {
+    const result = { batch_id: 8, deleted: true }
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: result })
+
+    await expect(deleteReportCardBatch(8)).resolves.toEqual(result)
+    expect(remove).toHaveBeenCalledWith('/report-cards/batches/8')
   })
 })

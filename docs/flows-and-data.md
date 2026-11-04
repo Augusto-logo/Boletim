@@ -20,9 +20,8 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 - Autentica com conta criada pelo Administrador. A troca obrigatória da senha inicial está adiada.
 - Não acessa operações administrativas; pode editar os campos permitidos do próprio perfil. Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
 - Consulta somente boletins dos cursos atribuídos ao seu perfil; essa autorização também é verificada no envio.
-- Seleciona curso, turma e aluno em controles dependentes com busca.
-- Informa o telefone brasileiro do responsável com DDD em seletor e número local.
-- Confere o boletim e os destinatários antes de solicitar envio.
+- Abre o formulário pelo cartão no painel e seleciona curso, turma e aluno nos controles dependentes do período corrente.
+- Pode enviar para o número de WhatsApp do próprio perfil ou informar o DDD e o número local do Responsável.
 
 ### Responsável
 
@@ -53,15 +52,16 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 
 ## Fluxo de envio implementado
 
-1. O usuário escolhe um boletim na listagem, que inclui o ID inteiro do boletim individual. Nome de exibição pode se repetir e não é chave de identificação.
-2. Administradores podem solicitar envio para qualquer boletim disponível. Professores só podem enviar boletins de cursos atribuídos; pareamento, status e ping permanecem exclusivos de Administradores.
-3. Cada solicitação tem um único PDF e um único destinatário. A interface poderá oferecer as ações “Enviar para mim” e “Enviar para responsável”, fazendo ambas uma chamada ao mesmo endpoint; o valor de `phone` representa o destino selecionado, sem um campo que identifique o tipo da ação.
-4. O telefone do perfil é opcional e armazenado em E.164 com `+`. Para chamadas de envio, o frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone.
+1. O formulário carrega as opções autenticadas do período corrente; Administradores recebem cursos com boletins disponíveis e Professores recebem somente cursos atribuídos.
+2. O usuário escolhe curso, turma e aluno. A alteração de curso limpa turma e aluno; a alteração de turma limpa aluno. O formulário guarda o ID inteiro do boletim individual, pois nome de exibição pode se repetir.
+3. Administradores podem solicitar envio para qualquer boletim disponível. Professores só podem enviar boletins de cursos atribuídos; pareamento, status e ping permanecem exclusivos de Administradores.
+4. Cada solicitação tem um único PDF e um único destinatário. “Enviar para mim” usa o telefone do perfil; “Enviar para responsável” usa DDD e número local. Ambas chamam o mesmo endpoint de envio.
+5. O telefone do perfil é opcional e armazenado em E.164 com `+`. Para chamadas de envio, o frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone. A validação de interface do telefone do Responsável exige DDD de dois dígitos e número local de oito ou nove dígitos.
    - A API autenticada oferece consulta do próprio perfil para obter o telefone opcional.
-5. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor; nunca aceita caminho de filesystem do cliente.
-6. O service coordena o envio dos bytes do PDF a um único destino pela integração Neonize e pela sessão institucional única.
-7. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma aceitação do envio, não entrega nem leitura.
-8. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há tabela de histórico de envio no MVP.
+6. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor; nunca aceita caminho de filesystem do cliente.
+7. O service coordena o envio dos bytes do PDF a um único destino pela integração Neonize e pela sessão institucional única.
+8. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma aceitação do envio, não entrega nem leitura. A interface mostra o resultado por cinco segundos.
+9. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há tabela de histórico de envio no MVP; a interface mantém o formulário preenchido para decisão manual do usuário.
 
 ## Dados principais
 

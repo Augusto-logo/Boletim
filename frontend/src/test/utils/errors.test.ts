@@ -4,6 +4,7 @@ import {
   apiProblem,
   errorMessage,
   fieldErrors,
+  reportCardOptionsErrorMessage,
   UserFacingError,
 } from '@utils/errors'
 
@@ -50,6 +51,24 @@ describe('API error utilities', () => {
     }
     expect(errorMessage(duplicate, 'fallback')).toBe(
       'Este username já está em uso.',
+    )
+  })
+
+  it('explains when the current academic period is not configured', () => {
+    const failure = {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          type: 'about:blank',
+          title: 'Conflito',
+          status: 409,
+          detail: 'O período letivo atual não está configurado.',
+        },
+      },
+    }
+    expect(reportCardOptionsErrorMessage(failure)).toBe(
+      'Formulário indisponível até que um Administrador configure o período letivo corrente.',
     )
   })
 

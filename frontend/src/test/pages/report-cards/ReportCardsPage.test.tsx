@@ -1,20 +1,79 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ReportCardsPage } from '@pages/report-cards/ReportCardsPage'
 import * as reportCardServices from '@pages/report-cards/services'
+import type {
+  Course,
+  CourseDeletionResult,
+  ReportCardBatch,
+} from '@pages/report-cards/types'
+
+const batches: ReportCardBatch[] = [
+  {
+    batch_id: 1,
+    course: 'Agrimensura',
+    class_name: '1A',
+    academic_year: 2025,
+    academic_term: 1,
+    report_count: 41,
+  },
+  {
+    batch_id: 2,
+    course: 'Edificações',
+    class_name: '2B',
+    academic_year: 2024,
+    academic_term: 3,
+    report_count: 32,
+  },
+]
+const courses: Course[] = [{ id: 1, name: 'Agrimensura' }]
+
+const deletedCourse: CourseDeletionResult = {
+  course_id: 1,
+  course_name: 'Agrimensura',
+  deleted: true,
+  initial_batch_count: 1,
+  initial_report_card_count: 41,
+  initial_assignment_count: 2,
+  deleted_batch_count: 1,
+  deleted_report_card_count: 41,
+  deleted_assignment_count: 2,
+  deleted_file_count: 41,
+  missing_file_count: 0,
+  remaining_batch_count: 0,
+  remaining_report_card_count: 0,
+  remaining_assignment_count: 0,
+  errors: [],
+  error_count: 0,
+}
 
 describe('ReportCardsPage', () => {
   beforeEach(() => {
-    vi.spyOn(reportCardServices, 'getCourses').mockResolvedValue([
-      { id: 2, name: 'Agrimensura' },
-    ])
-    vi.spyOn(reportCardServices, 'getCurrentAcademicPeriod').mockResolvedValue({
-      academic_year: 2025,
-      academic_term: 1,
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+      },
     })
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.removeAttribute('open')
+      },
+    })
+    vi.spyOn(reportCardServices, 'getReportCardBatches').mockResolvedValue(
+      batches,
+    )
+    vi.spyOn(reportCardServices, 'getCourses').mockResolvedValue(courses)
   })
 
   afterEach(() => {
@@ -22,66 +81,229 @@ describe('ReportCardsPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('searches individual report cards by course, class, and current period', async () => {
+  it('lists every batch with its student count and filters the table', async () => {
     const user = userEvent.setup()
-    const search = vi
-      .spyOn(reportCardServices, 'searchReportCards')
-      .mockResolvedValue([
-        {
-          course: 'Agrimensura',
-          class_name: '1A',
-          academic_year: 2025,
-          academic_term: 1,
-          report_card_id: 7,
-          student_name: 'Estudante Exemplo',
-        },
-      ])
     render(
       <MemoryRouter>
         <ReportCardsPage />
       </MemoryRouter>,
     )
 
-    await screen.findByDisplayValue('2025')
-    await user.type(screen.getByLabelText('Turma'), '1A')
-    await user.click(screen.getByRole('button', { name: 'Consultar boletins' }))
+    expect(await screen.findByText('Agrimensura')).toBeInTheDocument()
+    expect(screen.getByText('Edificações')).toBeInTheDocument()
+    expect(screen.getByText('41')).toBeInTheDocument()
+    expect(screen.getByText('32')).toBeInTheDocument()
 
-    await waitFor(() =>
-      expect(search).toHaveBeenCalledWith({
-        course_id: 2,
-        class_name: '1A',
-        academic_year: 2025,
-        academic_term: 1,
-      }),
-    )
-    expect(await screen.findByText('Estudante Exemplo')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Buscar lote'), '2B')
+    expect(screen.getByText('Edificações')).toBeInTheDocument()
+    expect(screen.queryByText('Agrimensura')).not.toBeInTheDocument()
   })
 
-  it('uploads a PDF batch and shows the returned summary', async () => {
+  it('opens the batch upload dialog and refreshes the list after upload', async () => {
     const user = userEvent.setup()
+    const uploadedBatch: ReportCardBatch = {
+      batch_id: 3,
+      course: 'Agrimensura',
+      class_name: '3C',
+      academic_year: 2025,
+      academic_term: 2,
+      report_count: 25,
+    }
+    vi.mocked(reportCardServices.getReportCardBatches)
+      .mockResolvedValueOnce(batches)
+      .mockResolvedValueOnce([...batches, uploadedBatch])
     const upload = vi
       .spyOn(reportCardServices, 'uploadReportCardBatch')
+      .mockResolvedValue(uploadedBatch)
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Enviar lote' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Enviar lote de boletins',
+    })
+    const file = new File(['%PDF-1.7'], 'lote.pdf', { type: 'application/pdf' })
+    await user.upload(within(dialog).getByLabelText('Arquivo PDF'), file)
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Enviar lote' }),
+    )
+
+    await waitFor(() => expect(upload).toHaveBeenCalledWith(file))
+    expect(
+      await screen.findByText('25', { selector: 'span' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Lote cadastrado: 25 boletins/)).toBeInTheDocument()
+  })
+
+  it('creates and renames courses inside the course management dialog', async () => {
+    const user = userEvent.setup()
+    const create = vi
+      .spyOn(reportCardServices, 'createCourse')
+      .mockResolvedValue({ id: 2, name: 'Edificações' })
+    const update = vi
+      .spyOn(reportCardServices, 'updateCourse')
+      .mockResolvedValue({ id: 1, name: 'Agrimensura Técnica' })
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Edificações')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Gerenciar Cursos' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Gerenciar Cursos',
+    })
+    await user.type(
+      within(dialog).getByLabelText('Nome do novo Curso'),
+      'Edificações',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Cadastrar' }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith('Edificações'))
+    expect(await within(dialog).findByText('Edificações')).toBeInTheDocument()
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Renomear Curso Agrimensura',
+      }),
+    )
+    const renameInput = within(dialog).getByRole('textbox', {
+      name: 'Renomear Curso Agrimensura',
+    })
+    await user.clear(renameInput)
+    await user.type(renameInput, 'Agrimensura Técnica')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(1, 'Agrimensura Técnica'),
+    )
+    expect(
+      await within(dialog).findByText('Agrimensura Técnica'),
+    ).toBeInTheDocument()
+  })
+
+  it('confirms course deletion and explains the associated data removal', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const remove = vi
+      .spyOn(reportCardServices, 'deleteCourse')
+      .mockResolvedValue(deletedCourse)
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('41')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Gerenciar Cursos' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Gerenciar Cursos',
+    })
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Excluir Curso Agrimensura' }),
+    )
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('1 lotes, 41 boletins individuais'),
+    )
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(1))
+    expect(
+      await within(dialog).findByText(/Curso Agrimensura excluído/),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText('Agrimensura', { selector: 'span' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('confirms batch deletion and refreshes the table', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const remove = vi
+      .spyOn(reportCardServices, 'deleteReportCardBatch')
       .mockResolvedValue({
-        batch_id: 4,
+        batch_id: 1,
         course: 'Agrimensura',
         class_name: '1A',
         academic_year: 2025,
         academic_term: 1,
-        report_count: 10,
+        deleted: true,
+        initial_report_card_count: 41,
+        deleted_report_card_count: 41,
+        deleted_file_count: 41,
+        missing_file_count: 0,
+        remaining_report_card_count: 0,
+        errors: [],
+        error_count: 0,
       })
+    vi.mocked(reportCardServices.getReportCardBatches)
+      .mockResolvedValueOnce(batches)
+      .mockResolvedValueOnce([batches[1]])
     render(
       <MemoryRouter>
         <ReportCardsPage />
       </MemoryRouter>,
     )
 
-    const file = new File(['%PDF-1.7'], 'lote.pdf', { type: 'application/pdf' })
-    await user.upload(await screen.findByLabelText('Arquivo PDF'), file)
-    await user.click(screen.getByRole('button', { name: 'Enviar lote' }))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Excluir lote de Agrimensura, turma 1A',
+      }),
+    )
 
-    await waitFor(() => expect(upload).toHaveBeenCalledWith(file))
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('Período letivo: 2025 / 1'),
+    )
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(1))
     expect(
-      await screen.findByText(/Lote cadastrado: 10 boletins/),
+      await screen.findByText(
+        'Lote excluído: 41 boletins e 41 PDFs removidos.',
+      ),
     ).toBeInTheDocument()
+    expect(screen.queryByText('Agrimensura')).not.toBeInTheDocument()
+    expect(screen.getByText('Edificações')).toBeInTheDocument()
+  })
+
+  it('shows a partial batch deletion and keeps the remaining lot visible', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(reportCardServices, 'deleteReportCardBatch').mockResolvedValue({
+      batch_id: 1,
+      course: 'Agrimensura',
+      class_name: '1A',
+      academic_year: 2025,
+      academic_term: 1,
+      deleted: false,
+      initial_report_card_count: 41,
+      deleted_report_card_count: 40,
+      deleted_file_count: 40,
+      missing_file_count: 0,
+      remaining_report_card_count: 1,
+      errors: ['PDF sem permissão de exclusão.'],
+      error_count: 1,
+    })
+    vi.mocked(reportCardServices.getReportCardBatches)
+      .mockResolvedValueOnce(batches)
+      .mockResolvedValueOnce([{ ...batches[0], report_count: 1 }, batches[1]])
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Excluir lote de Agrimensura, turma 1A',
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        /Exclusão parcial: 40 boletins e 40 PDFs removidos; 1 boletim permanece/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Agrimensura')).toBeInTheDocument()
+    expect(screen.getByText('1', { selector: 'span' })).toBeInTheDocument()
   })
 })

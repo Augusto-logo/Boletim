@@ -35,7 +35,10 @@ describe('ProfessorDashboardPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Formulário de envio de boletins' }),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(
+      screen.getByRole('link', { name: 'Formulário de envio de boletins' }),
+    ).toHaveAttribute('href', '/send-report-card')
     expect(
       screen.getByRole('link', { name: 'Trocar senha inicial' }),
     ).toHaveAttribute('href', '/set-password')

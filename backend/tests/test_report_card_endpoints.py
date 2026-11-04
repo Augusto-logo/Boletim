@@ -10,6 +10,8 @@ from accounts.models import AccountRole, User, UserCourseAssignment
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
+from report_cards.models import ReportCard, ReportCardBatch
+from report_cards.services import _remove_report_card_file
 
 pytestmark = pytest.mark.anyio
 FIXTURE_PDF = Path(__file__).parents[2] / "docs" / "SJIT-Nutrition.pdf"
@@ -104,6 +106,14 @@ async def test_report_card_routes(
         )
         assert unset_period.status_code == 409
 
+        unset_options = await client.get(
+            "/api/v1/report-cards/options", headers=teacher_headers
+        )
+        assert unset_options.status_code == 409
+        assert unset_options.json()["detail"] == (
+            "O período letivo atual não está configurado."
+        )
+
         teacher_cannot_set_period = await client.put(
             "/api/v1/report-cards/current-period",
             json={"academic_year": 2025, "academic_term": 1},
@@ -145,6 +155,63 @@ async def test_report_card_routes(
             "academic_term": 1,
             "report_count": 41,
         }
+
+        for headers in (admin_headers, teacher_headers):
+            options = await client.get("/api/v1/report-cards/options", headers=headers)
+            assert options.status_code == 200
+            payload = options.json()
+            assert payload["academic_year"] == 2025
+            assert payload["academic_term"] == 1
+            assert len(payload["courses"]) == 1
+            course = payload["courses"][0]
+            assert course["course_id"] == course_id
+            assert course["course_name"] == "Agrimensura"
+            assert len(course["classes"]) == 1
+            class_option = course["classes"][0]
+            assert class_option["class_name"] == "I1SJITAGM1"
+            assert len(class_option["students"]) == 41
+            assert sorted(
+                student["report_card_id"] for student in class_option["students"]
+            ) == list(range(1, 42))
+            assert all(student["student_name"] for student in class_option["students"])
+        async with session_factory() as session:
+            session.add(
+                ReportCardBatch(
+                    course_id=course_id,
+                    class_name="I2SJITAGM1",
+                    academic_year=2024,
+                    academic_term=3,
+                )
+            )
+            await session.commit()
+
+        batches = await client.get(
+            "/api/v1/report-cards/batches", headers=admin_headers
+        )
+        assert batches.status_code == 200
+        assert batches.json() == [
+            {
+                "batch_id": 1,
+                "course": "Agrimensura",
+                "class_name": "I1SJITAGM1",
+                "academic_year": 2025,
+                "academic_term": 1,
+                "report_count": 41,
+            },
+            {
+                "batch_id": 2,
+                "course": "Agrimensura",
+                "class_name": "I2SJITAGM1",
+                "academic_year": 2024,
+                "academic_term": 3,
+                "report_count": 0,
+            },
+        ]
+
+        batches_as_teacher = await client.get(
+            "/api/v1/report-cards/batches", headers=teacher_headers
+        )
+        assert batches_as_teacher.status_code == 403
 
         listed_by_teacher = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
@@ -208,5 +275,100 @@ async def test_report_card_routes(
             headers=admin_headers,
         )
         assert invalid_file.status_code == 422
+
+        delete_as_teacher = await client.delete(
+            "/api/v1/report-cards/batches/1", headers=teacher_headers
+        )
+        assert delete_as_teacher.status_code == 403
+
+        def fail_one_file(path: Path) -> None:
+            if path.name == "1.pdf":
+                raise PermissionError("file is locked")
+            _remove_report_card_file(path)
+
+        with monkeypatch.context() as patcher:
+            patcher.setattr(
+                "report_cards.services._remove_report_card_file", fail_one_file
+            )
+            partial_delete = await client.delete(
+                "/api/v1/report-cards/batches/1", headers=admin_headers
+            )
+
+        assert partial_delete.status_code == 200
+        assert partial_delete.json() == {
+            "batch_id": 1,
+            "course": "Agrimensura",
+            "class_name": "I1SJITAGM1",
+            "academic_year": 2025,
+            "academic_term": 1,
+            "deleted": False,
+            "initial_report_card_count": 41,
+            "deleted_report_card_count": 40,
+            "deleted_file_count": 40,
+            "missing_file_count": 0,
+            "remaining_report_card_count": 1,
+            "errors": ["Report card 1: unable to remove PDF (file is locked)"],
+            "error_count": 1,
+        }
+        remaining_batches = await client.get(
+            "/api/v1/report-cards/batches", headers=admin_headers
+        )
+        assert remaining_batches.json()[0]["report_count"] == 1
+
+        retry_delete = await client.delete(
+            "/api/v1/report-cards/batches/1", headers=admin_headers
+        )
+        assert retry_delete.status_code == 200
+        assert retry_delete.json()["deleted"] is True
+        assert retry_delete.json()["deleted_report_card_count"] == 1
+
+        delete_empty_batch = await client.delete(
+            "/api/v1/report-cards/batches/2", headers=admin_headers
+        )
+        assert delete_empty_batch.status_code == 200
+        assert delete_empty_batch.json()["deleted"] is True
+        assert delete_empty_batch.json()["initial_report_card_count"] == 0
+
+        missing_batch = await client.delete(
+            "/api/v1/report-cards/batches/2", headers=admin_headers
+        )
+        assert missing_batch.status_code == 404
+
+        other_course = await client.post(
+            "/api/v1/courses", json={"name": "Edificações"}, headers=admin_headers
+        )
+        assert other_course.status_code == 201
+        async with session_factory() as session:
+            batch = ReportCardBatch(
+                course_id=other_course.json()["id"],
+                class_name="2A",
+                academic_year=2025,
+                academic_term=1,
+            )
+            session.add(batch)
+            await session.flush()
+            assert batch.id is not None
+            session.add(
+                ReportCard(
+                    batch_id=batch.id,
+                    student_name="Aluna sem vínculo",
+                    display_name="Aluna sem vínculo",
+                    storage_key="unassigned-course.pdf",
+                )
+            )
+            await session.commit()
+
+        admin_options = await client.get(
+            "/api/v1/report-cards/options", headers=admin_headers
+        )
+        teacher_options = await client.get(
+            "/api/v1/report-cards/options", headers=teacher_headers
+        )
+        assert [
+            course["course_name"] for course in admin_options.json()["courses"]
+        ] == ["Edificações"]
+        assert [
+            course["course_name"] for course in teacher_options.json()["courses"]
+        ] == []
 
     await engine.dispose()

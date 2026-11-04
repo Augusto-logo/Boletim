@@ -1,6 +1,7 @@
 # Vocabulário do domínio
 
 - **Curso**: unidade acadêmica cadastrada pelo Administrador, que organiza os boletins e delimita quais boletins um Professor pode acessar. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
+- **Exclusão de Curso**: remoção permanente de um Curso e dos lotes, boletins individuais e vínculos com Professores associados a ele.
 - **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
 - **Superusuário**: conta Administradora especial criada para o provisionamento inicial do sistema; é a autoridade administrativa que não pode ser removida nem ter seu tipo ou identificador especial alterado.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.
@@ -13,6 +14,7 @@
 - **Boletim em lote**: PDF padronizado que reúne os boletins de vários alunos de um curso, turma e período letivo.
 - **Boletim individual**: boletim de um aluno, correspondente a duas páginas do documento institucional, associado ao curso, turma e período letivo.
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
+- **Exclusão de lote de boletins**: remoção permanente do lote e de seus boletins individuais associados; o Curso permanece cadastrado.
 - **Nome de exibição do aluno**: nome usado para distinguir alunos homônimos dentro do mesmo lote, podendo conter um sufixo numérico sem alterar o nome extraído do documento.
 - **Lote em revisão**: boletins individuais gerados a partir de um boletim em lote, ainda não disponibilizados aos professores e aguardando conferência do administrador.
 - **Lote disponibilizado**: lote cujos boletins individuais estão disponíveis para consulta pelos usuários autorizados; no escopo atual, isso ocorre após o cadastro integral, sem revisão visual.
@@ -23,6 +25,9 @@
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
 - **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
 - **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.
+- **Enviar para mim**: modalidade de Envio que usa o Número do usuário associado ao perfil autenticado como destinatário.
+- **Enviar para responsável**: modalidade de Envio que usa o telefone informado para aquela solicitação; o Responsável não precisa ter conta no sistema.
+- **DDD**: código brasileiro de área telefônica, informado separadamente do número local ao endereçar um Envio para responsável.
 - **Perfil da conta**: conjunto de nome de exibição, username e número do usuário associado à identidade autenticada; o nome e o username são obrigatórios e o número do usuário é opcional.
 - **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
 - **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Pode durar até 24 horas; ao encerrar a sessão do navegador, uma sessão sem persistência não deve ser retomada. O encerramento explícito revoga apenas a sessão daquele navegador.

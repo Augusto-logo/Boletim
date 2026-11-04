@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +22,13 @@ from report_cards.schemas import (
     AcademicPeriod,
     IndividualReport,
     ProcessedBatch,
+    ReportCardBatchDeletionData,
+    ReportCardBatchListItemData,
     ReportCardListItemData,
+    ReportCardSelectionClassData,
+    ReportCardSelectionCourseData,
+    ReportCardSelectionOptionsData,
+    ReportCardSelectionStudentData,
 )
 from report_cards.utils import (
     ACADEMIC_DATA_PATTERN,
@@ -50,6 +56,10 @@ class CurrentPeriodNotConfigured(Exception):
 
 class ReportCardNotFound(Exception):
     """Raised when a report-card record or its private PDF is unavailable."""
+
+
+class ReportCardBatchNotFound(Exception):
+    """Raised when a requested report-card batch does not exist."""
 
 
 class ReportCardAccessDenied(Exception):
@@ -382,6 +392,207 @@ async def list_report_cards(
     ]
 
 
+async def list_report_card_selection_options(
+    session: AsyncSession, user: User
+) -> ReportCardSelectionOptionsData:
+    """List current-period choices the user is allowed to send."""
+    period = await get_current_academic_period(session)
+    batch_model = cast(Any, ReportCardBatch)
+    report_model = cast(Any, ReportCard)
+    course_model = cast(Any, Course)
+    statement = (
+        select(ReportCardBatch, ReportCard, Course)
+        .join(report_model, report_model.batch_id == batch_model.id)
+        .join(course_model, course_model.id == batch_model.course_id)
+        .where(
+            batch_model.academic_year == period.academic_year,
+            batch_model.academic_term == period.academic_term,
+        )
+    )
+    if user.role != AccountRole.ADMINISTRATOR.value:
+        assignment_model = cast(Any, UserCourseAssignment)
+        statement = statement.join(
+            assignment_model, assignment_model.course_id == batch_model.course_id
+        ).where(assignment_model.user_id == user.id)
+    result = await session.execute(
+        statement.order_by(
+            course_model.name,
+            batch_model.class_name,
+            report_model.display_name,
+            report_model.id,
+        )
+    )
+
+    course_names: dict[int, str] = {}
+    class_students: dict[int, dict[str, list[ReportCardSelectionStudentData]]] = {}
+    for batch_row, report_row, course_row in result:
+        batch = batch_row
+        report = report_row
+        course = course_row
+        course_id = cast(int, course.id)
+        course_names[course_id] = course.name
+        students_by_class = class_students.setdefault(course_id, {})
+        students_by_class.setdefault(batch.class_name, []).append(
+            ReportCardSelectionStudentData(
+                report_card_id=cast(int, report.id),
+                student_name=report.display_name,
+            )
+        )
+
+    courses = tuple(
+        ReportCardSelectionCourseData(
+            course_id=course_id,
+            course_name=course_names[course_id],
+            classes=tuple(
+                ReportCardSelectionClassData(
+                    class_name=class_name,
+                    students=tuple(students),
+                )
+                for class_name, students in sorted(class_students[course_id].items())
+            ),
+        )
+        for course_id in sorted(class_students, key=lambda item: course_names[item])
+    )
+    return ReportCardSelectionOptionsData(
+        academic_year=period.academic_year,
+        academic_term=period.academic_term,
+        courses=courses,
+    )
+
+
+async def list_report_card_batches(
+    session: AsyncSession,
+) -> list[ReportCardBatchListItemData]:
+    """List all imported batches with the number of individual report cards."""
+    batch_model = cast(Any, ReportCardBatch)
+    report_model = cast(Any, ReportCard)
+    course_model = cast(Any, Course)
+    result = await session.execute(
+        select(
+            batch_model,
+            course_model.name,
+            func.count(report_model.id),
+        )
+        .join(course_model, course_model.id == batch_model.course_id)
+        .outerjoin(report_model, report_model.batch_id == batch_model.id)
+        .group_by(batch_model.id, course_model.name)
+        .order_by(
+            batch_model.academic_year.desc(),
+            batch_model.academic_term.desc(),
+            course_model.name,
+            batch_model.class_name,
+        )
+    )
+    batches: list[ReportCardBatchListItemData] = []
+    for batch_row, course_name, report_count in result:
+        batch = cast(ReportCardBatch, batch_row)
+        batches.append(
+            ReportCardBatchListItemData(
+                batch_id=cast(int, batch.id),
+                course=cast(str, course_name),
+                class_name=batch.class_name,
+                academic_year=batch.academic_year,
+                academic_term=batch.academic_term,
+                report_count=cast(int, report_count),
+            )
+        )
+    return batches
+
+
+async def delete_report_card_batch(
+    session: AsyncSession, batch_id: int
+) -> ReportCardBatchDeletionData:
+    """Delete one batch and its reports, reporting any files/records left behind."""
+    report_model = cast(Any, ReportCard)
+    course_model = cast(Any, Course)
+    batch = await session.get(ReportCardBatch, batch_id)
+    if batch is None:
+        raise ReportCardBatchNotFound
+    class_name = batch.class_name
+    academic_year = batch.academic_year
+    academic_term = batch.academic_term
+
+    course_name = cast(
+        str,
+        await session.scalar(
+            select(course_model.name).where(course_model.id == batch.course_id)
+        ),
+    )
+    initial_reports = cast(
+        list[tuple[int, str]],
+        list(
+            await session.execute(
+                select(report_model.id, report_model.storage_key).where(
+                    report_model.batch_id == batch_id
+                )
+            )
+        ),
+    )
+    removable_report_ids: list[int] = []
+    deleted_file_count = 0
+    missing_file_count = 0
+    errors: list[str] = []
+    storage_root = get_storage_dir().resolve()
+
+    for report_id, storage_key in initial_reports:
+        try:
+            path = (storage_root / storage_key).resolve()
+            if not path.is_relative_to(storage_root):
+                raise OSError("Stored file path is outside the report-card volume")
+            await asyncio.to_thread(_remove_report_card_file, path)
+            deleted_file_count += 1
+            removable_report_ids.append(report_id)
+        except FileNotFoundError:
+            missing_file_count += 1
+            removable_report_ids.append(report_id)
+        except OSError as error:
+            errors.append(f"Report card {report_id}: unable to remove PDF ({error})")
+
+    try:
+        if removable_report_ids:
+            await session.execute(
+                delete(report_model).where(report_model.id.in_(removable_report_ids))
+            )
+            await session.commit()
+    except Exception as error:
+        await session.rollback()
+        errors.append(f"Unable to remove report-card records: {error}")
+
+    remaining_report_count = int(
+        await session.scalar(
+            select(func.count())
+            .select_from(report_model)
+            .where(report_model.batch_id == batch_id)
+        )
+        or 0
+    )
+    if remaining_report_count == 0:
+        try:
+            batch_to_delete = await session.get(ReportCardBatch, batch_id)
+            if batch_to_delete is not None:
+                await session.delete(batch_to_delete)
+                await session.commit()
+        except Exception as error:
+            await session.rollback()
+            errors.append(f"Unable to remove batch: {error}")
+
+    deleted = await session.get(ReportCardBatch, batch_id) is None
+    return ReportCardBatchDeletionData(
+        batch_id=batch_id,
+        course=course_name,
+        class_name=class_name,
+        academic_year=academic_year,
+        academic_term=academic_term,
+        deleted=deleted,
+        initial_report_card_count=len(initial_reports),
+        deleted_report_card_count=len(initial_reports) - remaining_report_count,
+        deleted_file_count=deleted_file_count,
+        missing_file_count=missing_file_count,
+        remaining_report_card_count=remaining_report_count,
+        errors=errors,
+    )
+
+
 async def get_report_card_pdf(
     session: AsyncSession, report_card_id: int
 ) -> tuple[bytes, str]:
@@ -399,3 +610,8 @@ async def get_report_card_pdf(
     except OSError as error:
         raise ReportCardNotFound from error
     return pdf_bytes, f"boletim-{report.id}.pdf"
+
+
+def _remove_report_card_file(path: Path) -> None:
+    """Remove one PDF from private storage."""
+    path.unlink()

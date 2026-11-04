@@ -21,4 +21,6 @@ O catálogo administrativo de cursos, a atribuição de cursos a Professores, o 
 - `PATCH /api/v1/courses/{course_id}`: altera nome, mantendo o ID; conflito de nome retorna `409`.
 - `DELETE /api/v1/courses/{course_id}`: remove cursos, lotes, boletins, vínculos e arquivos, somente Administrador; retorna contagens iniciais, removidas e restantes. Em falhas parciais, mantém o curso quando ainda houver dependências e inclui a descrição dos erros.
 
+Na tela de boletins, Administradores podem cadastrar, renomear e excluir Cursos em uma modal. A confirmação de exclusão informa a quantidade de lotes e boletins afetados e avisa que vínculos com Professores e PDFs também serão removidos. Resultados parciais permanecem explícitos e podem ser tentados novamente.
+
 As rotas administrativas de contas aceitam `course_ids` na criação e atualização de Professores e retornam os IDs atribuídos. A omissão do campo preserva as atribuições na atualização; uma lista vazia remove todas. A listagem e o envio de boletins verificam essas atribuições no backend.

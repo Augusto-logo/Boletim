@@ -44,13 +44,12 @@ O mecanismo de autenticação, sessão, cookies, proteção contra requisições
 
 ## Fluxo do Professor
 
-1. Carregar Cursos autorizados para o usuário.
-2. Após escolher Curso, carregar Turmas e boletins disponíveis.
-3. Selecionar o aluno/boletim e informar o telefone do Responsável.
-4. Mostrar um resumo para confirmação antes de enviar.
-5. Chamar a API FastAPI com os identificadores/dados selecionados e o telefone; o backend resolve e autoriza o PDF.
-6. Aguardar o retorno da operação de envio Neonize. Exibir sucesso somente após resposta positiva; não afirmar que o PDF foi entregue ou lido.
-7. Em timeout ou resultado incerto, apresentar mensagem clara e não reenviar automaticamente. O professor pode verificar manualmente.
+1. Abrir o formulário pelo cartão do painel; usuários que precisam trocar a senha inicial são encaminhados para essa etapa antes de acessá-lo.
+2. Carregar uma vez as opções autenticadas de Curso, Turma e aluno/boletim no período corrente. O backend limita as opções aos cursos atribuídos ao Professor.
+3. Selecionar o aluno/boletim. O usuário pode enviar para o número do próprio perfil ou informar DDD e número local do Responsável.
+4. Enviar diretamente ao clicar, sem confirmação intermediária, chamando a API FastAPI com o ID do boletim e o telefone; o backend resolve e autoriza o PDF.
+5. Exibir o resultado retornado pela operação Neonize por cinco segundos. Sucesso indica aceitação do envio, não entrega ou leitura.
+6. Em timeout ou resultado incerto, apresentar mensagem clara e não reenviar automaticamente. O formulário mantém os dados para a decisão manual do usuário.
 
 ## Acessibilidade e estados de interface
 

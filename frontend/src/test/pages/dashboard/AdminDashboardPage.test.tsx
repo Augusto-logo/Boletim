@@ -66,6 +66,9 @@ describe('AdminDashboardPage', () => {
     expect(
       screen.getByRole('link', { name: /Ver professores/ }),
     ).toHaveAttribute('href', '/professors')
+    expect(
+      screen.getByRole('link', { name: /Abrir formulário/ }),
+    ).toHaveAttribute('href', '/send-report-card')
   })
 
   it('shows the initial-password notice with a direct link', () => {

@@ -9,6 +9,7 @@ import { SetPasswordPage } from '@pages/password/SetPasswordPage'
 import { ProfessorsPage } from '@pages/professors/ProfessorsPage'
 import { ProfilePage } from '@pages/profile/ProfilePage'
 import { ReportCardsPage } from '@pages/report-cards/ReportCardsPage'
+import { SendReportCardPage } from '@pages/send-report-card/SendReportCardPage'
 
 function HomeRedirect() {
   const { user } = useAuth()
@@ -43,6 +44,16 @@ export default function App() {
       />
       <Route element={user ? <AppShell /> : <Navigate to="/login" replace />}>
         <Route path="/dashboard" element={<RoleDashboard />} />
+        <Route
+          path="/send-report-card"
+          element={
+            user?.must_change_password ? (
+              <Navigate to="/set-password" replace />
+            ) : (
+              <SendReportCardPage />
+            )
+          }
+        />
         <Route
           path="/profile"
           element={
