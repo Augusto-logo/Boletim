@@ -4,8 +4,8 @@ import { api } from '@api/client'
 import {
   getProfessors,
   updateProfessorStatus,
-  type Professor,
 } from '@pages/professors/services'
+import type { Professor } from '@pages/professors/types'
 
 describe('professors services', () => {
   afterEach(() => vi.restoreAllMocks())

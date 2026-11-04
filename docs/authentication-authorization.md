@@ -2,7 +2,7 @@
 
 ## Estado
 
-O backend implementa autenticação local por formulário OAuth2 Password e JWT Bearer, além de autorização de Administrador nas rotas administrativas e autorização por curso nas operações de boletins. O frontend ainda usa o contrato anterior de sessão/cookie e não foi atualizado para consumir este mecanismo.
+O backend implementa autenticação local por formulário OAuth2 Password e JWT Bearer, com sessões revogáveis e cookie HttpOnly para renovação. O frontend consome o contrato `/auth/token`, `/auth/refresh`, `/auth/logout` e `/accounts/profile/me`.
 
 ## Escopo implementado
 
@@ -10,7 +10,9 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 - A conta Superusuária inicial é criada por `make -C backend create_super_user`.
 - Administradores podem criar e gerenciar usuários dos dois tipos; não há cadastro público.
 - Senhas são armazenadas com hash Argon2 e nunca retornadas pela API.
-- Tokens JWT Bearer têm validade de 15 minutos; não há sessão persistida nem refresh. Contas desativadas são bloqueadas mesmo com token ainda válido.
+- Tokens JWT Bearer têm validade de 15 minutos e estão vinculados a uma sessão persistida. A credencial de renovação fica em cookie HttpOnly, SameSite=Lax e limitado às rotas de autenticação; a sessão pode ser renovada até 24 horas após o login, sem deslizamento do prazo.
+- `POST /auth/token` recebe o formulário OAuth2 e `remember_me`. Quando marcado, o cookie expira no máximo em 24 horas; desmarcado, é um cookie de sessão do navegador. `POST /auth/refresh` rotaciona a credencial e emite um novo token de acesso. `POST /auth/logout` revoga somente a sessão vinculada ao cookie atual.
+- Tokens associados a sessões revogadas deixam de autorizar requisições imediatamente. Contas desativadas também são bloqueadas.
 - A assinatura JWT requer `JWT_SECRET_KEY`; o valor de desenvolvimento do Compose não deve ser usado fora desse ambiente.
 - As rotas de gerenciamento de usuários exigem token válido de Administrador.
 - Usuários consultam e alteram o próprio perfil; Administradores também alteram perfil de outras contas. O username do Superusuário é imutável.
@@ -19,10 +21,10 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 ## Requisitos futuros
 
 - A primeira autenticação de uma conta exigirá a troca da credencial inicial.
-- Sessões terão expiração por inatividade e proteção adequada contra requisições forjadas, se o mecanismo de sessão for adotado.
+- A expiração por inatividade e a limitação de tentativas de autenticação permanecem pendentes.
 
 ## Identidade institucional
 
 LDAP/AD/SSO não faz parte do MVP. Uma integração institucional poderá ser avaliada quando houver requisitos, documentação e ambiente de validação.
 
-Proteção contra tentativas repetidas, revogação geral antecipada de tokens, troca obrigatória da credencial inicial e auditoria permanecem pendentes. O bloqueio de tokens de uma conta desativada não representa revogação geral: depende do estado atual dessa conta no banco.
+Proteção contra tentativas repetidas, revogação geral antecipada de sessões, troca obrigatória da credencial inicial e auditoria permanecem pendentes.

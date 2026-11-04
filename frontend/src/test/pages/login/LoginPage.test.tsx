@@ -50,8 +50,45 @@ describe('LoginPage', () => {
       target: { value: 'secret' },
     })
     fireEvent.click(fields.getByRole('button', { name: /entrar/i }))
-    await waitFor(() => expect(login).toHaveBeenCalledWith('admin', 'secret'))
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith('admin', 'secret', false),
+    )
     expect(navigate).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('supports session duration and password visibility controls', async () => {
+    login.mockResolvedValue({ must_change_password: false })
+    const { container } = renderPage()
+    const fields = within(container)
+    fireEvent.change(fields.getByLabelText('Usuário'), {
+      target: { value: 'admin' },
+    })
+    fireEvent.change(fields.getByLabelText('Senha'), {
+      target: { value: 'secret' },
+    })
+    fireEvent.click(fields.getByRole('button', { name: 'Mostrar senha' }))
+    expect(fields.getByLabelText('Senha')).toHaveAttribute('type', 'text')
+    fireEvent.click(fields.getByLabelText('Manter sessão por 1 dia'))
+    fireEvent.click(fields.getByRole('button', { name: /entrar/i }))
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith('admin', 'secret', true),
+    )
+  })
+
+  it('sends an unremembered session by default', async () => {
+    login.mockResolvedValue({ must_change_password: false })
+    const { container } = renderPage()
+    const fields = within(container)
+    fireEvent.change(fields.getByLabelText('Usuário'), {
+      target: { value: 'admin' },
+    })
+    fireEvent.change(fields.getByLabelText('Senha'), {
+      target: { value: 'secret' },
+    })
+    fireEvent.click(fields.getByRole('button', { name: /entrar/i }))
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith('admin', 'secret', false),
+    )
   })
 
   it('shows a useful message after rejected login', async () => {

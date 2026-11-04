@@ -17,8 +17,11 @@ export function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const signOut = async () => {
-    await logout()
-    navigate('/login')
+    try {
+      await logout()
+    } finally {
+      navigate('/login')
+    }
   }
 
   return (

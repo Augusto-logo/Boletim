@@ -1,44 +1,50 @@
-import type { User } from '@/auth/types'
-import { api } from '@api/client'
-import { errorMessage } from '@utils/errors'
-
-async function withErrorMessage<T>(
-  request: () => Promise<T>,
-  fallback: string,
-): Promise<T> {
-  try {
-    return await request()
-  } catch (error) {
-    throw new Error(errorMessage(error, fallback))
-  }
-}
+import { mapApiUserToUser, withErrorMessage } from '@/auth/helpers'
+import type { ApiUser, TokenResponse, User } from '@/auth/types'
+import { api, setAccessToken } from '@api/client'
 
 export async function getCurrentUser(): Promise<User> {
   return withErrorMessage(async () => {
-    const { data } = await api.get<User>('/auth/me')
-    return data
+    const { data: token } = await api.post<TokenResponse>('/auth/refresh')
+    setAccessToken(token.access_token)
+    const { data } = await api.get<ApiUser>('/accounts/profile/me')
+    return mapApiUserToUser(data)
   }, 'Não foi possível verificar a sessão.')
 }
 
-export async function login(username: string, password: string): Promise<User> {
+export async function login(
+  username: string,
+  password: string,
+  rememberMe: boolean,
+): Promise<User> {
   return withErrorMessage(async () => {
-    const { data } = await api.post<User>('/auth/login', { username, password })
-    return data
+    const form = new URLSearchParams({ username, password })
+    const { data: token } = await api.post<TokenResponse>(
+      `/auth/token?remember_me=${rememberMe}`,
+      form,
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
+    )
+    setAccessToken(token.access_token)
+    const { data } = await api.get<ApiUser>('/accounts/profile/me')
+    return mapApiUserToUser(data)
   }, 'Não foi possível entrar. Verifique seus dados.')
 }
 
 export async function logout(): Promise<void> {
-  await withErrorMessage(
-    () => api.post('/auth/logout').then(() => undefined),
-    'Não foi possível encerrar a sessão.',
-  )
+  try {
+    await withErrorMessage(
+      () => api.post('/auth/logout').then(() => undefined),
+      'Não foi possível encerrar a sessão.',
+    )
+  } finally {
+    setAccessToken(null)
+  }
 }
 
 export async function changePassword(newPassword: string): Promise<void> {
   await withErrorMessage(
     () =>
       api
-        .post('/auth/password', { new_password: newPassword })
+        .patch('/accounts/profile/me', { password: newPassword })
         .then(() => undefined),
     'Não foi possível alterar a senha.',
   )

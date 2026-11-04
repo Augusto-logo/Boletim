@@ -13,7 +13,7 @@ export function Button({
 }: ButtonProps) {
   const variantClasses =
     variant === 'primary'
-      ? 'border-transparent bg-[#18354c] text-white hover:bg-[#102b40] disabled:cursor-wait disabled:opacity-60'
+      ? 'border-transparent bg-[#c62828] text-white hover:bg-[#a61f1f] disabled:cursor-wait disabled:opacity-60'
       : 'border-[#d8e0e6] bg-white text-[#506071]'
 
   return (

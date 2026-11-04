@@ -1,14 +1,22 @@
 """Application operations for local users and authentication."""
 
+import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.models import AccountRole, User, UserCourseAssignment
+from accounts.config import SESSION_MAX_AGE_SECONDS
+from accounts.models import AccountRole, AuthSession, User, UserCourseAssignment
 from accounts.schemas import ProfileUpdate, UserCreate, UserUpdate
-from accounts.security import hash_password, verify_password
+from accounts.security import (
+    create_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
 from courses.models import Course
 
 
@@ -34,6 +42,89 @@ class UserDeletionForbidden(Exception):
 
 class InvalidCourseAssignment(Exception):
     """Raised when assignments do not reference valid Professor courses."""
+
+
+class InvalidSession(Exception):
+    """Raised when a refresh token does not identify an active session."""
+
+
+async def create_auth_session(
+    session: AsyncSession, user: User, remember_me: bool
+) -> tuple[AuthSession, str]:
+    if user.id is None:
+        raise RuntimeError("User record has no ID")
+    now = datetime.now(UTC)
+    refresh_token = create_refresh_token()
+    auth_session = AuthSession(
+        id=str(uuid.uuid4()),
+        user_id=user.id,
+        refresh_token_hash=hash_refresh_token(refresh_token),
+        created_at=now,
+        expires_at=now + timedelta(seconds=SESSION_MAX_AGE_SECONDS),
+        remember_me=remember_me,
+    )
+    session.add(auth_session)
+    await session.commit()
+    return auth_session, refresh_token
+
+
+async def rotate_auth_session(
+    session: AsyncSession, refresh_token: str
+) -> tuple[AuthSession, User, str]:
+    auth_session = await session.scalar(
+        select(AuthSession)
+        .where(
+            cast(Any, AuthSession.refresh_token_hash)
+            == hash_refresh_token(refresh_token)
+        )
+        .with_for_update()
+    )
+    now = datetime.now(UTC)
+    if (
+        auth_session is None
+        or auth_session.revoked_at is not None
+        or _as_utc(auth_session.expires_at) <= now
+    ):
+        raise InvalidSession
+    user = await session.get(User, auth_session.user_id)
+    if user is None or user.is_deleted:
+        auth_session.revoked_at = now
+        await session.commit()
+        raise InvalidSession
+    next_token = create_refresh_token()
+    auth_session.refresh_token_hash = hash_refresh_token(next_token)
+    await session.commit()
+    return auth_session, user, next_token
+
+
+async def revoke_auth_session(session: AsyncSession, refresh_token: str) -> None:
+    auth_session = await session.scalar(
+        select(AuthSession).where(
+            cast(Any, AuthSession.refresh_token_hash)
+            == hash_refresh_token(refresh_token)
+        )
+    )
+    if auth_session is not None and auth_session.revoked_at is None:
+        auth_session.revoked_at = datetime.now(UTC)
+        await session.commit()
+
+
+async def get_active_auth_session(
+    session: AsyncSession, session_id: str, user_id: int
+) -> AuthSession | None:
+    auth_session = await session.get(AuthSession, session_id)
+    if (
+        auth_session is None
+        or auth_session.user_id != user_id
+        or auth_session.revoked_at is not None
+        or _as_utc(auth_session.expires_at) <= datetime.now(UTC)
+    ):
+        return None
+    return auth_session
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
 async def create_user(session: AsyncSession, data: UserCreate) -> User:

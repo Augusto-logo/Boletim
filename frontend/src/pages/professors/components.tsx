@@ -4,7 +4,7 @@ import { KeyRound, Search, UserRoundPen, UsersRound } from 'lucide-react'
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { TextInput } from '@components/TextInput'
-import type { Professor, ProfessorDraft } from '@pages/professors/services'
+import type { Professor, ProfessorDraft } from '@pages/professors/types'
 
 type ProfessorFormProps = {
   draft: ProfessorDraft
@@ -24,14 +24,14 @@ export function ProfessorForm({
   onCancel,
 }: ProfessorFormProps) {
   return (
-    <section className="mb-[18px] rounded-[11px] border border-boletim-border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
+    <section className="border-boletim-border mb-[18px] rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
       <div className="mb-[21px] flex items-center gap-3">
         <span className="grid size-[37px] place-items-center rounded-[9px] bg-[#eaf1f7] text-[#315c7b]">
           <UserRoundPen size={19} />
         </span>
         <div>
           <h2>Novo Professor</h2>
-          <p className="m-0 text-[11px] text-boletim-muted">
+          <p className="text-boletim-muted m-0 text-[11px]">
             A senha inicial deverá ser alterada no primeiro acesso.
           </p>
         </div>
@@ -128,10 +128,10 @@ export function ProfessorsTable({
   onToggleStatus,
 }: ProfessorsTableProps) {
   return (
-    <section className="overflow-hidden rounded-[11px] border border-boletim-border bg-white shadow-[0_2px_6px_#23394a08]">
-      <div className="flex items-center justify-between gap-[15px] border-b border-boletim-border px-[22px] py-5 max-[620px]:flex-col max-[620px]:items-start">
+    <section className="border-boletim-border overflow-hidden rounded-[11px] border bg-white shadow-[0_2px_6px_#23394a08]">
+      <div className="border-boletim-border flex items-center justify-between gap-[15px] border-b px-[22px] py-5 max-[620px]:flex-col max-[620px]:items-start">
         <div className="flex items-center gap-[10px]">
-          <h2 className="m-0 text-[15px] text-boletim-navy">
+          <h2 className="text-boletim-navy m-0 text-[15px]">
             Equipe cadastrada
           </h2>
           <span className="rounded-[20px] bg-[#eef2f5] px-2 py-[3px] text-[10px] font-bold text-[#5e6f7e]">
@@ -141,7 +141,7 @@ export function ProfessorsTable({
         <label className="flex h-9 min-w-[min(290px,50%)] items-center gap-2 rounded-md border border-[#dfe5e9] px-[10px] text-[#85919b] max-[620px]:w-full">
           <Search size={16} />
           <input
-            className="w-full min-w-0 border-0 text-[11px] text-boletim-text outline-none"
+            className="text-boletim-text w-full min-w-0 border-0 text-[11px] outline-none"
             aria-label="Buscar Professor"
             placeholder="Buscar por nome ou usuário"
             value={search}
@@ -205,7 +205,7 @@ export function ProfessorsTable({
                   <td className="h-[59px] border-t border-[#edf0f2] px-4 text-[11px] text-[#536372]">
                     <div className="flex items-center justify-end gap-[5px]">
                       <button
-                        className="cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] text-[#73818c] hover:bg-[#f0f4f6] hover:text-boletim-navy"
+                        className="hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] text-[#73818c] hover:bg-[#f0f4f6]"
                         title="Redefinir senha temporária"
                         aria-label={`Redefinir senha de ${professor.username}`}
                         onClick={() => onResetPassword(professor)}
@@ -213,7 +213,7 @@ export function ProfessorsTable({
                         <KeyRound size={16} />
                       </button>
                       <button
-                        className="cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] text-[#73818c] hover:bg-[#f0f4f6] hover:text-boletim-navy"
+                        className="hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] text-[#73818c] hover:bg-[#f0f4f6]"
                         onClick={() => onToggleStatus(professor)}
                       >
                         {professor.is_active ? 'Desativar' : 'Reativar'}

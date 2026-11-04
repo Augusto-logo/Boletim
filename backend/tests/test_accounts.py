@@ -65,6 +65,7 @@ async def test_account_authentication_and_administration(
         teacher_login = await client.post(
             "/api/v1/auth/token",
             data={"username": "teacher", "password": "teacher-password"},
+            headers={"Origin": "http://test"},
         )
         assert teacher_login.status_code == 200
         teacher_token = teacher_login.json()["access_token"]
@@ -76,7 +77,9 @@ async def test_account_authentication_and_administration(
         assert forbidden.status_code == 403
 
         admin_login = await client.post(
-            "/api/v1/auth/token", data={"username": "ADMIN", "password": "admin"}
+            "/api/v1/auth/token",
+            data={"username": "ADMIN", "password": "admin"},
+            headers={"Origin": "http://test"},
         )
         assert admin_login.status_code == 200
         token_response = admin_login.json()
@@ -114,6 +117,7 @@ async def test_account_authentication_and_administration(
         second_admin_login = await client.post(
             "/api/v1/auth/token",
             data={"username": "second-admin", "password": "initial-password"},
+            headers={"Origin": "http://test"},
         )
         assert second_admin_login.status_code == 200
         second_admin_headers = {
@@ -139,6 +143,7 @@ async def test_account_authentication_and_administration(
         new_teacher_login = await client.post(
             "/api/v1/auth/token",
             data={"username": "new-teacher", "password": "initial-password"},
+            headers={"Origin": "http://test"},
         )
         assert new_teacher_login.status_code == 200
         new_teacher_token = new_teacher_login.json()["access_token"]
@@ -188,6 +193,7 @@ async def test_account_authentication_and_administration(
         blocked_login = await client.post(
             "/api/v1/auth/token",
             data={"username": "new-teacher", "password": "initial-password"},
+            headers={"Origin": "http://test"},
         )
         assert blocked_login.status_code == 401
 
@@ -207,6 +213,7 @@ async def test_account_authentication_and_administration(
             await client.post(
                 "/api/v1/auth/token",
                 data={"username": "new-teacher", "password": "initial-password"},
+                headers={"Origin": "http://test"},
             )
         ).status_code == 200
 
@@ -344,6 +351,57 @@ async def test_account_authentication_and_administration(
             headers=admin_headers,
         )
         assert unknown_privilege.status_code == 422
+
+        session_login = await client.post(
+            "/api/v1/auth/token?remember_me=true",
+            data={"username": "teacher-renamed", "password": "teacher-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert session_login.status_code == 200
+        assert "httponly" in session_login.headers["set-cookie"].lower()
+        cookie_header = session_login.headers["set-cookie"].lower()
+        max_age = int(cookie_header.split("max-age=", 1)[1].split(";", 1)[0])
+        assert 0 < max_age <= 24 * 60 * 60
+        session_token = session_login.json()["access_token"]
+        old_refresh_token = client.cookies.get("boletim_refresh")
+        assert old_refresh_token is not None
+        rotated = await client.post(
+            "/api/v1/auth/refresh", headers={"Origin": "http://test"}
+        )
+        assert rotated.status_code == 200
+        assert client.cookies.get("boletim_refresh") != old_refresh_token
+        assert session_token
+        assert (
+            await client.post(
+                "/api/v1/auth/refresh",
+                cookies={"boletim_refresh": old_refresh_token},
+                headers={"Origin": "http://test"},
+            )
+        ).status_code == 401
+        assert (
+            await client.get(
+                "/api/v1/accounts/profile/me",
+                headers={"Authorization": f"Bearer {session_token}"},
+            )
+        ).status_code == 200
+        revoked = await client.post(
+            "/api/v1/auth/logout", headers={"Origin": "http://test"}
+        )
+        assert revoked.status_code == 204
+        assert (
+            await client.get(
+                "/api/v1/accounts/profile/me",
+                headers={"Authorization": f"Bearer {rotated.json()['access_token']}"},
+            )
+        ).status_code == 401
+
+        temporary_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher-renamed", "password": "teacher-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert temporary_login.status_code == 200
+        assert "max-age" not in temporary_login.headers["set-cookie"].lower()
 
     await engine.dispose()
 

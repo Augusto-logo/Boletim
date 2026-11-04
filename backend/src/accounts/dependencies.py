@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from accounts.models import AccountRole, User
 from accounts.security import decode_access_token
-from accounts.services import UserNotFound, get_user
+from accounts.services import UserNotFound, get_active_auth_session, get_user
 from core.database import get_session
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
@@ -18,16 +18,18 @@ SessionDependency = Annotated[AsyncSession, Depends(get_session)]
 async def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)], session: SessionDependency
 ) -> User:
-    user_id = decode_access_token(token)
-    if user_id is None:
+    token_subject = decode_access_token(token)
+    if token_subject is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    user_id, session_id = token_subject
     try:
         user = await get_user(session, user_id)
-        if user.is_deleted:
+        auth_session = await get_active_auth_session(session, session_id, user_id)
+        if user.is_deleted or auth_session is None:
             raise UserNotFound
         return user
     except UserNotFound as error:

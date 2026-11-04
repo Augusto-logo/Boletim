@@ -6,7 +6,33 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-let csrfToken: string | null = null
+let accessToken: string | null = null
+let refreshRequest: Promise<string | null> | null = null
+
+export function setAccessToken(token: string | null) {
+  accessToken = token
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshRequest) {
+    refreshRequest = axios
+      .post<{ access_token: string }>('/api/v1/auth/refresh', undefined, {
+        withCredentials: true,
+      })
+      .then(({ data }) => {
+        accessToken = data.access_token
+        return accessToken
+      })
+      .catch(() => {
+        accessToken = null
+        return null
+      })
+      .finally(() => {
+        refreshRequest = null
+      })
+  }
+  return refreshRequest
+}
 
 function requestRoute(config: { baseURL?: string; url?: string }) {
   const base = config.baseURL ?? '/api/v1'
@@ -46,7 +72,10 @@ function logDevelopmentRequest(config: {
     type: 'request',
     method,
     route: requestRoute(config),
-    ...(['POST', 'PUT', 'PATCH'].includes(method) ? { body: config.data } : {}),
+    ...(['POST', 'PUT', 'PATCH'].includes(method) &&
+    !config.url?.startsWith('/auth/token')
+      ? { body: config.data }
+      : {}),
   })
 }
 
@@ -67,19 +96,8 @@ function logDevelopmentResponse(
 
 api.interceptors.request.use(async (config) => {
   logDevelopmentRequest(config)
-  if (
-    ['post', 'put', 'patch', 'delete'].includes(
-      config.method?.toLowerCase() ?? '',
-    )
-  ) {
-    if (!csrfToken) {
-      const response = await axios.get<{ csrfToken: string }>(
-        '/api/v1/auth/csrf',
-        { withCredentials: true },
-      )
-      csrfToken = response.data.csrfToken
-    }
-    config.headers.set('X-CSRFToken', csrfToken)
+  if (accessToken && !config.url?.startsWith('/auth/token')) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`)
   }
   return config
 })
@@ -98,6 +116,25 @@ api.interceptors.response.use(
   },
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
+      const originalRequest = error.config
+      if (
+        error.response?.status === 401 &&
+        originalRequest &&
+        !originalRequest.headers['x-auth-retried'] &&
+        !originalRequest.url?.startsWith('/auth/token') &&
+        originalRequest.url !== '/auth/refresh' &&
+        originalRequest.url !== '/auth/logout'
+      ) {
+        originalRequest.headers['x-auth-retried'] = 'true'
+        return refreshAccessToken().then((token) => {
+          if (token) {
+            originalRequest.headers.Authorization = `Bearer ${token}`
+            return api(originalRequest)
+          }
+          accessToken = null
+          return Promise.reject(error)
+        })
+      }
       if (error.response) {
         logDevelopmentResponse(
           error.config ?? {},
@@ -113,7 +150,6 @@ api.interceptors.response.use(
           message: error.message,
         })
       }
-      if (error.response?.status === 401) csrfToken = null
     }
     return Promise.reject(error)
   },

@@ -1,8 +1,9 @@
 """Persistence models for local user accounts."""
 
+from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Index, String, func, text
+from sqlalchemy import CheckConstraint, DateTime, Index, String, func, text
 from sqlmodel import Field, SQLModel
 
 
@@ -53,3 +54,19 @@ class UserCourseAssignment(SQLModel, table=True):
     course_id: int = Field(
         foreign_key="courses.id", primary_key=True, ondelete="CASCADE"
     )
+
+
+class AuthSession(SQLModel, table=True):
+    """A revocable browser session used to rotate access tokens."""
+
+    __tablename__ = "auth_sessions"
+
+    id: str = Field(primary_key=True, max_length=36)
+    user_id: int = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
+    refresh_token_hash: str = Field(sa_type=String(64), unique=True)
+    created_at: datetime = Field(sa_type=DateTime(timezone=True), nullable=False)
+    expires_at: datetime = Field(
+        sa_type=DateTime(timezone=True), nullable=False, index=True
+    )
+    revoked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    remember_me: bool = Field(default=False, nullable=False)

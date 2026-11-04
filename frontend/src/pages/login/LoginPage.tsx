@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, LockKeyhole } from 'lucide-react'
+import { ArrowRight, BookOpen, Eye, EyeOff } from 'lucide-react'
 
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@components/Button'
@@ -12,6 +12,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -20,7 +22,7 @@ export function LoginPage() {
     setError('')
     setBusy(true)
     try {
-      const user = await login(username, password)
+      const user = await login(username, password, rememberMe)
       navigate(user.must_change_password ? '/password' : '/dashboard')
     } catch (failure) {
       setError(
@@ -34,44 +36,30 @@ export function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen grid-cols-[minmax(300px,44%)_1fr] bg-white max-[620px]:grid-cols-1">
-      <section className="relative flex min-h-screen w-[410px] flex-col justify-between overflow-hidden bg-boletim-navy px-[clamp(30px,6vw,88px)] py-[35px] text-white after:absolute after:right-[-210px] after:bottom-[-145px] after:h-[410px] after:rounded-full after:border after:border-white/10 after:shadow-[0_0_0_50px_#ffffff07,0_0_0_100px_#ffffff04] max-[620px]:min-h-[210px] max-[620px]:px-[25px] max-[620px]:py-[23px]">
-        <div className="z-10 flex items-center gap-[10px] text-[17px] font-bold">
-          <span className="inline-grid size-[34px] place-items-center rounded-[9px] bg-white/10 text-white">
-            <BookOpen size={21} />
+    <main className="grid min-h-screen grid-cols-[60%_40%] bg-[#f5f7f4] max-[720px]:grid-cols-1">
+      <section className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#8fc74a] px-[clamp(32px,7vw,100px)] py-12 text-[#373435] after:absolute after:right-[-210px] after:bottom-[-145px] after:h-[410px] after:rounded-full after:border after:border-[#373435]/10 after:shadow-[0_0_0_50px_#37343507,0_0_0_100px_#37343504] max-[720px]:min-h-0 max-[720px]:px-7 max-[720px]:py-8">
+        <div className="z-10 flex items-center gap-3 text-2xl font-bold tracking-[-0.5px]">
+          <span className="inline-grid size-12 place-items-center rounded-xl bg-white/45 text-[#373435]">
+            <BookOpen size={28} />
           </span>{' '}
           Boletim
         </div>
-        <div className="z-10 mt-[-30px] max-[620px]:my-[26px]">
-          <span className="text-[10px] font-bold tracking-[1.05px] text-[#c3d5e2]">
-            PLATAFORMA ESCOLAR
-          </span>
-          <h1 className="my-[15px] text-[clamp(29px,3vw,42px)] leading-[1.2] tracking-[-1px] text-white max-[620px]:text-[28px]">
-            Boletins escolares,
-            <br />
-            com cuidado e clareza.
+        <div className="z-10 mt-10 max-w-[620px] max-[720px]:mt-5">
+          <h1 className="m-0 text-[clamp(30px,3.5vw,48px)] leading-[1.12] font-bold tracking-[-1.2px] text-[#373435]">
+            Plataforma de Gerenciamento de Boletins
           </h1>
-          <p className="max-w-[370px] text-[13px] leading-[1.7] text-[#d0dbe3] max-[620px]:hidden">
-            Um espaço seguro para apoiar a comunicação entre escola e famílias.
+          <p className="mt-4 text-base/relaxed text-[#373435]">
+            Envio de Boletins via WhatsApp
           </p>
         </div>
-        <span className="z-10 text-[10px] text-[#b6c7d3] max-[620px]:hidden">
-          © 2026 Boletim
-        </span>
       </section>
-      <section className="grid place-items-center p-9 max-[620px]:px-6 max-[620px]:py-10">
-        <div className="w-[min(370px,100%)]">
-          <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
-            ACESSO À PLATAFORMA
-          </span>
-          <h2 className="my-[11px] mb-[5px] text-[28px] tracking-[-0.7px] text-boletim-navy">
-            Bem-vindo
+      <section className="grid min-h-screen place-items-center px-8 py-12 max-[720px]:min-h-0 max-[720px]:px-6 max-[720px]:py-9">
+        <div className="w-[min(410px,100%)] rounded-2xl border border-[#e1e7de] bg-white p-9 shadow-[0_16px_45px_#253b2412] max-[720px]:p-7">
+          <h2 className="m-0 text-[26px] font-bold tracking-[-0.5px] text-[#373435]">
+            Insira suas credenciais
           </h2>
-          <p className="m-0 text-[13px] leading-[1.65] text-boletim-muted">
-            Entre com suas credenciais institucionais.
-          </p>
-          <form className="mt-[30px] flex flex-col gap-4" onSubmit={submit}>
-            <label className="flex flex-col gap-[7px] text-xs font-semibold text-[#465768]">
+          <form className="mt-7 flex flex-col gap-5" onSubmit={submit}>
+            <label className="flex flex-col gap-2 text-sm font-semibold text-[#373435]">
               Usuário
               <TextInput
                 autoComplete="username"
@@ -81,26 +69,43 @@ export function LoginPage() {
                 autoFocus
               />
             </label>
-            <label className="flex flex-col gap-[7px] text-xs font-semibold text-[#465768]">
+            <label className="flex flex-col gap-2 text-sm font-semibold text-[#373435]">
               Senha
-              <span className="flex h-10 items-center gap-2 rounded-md border border-[#dce3e8] pl-[11px] text-[#94a0a9] focus-within:border-[#6c92aa] focus-within:ring-[3px] focus-within:ring-[#254b6310] [&>input]:flex-1">
-                <LockKeyhole size={16} />
+              <span className="flex h-11 items-center gap-2 rounded-md border border-[#dce3e8] pr-2 pl-[11px] focus-within:border-[#618d2c] focus-within:ring-[3px] focus-within:ring-[#8fc74a30] [&>input]:flex-1">
                 <TextInput
                   variant="compact"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
                 />
+                <button
+                  type="button"
+                  className="grid size-8 place-items-center rounded-sm text-[#596354] hover:bg-[#f0f4ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#618d2c]"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-[#373435]">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+                className="size-4 accent-[#618d2c]"
+              />
+              Manter sessão por 1 dia
             </label>
             {error && (
               <FeedbackMessage variant="error">{error}</FeedbackMessage>
             )}
             <Button
               fullWidth
-              className="transition-colors"
+              className="min-h-12 text-sm transition-colors"
               type="submit"
               disabled={busy}
             >
@@ -113,7 +118,7 @@ export function LoginPage() {
               )}
             </Button>
           </form>
-          <p className="mt-6 text-center text-[10px] text-[#87939c]">
+          <p className="mt-6 text-center text-xs/relaxed text-[#596354]">
             Problemas para acessar? Procure o Administrador do sistema.
           </p>
         </div>

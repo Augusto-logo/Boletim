@@ -1,24 +1,6 @@
 import { api } from '@api/client'
-import { errorMessage } from '@utils/errors'
-
-export type Professor = {
-  id: number
-  username: string
-  display_name: string
-  whatsapp_number: string
-  is_active: boolean
-}
-
-export type ProfessorDraft = {
-  username: string
-  display_name: string
-  whatsapp_number: string
-  password: string
-}
-
-function requestError(error: unknown, fallback: string): Error {
-  return new Error(errorMessage(error, fallback))
-}
+import { normalizeWhatsappNumber, requestError } from './helpers'
+import type { Professor, ProfessorDraft } from './types'
 
 export async function getProfessors(): Promise<Professor[]> {
   try {
@@ -41,7 +23,7 @@ export async function updateProfessorStatus(
   professor: Professor,
 ): Promise<void> {
   try {
-    const digits = professor.whatsapp_number.replace(/^\+55/, '')
+    const digits = normalizeWhatsappNumber(professor.whatsapp_number)
     await api.put(`/admin/professors/${professor.id}`, {
       username: professor.username,
       display_name: professor.display_name,

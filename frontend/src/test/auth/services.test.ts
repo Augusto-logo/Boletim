@@ -10,27 +10,47 @@ describe('authentication services', () => {
     const user = {
       id: 1,
       username: 'admin',
-      display_name: 'Admin',
+      name: 'Admin',
       role: 'administrator' as const,
-      must_change_password: false,
-      is_active: true,
+      phone_number: null,
+      is_super_user: true,
+      is_deleted: false,
+      course_ids: [],
     }
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: user })
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: user })
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ data: { access_token: 'first-token' } })
+      .mockResolvedValueOnce({ data: { access_token: 'second-token' } })
+      .mockResolvedValueOnce({ data: undefined })
+      .mockResolvedValueOnce({ data: undefined })
+    vi.spyOn(api, 'patch').mockResolvedValue({ data: undefined })
 
-    await expect(getCurrentUser()).resolves.toEqual(user)
-    await expect(login('admin', 'secret')).resolves.toEqual(user)
+    await expect(getCurrentUser()).resolves.toMatchObject({
+      ...user,
+      display_name: 'Admin',
+      must_change_password: false,
+      is_active: true,
+    })
+    await expect(login('admin', 'secret', true)).resolves.toMatchObject({
+      ...user,
+      display_name: 'Admin',
+    })
     await expect(logout()).resolves.toBeUndefined()
     await expect(changePassword('new-password')).resolves.toBeUndefined()
 
-    expect(get).toHaveBeenCalledWith('/auth/me')
-    expect(post).toHaveBeenNthCalledWith(1, '/auth/login', {
-      username: 'admin',
-      password: 'secret',
-    })
-    expect(post).toHaveBeenNthCalledWith(2, '/auth/logout')
-    expect(post).toHaveBeenNthCalledWith(3, '/auth/password', {
-      new_password: 'new-password',
+    expect(post).toHaveBeenNthCalledWith(1, '/auth/refresh')
+    expect(get).toHaveBeenNthCalledWith(1, '/accounts/profile/me')
+    expect(post).toHaveBeenNthCalledWith(
+      2,
+      '/auth/token?remember_me=true',
+      expect.any(URLSearchParams),
+      expect.any(Object),
+    )
+    expect(get).toHaveBeenNthCalledWith(2, '/accounts/profile/me')
+    expect(post).toHaveBeenNthCalledWith(3, '/auth/logout')
+    expect(api.patch).toHaveBeenCalledWith('/accounts/profile/me', {
+      password: 'new-password',
     })
   })
 
@@ -40,7 +60,7 @@ describe('authentication services', () => {
       response: { data: { detail: 'Credenciais inválidas.' } },
     })
 
-    await expect(login('admin', 'wrong')).rejects.toThrow(
+    await expect(login('admin', 'wrong', false)).rejects.toThrow(
       'Credenciais inválidas.',
     )
   })

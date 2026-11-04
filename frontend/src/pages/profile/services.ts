@@ -1,7 +1,6 @@
 import { api } from '@api/client'
 import { errorMessage } from '@utils/errors'
-
-export type Profile = { display_name: string; whatsapp_number: string }
+import type { Profile } from './types'
 
 export async function getProfile(): Promise<Profile> {
   try {

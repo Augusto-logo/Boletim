@@ -1,7 +1,6 @@
 import { api } from '@api/client'
 import { errorMessage } from '@utils/errors'
-
-export type DashboardSummary = { professor_count: number }
+import type { DashboardSummary } from './types'
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   try {

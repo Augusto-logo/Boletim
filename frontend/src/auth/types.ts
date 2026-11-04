@@ -6,3 +6,19 @@ export type User = {
   must_change_password: boolean
   is_active: boolean
 }
+
+export type ApiUser = {
+  id: number
+  username: string
+  name: string | null
+  role: User['role']
+  phone_number: string | null
+  is_super_user: boolean
+  is_deleted: boolean
+  course_ids: number[]
+}
+
+export type TokenResponse = {
+  access_token: string
+  token_type: 'bearer'
+}

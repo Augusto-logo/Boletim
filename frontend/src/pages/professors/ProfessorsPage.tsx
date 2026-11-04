@@ -9,9 +9,8 @@ import {
   getProfessors,
   resetProfessorPassword,
   updateProfessorStatus,
-  type Professor,
-  type ProfessorDraft,
 } from '@pages/professors/services'
+import type { Professor, ProfessorDraft } from '@pages/professors/types'
 
 const emptyDraft: ProfessorDraft = {
   username: '',
@@ -107,10 +106,10 @@ export function ProfessorsPage() {
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
             EQUIPE
           </span>
-          <h1 className="my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] text-boletim-navy max-[620px]:text-[25px]">
+          <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
             Professores
           </h1>
-          <p className="m-0 text-[13px] leading-[1.65] text-boletim-muted">
+          <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
             Gerencie o acesso dos Professores à plataforma.
           </p>
         </div>

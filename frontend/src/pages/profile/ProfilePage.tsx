@@ -4,11 +4,8 @@ import { Save } from 'lucide-react'
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { TextInput } from '@components/TextInput'
-import {
-  getProfile,
-  updateProfile,
-  type Profile,
-} from '@pages/profile/services'
+import { getProfile, updateProfile } from '@pages/profile/services'
+import type { Profile } from '@pages/profile/types'
 
 export function ProfilePage() {
   const [profile, setProfile] = useState<Profile>({
@@ -52,15 +49,15 @@ export function ProfilePage() {
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
             CONFIGURAÇÕES
           </span>
-          <h1 className="my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] text-boletim-navy max-[620px]:text-[25px]">
+          <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
             Perfil institucional
           </h1>
-          <p className="m-0 text-[13px] leading-[1.65] text-boletim-muted">
+          <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
             Informações da conta Administrador e do número remetente.
           </p>
         </div>
       </div>
-      <section className="rounded-[11px] border border-boletim-border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
+      <section className="border-boletim-border rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <label className="flex flex-col gap-[7px] text-[11px] font-semibold text-[#465768]">
             Nome de exibição
