@@ -56,6 +56,21 @@ describe('LoginPage', () => {
     expect(navigate).toHaveBeenCalledWith('/dashboard')
   })
 
+  it('requires the initial password before entering the application', async () => {
+    login.mockResolvedValue({ must_change_password: true })
+    const { container } = renderPage()
+    const fields = within(container)
+    fireEvent.change(fields.getByLabelText('Usuário'), {
+      target: { value: 'admin' },
+    })
+    fireEvent.change(fields.getByLabelText('Senha'), {
+      target: { value: 'temporary' },
+    })
+    fireEvent.click(fields.getByRole('button', { name: /entrar/i }))
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/set-password'))
+  })
+
   it('supports session duration and password visibility controls', async () => {
     login.mockResolvedValue({ must_change_password: false })
     const { container } = renderPage()

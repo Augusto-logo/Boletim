@@ -16,7 +16,7 @@ export function mapApiUserToUser(user: ApiUser): User {
   return {
     ...user,
     display_name: user.name || user.username,
-    must_change_password: false,
+    must_change_password: user.must_change_password,
     is_active: !user.is_deleted,
   }
 }

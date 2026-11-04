@@ -15,9 +15,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
 SessionDependency = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def get_current_user(
+async def get_authenticated_user(
     token: Annotated[str, Depends(oauth2_scheme)], session: SessionDependency
 ) -> User:
+    """Authenticate without enforcing initial-password completion."""
     token_subject = decode_access_token(token)
     if token_subject is None:
         raise HTTPException(
@@ -38,6 +39,17 @@ async def get_current_user(
             detail="Invalid or expired access token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
+
+
+async def get_current_user(
+    user: Annotated[User, Depends(get_authenticated_user)],
+) -> User:
+    if not user.is_super_user and not user.is_first_password_changed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Initial password must be set",
+        )
+    return user
 
 
 async def require_administrator(

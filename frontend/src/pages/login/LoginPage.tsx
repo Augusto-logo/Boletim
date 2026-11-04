@@ -23,7 +23,7 @@ export function LoginPage() {
     setBusy(true)
     try {
       const user = await login(username, password, rememberMe)
-      navigate(user.must_change_password ? '/password' : '/dashboard')
+      navigate(user.must_change_password ? '/set-password' : '/dashboard')
     } catch (failure) {
       setError(
         failure instanceof Error

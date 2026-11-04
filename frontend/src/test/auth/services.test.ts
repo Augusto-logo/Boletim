@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { changePassword, getCurrentUser, login, logout } from '@/auth/services'
+import {
+  getCurrentUser,
+  login,
+  logout,
+  setInitialPassword,
+} from '@/auth/services'
 import { api } from '@api/client'
 
 describe('authentication services', () => {
@@ -15,6 +20,7 @@ describe('authentication services', () => {
       phone_number: null,
       is_super_user: true,
       is_deleted: false,
+      must_change_password: true,
       course_ids: [],
     }
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: user })
@@ -29,7 +35,7 @@ describe('authentication services', () => {
     await expect(getCurrentUser()).resolves.toMatchObject({
       ...user,
       display_name: 'Admin',
-      must_change_password: false,
+      must_change_password: true,
       is_active: true,
     })
     await expect(login('admin', 'secret', true)).resolves.toMatchObject({
@@ -37,7 +43,7 @@ describe('authentication services', () => {
       display_name: 'Admin',
     })
     await expect(logout()).resolves.toBeUndefined()
-    await expect(changePassword('new-password')).resolves.toBeUndefined()
+    await expect(setInitialPassword('new-password')).resolves.toBeUndefined()
 
     expect(post).toHaveBeenNthCalledWith(1, '/auth/refresh')
     expect(get).toHaveBeenNthCalledWith(1, '/accounts/profile/me')
@@ -49,7 +55,7 @@ describe('authentication services', () => {
     )
     expect(get).toHaveBeenNthCalledWith(2, '/accounts/profile/me')
     expect(post).toHaveBeenNthCalledWith(3, '/auth/logout')
-    expect(api.patch).toHaveBeenCalledWith('/accounts/profile/me', {
+    expect(post).toHaveBeenNthCalledWith(4, '/accounts/profile/set-password', {
       password: 'new-password',
     })
   })

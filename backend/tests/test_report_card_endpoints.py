@@ -46,6 +46,7 @@ async def test_report_card_routes(
                     username="teacher",
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
+                    is_first_password_changed=True,
                 ),
             ]
         )

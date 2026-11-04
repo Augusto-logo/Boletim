@@ -14,12 +14,14 @@ from accounts.auth_http import (
 from accounts.config import REFRESH_COOKIE_NAME
 from accounts.dependencies import (
     SessionDependency,
+    get_authenticated_user,
     get_current_user,
     require_administrator,
 )
 from accounts.models import User
 from accounts.presenters import user_response
 from accounts.schemas import (
+    InitialPasswordSet,
     ProfileUpdate,
     TokenResponse,
     UserCreate,
@@ -28,6 +30,7 @@ from accounts.schemas import (
 )
 from accounts.security import create_access_token
 from accounts.services import (
+    InitialPasswordAlreadySet,
     InvalidCourseAssignment,
     InvalidCredentials,
     InvalidSession,
@@ -44,6 +47,7 @@ from accounts.services import (
     reactivate_user,
     revoke_auth_session,
     rotate_auth_session,
+    set_initial_password,
     update_profile,
     update_user,
 )
@@ -60,7 +64,7 @@ profile_router = APIRouter(prefix="/accounts/profile", tags=["profile"])
 @profile_router.get("/me", response_model=UserResponse)
 async def own_profile(
     session: SessionDependency,
-    user: Annotated[User, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_authenticated_user)],
 ) -> UserResponse:
     return await user_response(session, user)
 
@@ -71,6 +75,8 @@ async def update_own_profile(
     session: SessionDependency,
     user: Annotated[User, Depends(get_current_user)],
 ) -> UserResponse:
+    if not user.is_super_user and not user.is_first_password_changed:
+        raise HTTPException(status_code=403, detail="Initial password must be set")
     try:
         updated = await update_profile(session, user, data)
         return await user_response(session, updated)
@@ -81,6 +87,21 @@ async def update_own_profile(
     except SuperUserImmutable as error:
         raise HTTPException(
             status_code=409, detail="The super-user username is immutable"
+        ) from error
+
+
+@profile_router.post("/set-password", response_model=UserResponse)
+async def set_own_initial_password(
+    data: InitialPasswordSet,
+    session: SessionDependency,
+    user: Annotated[User, Depends(get_authenticated_user)],
+) -> UserResponse:
+    try:
+        updated = await set_initial_password(session, user, data.password)
+        return await user_response(session, updated)
+    except InitialPasswordAlreadySet as error:
+        raise HTTPException(
+            status_code=409, detail="Initial password has already been set"
         ) from error
 
 

@@ -41,7 +41,12 @@ class User(SQLModel, table=True):
     role: str = Field(sa_type=String(20))
     phone_number: str | None = Field(default=None, sa_type=String(16))
     is_super_user: bool = Field(default=False, nullable=False)
+    is_first_password_changed: bool = Field(default=False, nullable=False)
     is_deleted: bool = Field(default=False, nullable=False)
+
+    @property
+    def must_change_password(self) -> bool:
+        return not self.is_super_user and not self.is_first_password_changed
 
 
 class UserCourseAssignment(SQLModel, table=True):

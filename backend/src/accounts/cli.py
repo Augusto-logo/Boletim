@@ -32,6 +32,7 @@ async def create_super_user() -> None:
                     password_hash=hash_password("admin"),
                     role=AccountRole.ADMINISTRATOR.value,
                     is_super_user=True,
+                    is_first_password_changed=True,
                 )
             )
             await session.commit()

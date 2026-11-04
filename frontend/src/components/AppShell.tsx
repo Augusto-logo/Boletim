@@ -62,14 +62,6 @@ export function AppShell() {
           >
             <LayoutDashboard size={17} /> Visão geral
           </NavLink>
-          {user?.must_change_password && (
-            <NavLink
-              to="/password"
-              className={({ isActive }) => sideLinkClass(isActive)}
-            >
-              <UserRound size={17} /> Alterar senha
-            </NavLink>
-          )}
           {user?.role === 'administrator' && (
             <NavLink
               to="/professors"

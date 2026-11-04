@@ -13,6 +13,7 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 - Tokens JWT Bearer têm validade de 15 minutos e estão vinculados a uma sessão persistida. A credencial de renovação fica em cookie HttpOnly, SameSite=Lax e limitado às rotas de autenticação; a sessão pode ser renovada até 24 horas após o login, sem deslizamento do prazo.
 - `POST /auth/token` recebe o formulário OAuth2 e `remember_me`. Quando marcado, o cookie expira no máximo em 24 horas; desmarcado, é um cookie de sessão do navegador. `POST /auth/refresh` rotaciona a credencial e emite um novo token de acesso. `POST /auth/logout` revoga somente a sessão vinculada ao cookie atual.
 - Tokens associados a sessões revogadas deixam de autorizar requisições imediatamente. Contas desativadas também são bloqueadas.
+- Contas novas e contas que recebem uma senha redefinida por Administrador precisam definir uma senha própria, com pelo menos 9 caracteres, em `POST /accounts/profile/set-password`. Até então, somente a consulta do próprio perfil, a definição de senha e as operações de sessão são permitidas. O Superusuário inicial é isento.
 - A assinatura JWT requer `JWT_SECRET_KEY`; o valor de desenvolvimento do Compose não deve ser usado fora desse ambiente.
 - As rotas de gerenciamento de usuários exigem token válido de Administrador.
 - Usuários consultam e alteram o próprio perfil; Administradores também alteram perfil de outras contas. O username do Superusuário é imutável.
@@ -20,11 +21,10 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 
 ## Requisitos futuros
 
-- A primeira autenticação de uma conta exigirá a troca da credencial inicial.
 - A expiração por inatividade e a limitação de tentativas de autenticação permanecem pendentes.
 
 ## Identidade institucional
 
 LDAP/AD/SSO não faz parte do MVP. Uma integração institucional poderá ser avaliada quando houver requisitos, documentação e ambiente de validação.
 
-Proteção contra tentativas repetidas, revogação geral antecipada de sessões, troca obrigatória da credencial inicial e auditoria permanecem pendentes.
+Proteção contra tentativas repetidas, revogação geral antecipada de sessões e auditoria permanecem pendentes.

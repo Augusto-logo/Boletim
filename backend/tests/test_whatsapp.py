@@ -176,6 +176,7 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
                     username="teacher",
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
+                    is_first_password_changed=True,
                 ),
                 Course(id=1, name="Curso", normalized_name="curso"),
                 UserCourseAssignment(user_id=2, course_id=1),

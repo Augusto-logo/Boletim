@@ -44,6 +44,7 @@ async def test_account_authentication_and_administration(
                     username="teacher",
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
+                    is_first_password_changed=True,
                 ),
             ]
         )
@@ -92,7 +93,6 @@ async def test_account_authentication_and_administration(
                 "username": "new-teacher",
                 "password": "initial-password",
                 "role": "professor",
-                "phone_number": "5511999999999",
             },
             headers=admin_headers,
         )
@@ -100,9 +100,11 @@ async def test_account_authentication_and_administration(
         created_user = created.json()
         assert created_user["username"] == "new-teacher"
         assert created_user["is_deleted"] is False
-        assert created_user["phone_number"] == "+5511999999999"
+        assert created_user["must_change_password"] is True
+        assert created_user["phone_number"] is None
         assert "password" not in created_user
         assert "password_hash" not in created_user
+        assert "is_first_password_changed" not in created_user
 
         created_admin = await client.post(
             "/api/v1/accounts/users",
@@ -114,6 +116,7 @@ async def test_account_authentication_and_administration(
             headers=admin_headers,
         )
         assert created_admin.status_code == 201
+        assert created_admin.json()["must_change_password"] is True
         second_admin_login = await client.post(
             "/api/v1/auth/token",
             data={"username": "second-admin", "password": "initial-password"},
@@ -123,6 +126,13 @@ async def test_account_authentication_and_administration(
         second_admin_headers = {
             "Authorization": f"Bearer {second_admin_login.json()['access_token']}"
         }
+        set_admin_password = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={"password": "admin-own-password"},
+            headers=second_admin_headers,
+        )
+        assert set_admin_password.status_code == 200
+        assert set_admin_password.json()["must_change_password"] is False
         self_delete = await client.delete(
             f"/api/v1/accounts/users/{created_admin.json()['id']}",
             headers=second_admin_headers,
@@ -147,6 +157,47 @@ async def test_account_authentication_and_administration(
         )
         assert new_teacher_login.status_code == 200
         new_teacher_token = new_teacher_login.json()["access_token"]
+        new_teacher_headers = {"Authorization": f"Bearer {new_teacher_token}"}
+        incomplete_profile = await client.get(
+            "/api/v1/accounts/profile/me", headers=new_teacher_headers
+        )
+        assert incomplete_profile.status_code == 200
+        assert incomplete_profile.json()["must_change_password"] is True
+        blocked_endpoint = await client.get(
+            "/api/v1/report-cards/current-period", headers=new_teacher_headers
+        )
+        assert blocked_endpoint.status_code == 403
+        blocked_profile_edit = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"name": "Not allowed yet"},
+            headers=new_teacher_headers,
+        )
+        assert blocked_profile_edit.status_code == 403
+        invalid_initial_password = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={"password": "12345678"},
+            headers=new_teacher_headers,
+        )
+        assert invalid_initial_password.status_code == 422
+        initial_password = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={"password": "123456789"},
+            headers=new_teacher_headers,
+        )
+        assert initial_password.status_code == 200
+        assert initial_password.json()["must_change_password"] is False
+        duplicate_initial_password = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={"password": "another-password"},
+            headers=new_teacher_headers,
+        )
+        assert duplicate_initial_password.status_code == 409
+        changed_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "new-teacher", "password": "123456789"},
+            headers={"Origin": "http://test"},
+        )
+        assert changed_login.status_code == 200
 
         users = await client.get("/api/v1/accounts/users", headers=admin_headers)
         assert users.status_code == 200
@@ -212,7 +263,7 @@ async def test_account_authentication_and_administration(
         assert (
             await client.post(
                 "/api/v1/auth/token",
-                data={"username": "new-teacher", "password": "initial-password"},
+                data={"username": "new-teacher", "password": "123456789"},
                 headers={"Origin": "http://test"},
             )
         ).status_code == 200
@@ -270,6 +321,33 @@ async def test_account_authentication_and_administration(
         )
         assert admin_updates_other_profile.status_code == 200
         assert admin_updates_other_profile.json()["name"] == "Nome ajustado pelo admin"
+        reset_other_password = await client.patch(
+            f"/api/v1/accounts/users/{created_user['id']}",
+            json={"password": "temporary-again"},
+            headers=admin_headers,
+        )
+        assert reset_other_password.status_code == 200
+        assert reset_other_password.json()["must_change_password"] is True
+        reset_user_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "new-teacher", "password": "temporary-again"},
+            headers={"Origin": "http://test"},
+        )
+        assert reset_user_login.status_code == 200
+        reset_user_headers = {
+            "Authorization": f"Bearer {reset_user_login.json()['access_token']}"
+        }
+        reset_user_profile = await client.get(
+            "/api/v1/accounts/profile/me", headers=reset_user_headers
+        )
+        assert reset_user_profile.json()["must_change_password"] is True
+        assert (
+            await client.post(
+                "/api/v1/accounts/profile/set-password",
+                json={"password": "final-own-password"},
+                headers=reset_user_headers,
+            )
+        ).status_code == 200
 
         clear_profile_name = await client.patch(
             "/api/v1/accounts/profile/me",
@@ -424,6 +502,7 @@ async def test_create_super_user_is_one_time(
         assert user is not None
         assert user.username == "admin"
         assert user.is_super_user is True
+        assert user.is_first_password_changed is True
         assert user.role == AccountRole.ADMINISTRATOR.value
     await engine.dispose()
 

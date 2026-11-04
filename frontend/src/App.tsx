@@ -5,7 +5,7 @@ import { AppShell } from '@components/AppShell'
 import { AdminDashboardPage } from '@pages/dashboard/AdminDashboardPage'
 import { ProfessorDashboardPage } from '@pages/dashboard/ProfessorDashboardPage'
 import { LoginPage } from '@pages/login/LoginPage'
-import { PasswordChangePage } from '@pages/password/PasswordChangePage'
+import { SetPasswordPage } from '@pages/password/SetPasswordPage'
 import { ProfessorsPage } from '@pages/professors/ProfessorsPage'
 import { ProfilePage } from '@pages/profile/ProfilePage'
 
@@ -14,7 +14,7 @@ function HomeRedirect() {
   if (!user) return <Navigate to="/login" replace />
   return (
     <Navigate
-      to={user.must_change_password ? '/password' : '/dashboard'}
+      to={user.must_change_password ? '/set-password' : '/dashboard'}
       replace
     />
   )
@@ -34,9 +34,15 @@ export default function App() {
       <Route path="/login" element={user ? <HomeRedirect /> : <LoginPage />} />
       <Route path="/" element={<HomeRedirect />} />
       <Route
-        path="/password"
+        path="/set-password"
         element={
-          user ? <PasswordChangePage /> : <Navigate to="/login" replace />
+          user?.must_change_password ? (
+            <SetPasswordPage />
+          ) : user ? (
+            <HomeRedirect />
+          ) : (
+            <Navigate to="/login" replace />
+          )
         }
       />
       <Route
@@ -44,7 +50,7 @@ export default function App() {
           user && !user.must_change_password ? (
             <AppShell />
           ) : user ? (
-            <Navigate to="/password" replace />
+            <Navigate to="/set-password" replace />
           ) : (
             <Navigate to="/login" replace />
           )
@@ -79,7 +85,7 @@ export default function App() {
 
 function RoleDashboard() {
   const { user } = useAuth()
-  if (user?.must_change_password) return <Navigate to="/password" replace />
+  if (user?.must_change_password) return <Navigate to="/set-password" replace />
   return user?.role === 'administrator' ? (
     <AdminDashboardPage />
   ) : (

@@ -48,6 +48,10 @@ class InvalidSession(Exception):
     """Raised when a refresh token does not identify an active session."""
 
 
+class InitialPasswordAlreadySet(Exception):
+    """Raised when an account no longer needs to set its initial password."""
+
+
 async def create_auth_session(
     session: AsyncSession, user: User, remember_me: bool
 ) -> tuple[AuthSession, str]:
@@ -189,6 +193,8 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
         user.name = changes["name"]
     if "password" in changes:
         user.password_hash = hash_password(changes["password"])
+        if not user.is_super_user:
+            user.is_first_password_changed = False
     if "role" in changes:
         user.role = changes["role"].value
     if "phone_number" in changes:
@@ -235,8 +241,6 @@ async def update_profile(
         user.name = changes["name"]
     if "username" in changes:
         user.username = changes["username"]
-    if "password" in changes:
-        user.password_hash = hash_password(changes["password"])
     if "phone_number" in changes:
         user.phone_number = changes["phone_number"]
     try:
@@ -244,6 +248,18 @@ async def update_profile(
     except IntegrityError as error:
         await session.rollback()
         raise UsernameAlreadyExists from error
+    await session.refresh(user)
+    return user
+
+
+async def set_initial_password(
+    session: AsyncSession, user: User, password: str
+) -> User:
+    if user.is_super_user or user.is_first_password_changed:
+        raise InitialPasswordAlreadySet
+    user.password_hash = hash_password(password)
+    user.is_first_password_changed = True
+    await session.commit()
     await session.refresh(user)
     return user
 

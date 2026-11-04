@@ -47,6 +47,7 @@ async def test_administrator_manages_courses(
                     username="teacher",
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
+                    is_first_password_changed=True,
                 ),
             ]
         )

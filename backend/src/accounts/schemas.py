@@ -95,6 +95,7 @@ class UserResponse(BaseModel):
     role: AccountRole
     phone_number: str | None
     is_super_user: bool
+    must_change_password: bool
     is_deleted: bool
     course_ids: list[int] = Field(default_factory=list)
 
@@ -104,6 +105,12 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class InitialPasswordSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=9, max_length=1024)
+
+
 class ProfileUpdate(BaseModel):
     """Fields a signed-in user can update on their own profile."""
 
@@ -111,7 +118,6 @@ class ProfileUpdate(BaseModel):
 
     name: str | None = Field(default=None, max_length=255)
     username: str | None = Field(default=None, min_length=1, max_length=100)
-    password: str | None = Field(default=None, min_length=1, max_length=1024)
     phone_number: str | None = Field(default=None, min_length=12, max_length=13)
 
     @field_validator("username")

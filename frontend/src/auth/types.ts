@@ -15,6 +15,7 @@ export type ApiUser = {
   phone_number: string | null
   is_super_user: boolean
   is_deleted: boolean
+  must_change_password: boolean
   course_ids: number[]
 }
 
