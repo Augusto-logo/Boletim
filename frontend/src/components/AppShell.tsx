@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
+  Files,
   LayoutDashboard,
   LogOut,
   UserRound,
@@ -37,10 +38,19 @@ export function AppShell() {
           </span>
           <span>Boletim</span>
         </NavLink>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 max-[620px]:gap-2">
           <span className="text-[13px] font-semibold text-[#475768] max-[620px]:text-[11px]">
             {user?.display_name || user?.username}
           </span>
+          {user?.role === 'administrator' && (
+            <span
+              aria-label="Conta de Administrador"
+              className="border-boletim-border flex items-center gap-2 rounded-[30px] border bg-white px-3 py-2 text-[11px] whitespace-nowrap text-[#536272] max-[620px]:gap-1.5 max-[620px]:px-2 max-[620px]:py-1.5 max-[620px]:text-[9px]"
+            >
+              <span className="size-[7px] rounded-full bg-[#39a778]" />
+              Conta Administrador
+            </span>
+          )}
           <button
             className="hover:text-boletim-navy cursor-pointer rounded-lg border-0 bg-transparent p-2 text-[#6e7b88] hover:bg-[#f0f4f6]"
             onClick={signOut}
@@ -62,7 +72,7 @@ export function AppShell() {
           >
             <LayoutDashboard size={17} /> Visão geral
           </NavLink>
-          {user?.role === 'administrator' && (
+          {user?.role === 'administrator' && !user.must_change_password && (
             <NavLink
               to="/professors"
               className={({ isActive }) => sideLinkClass(isActive)}
@@ -70,7 +80,15 @@ export function AppShell() {
               <UsersRound size={17} /> Professores
             </NavLink>
           )}
-          {user?.role === 'administrator' && (
+          {user?.role === 'administrator' && !user.must_change_password && (
+            <NavLink
+              to="/report-cards"
+              className={({ isActive }) => sideLinkClass(isActive)}
+            >
+              <Files size={17} /> Boletins
+            </NavLink>
+          )}
+          {user?.role === 'administrator' && !user.must_change_password && (
             <NavLink
               to="/profile"
               className={({ isActive }) => sideLinkClass(isActive)}

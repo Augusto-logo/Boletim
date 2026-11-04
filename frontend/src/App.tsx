@@ -8,16 +8,12 @@ import { LoginPage } from '@pages/login/LoginPage'
 import { SetPasswordPage } from '@pages/password/SetPasswordPage'
 import { ProfessorsPage } from '@pages/professors/ProfessorsPage'
 import { ProfilePage } from '@pages/profile/ProfilePage'
+import { ReportCardsPage } from '@pages/report-cards/ReportCardsPage'
 
 function HomeRedirect() {
   const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
-  return (
-    <Navigate
-      to={user.must_change_password ? '/set-password' : '/dashboard'}
-      replace
-    />
-  )
+  return <Navigate to="/dashboard" replace />
 }
 
 export default function App() {
@@ -45,23 +41,15 @@ export default function App() {
           )
         }
       />
-      <Route
-        element={
-          user && !user.must_change_password ? (
-            <AppShell />
-          ) : user ? (
-            <Navigate to="/set-password" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      >
+      <Route element={user ? <AppShell /> : <Navigate to="/login" replace />}>
         <Route path="/dashboard" element={<RoleDashboard />} />
         <Route
           path="/profile"
           element={
-            user?.role === 'administrator' ? (
+            user?.role === 'administrator' && !user.must_change_password ? (
               <ProfilePage />
+            ) : user?.must_change_password ? (
+              <Navigate to="/set-password" replace />
             ) : (
               <Navigate to="/dashboard" replace />
             )
@@ -70,8 +58,22 @@ export default function App() {
         <Route
           path="/professors"
           element={
-            user?.role === 'administrator' ? (
+            user?.role === 'administrator' && !user.must_change_password ? (
               <ProfessorsPage />
+            ) : user?.must_change_password ? (
+              <Navigate to="/set-password" replace />
+            ) : (
+              <Navigate to="/dashboard" replace />
+            )
+          }
+        />
+        <Route
+          path="/report-cards"
+          element={
+            user?.role === 'administrator' && !user.must_change_password ? (
+              <ReportCardsPage />
+            ) : user?.must_change_password ? (
+              <Navigate to="/set-password" replace />
             ) : (
               <Navigate to="/dashboard" replace />
             )
@@ -85,7 +87,6 @@ export default function App() {
 
 function RoleDashboard() {
   const { user } = useAuth()
-  if (user?.must_change_password) return <Navigate to="/set-password" replace />
   return user?.role === 'administrator' ? (
     <AdminDashboardPage />
   ) : (
