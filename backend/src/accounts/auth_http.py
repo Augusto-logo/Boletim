@@ -53,7 +53,9 @@ def require_same_origin(request: Request, *, required: bool = False) -> None:
     origin = request.headers.get("origin")
     if origin is None:
         if required:
-            raise HTTPException(status_code=403, detail="Origin header required")
+            raise HTTPException(
+                status_code=403, detail="A origem da solicitação não foi informada."
+            )
         return
     parsed_origin = urlparse(origin)
     request_scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
@@ -61,7 +63,9 @@ def require_same_origin(request: Request, *, required: bool = False) -> None:
         parsed_origin.netloc != request.headers.get("host")
         or parsed_origin.scheme != request_scheme
     ):
-        raise HTTPException(status_code=403, detail="Cross-origin request denied")
+        raise HTTPException(
+            status_code=403, detail="Solicitação de outra origem não permitida."
+        )
 
 
 def is_secure_request(request: Request) -> bool:

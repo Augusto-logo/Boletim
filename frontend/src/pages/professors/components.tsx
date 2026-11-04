@@ -3,11 +3,14 @@ import { KeyRound, Search, UserRoundPen, UsersRound } from 'lucide-react'
 
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
+import { FieldError } from '@components/FieldError'
 import { TextInput } from '@components/TextInput'
 import type { Professor, ProfessorDraft } from '@pages/professors/types'
+import { nationalPhoneDigits } from '@utils/phoneUtils'
 
 type ProfessorFormProps = {
   draft: ProfessorDraft
+  fieldErrors: Record<string, string>
   error: string
   busy: boolean
   onDraftChange: (draft: ProfessorDraft) => void
@@ -17,6 +20,7 @@ type ProfessorFormProps = {
 
 export function ProfessorForm({
   draft,
+  fieldErrors,
   error,
   busy,
   onDraftChange,
@@ -36,7 +40,7 @@ export function ProfessorForm({
           </p>
         </div>
       </div>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         <div className="grid grid-cols-2 gap-x-[18px] gap-y-[15px] max-[620px]:grid-cols-1">
           <label className="flex flex-col gap-[7px] text-[11px] font-semibold text-[#465768]">
             Nome completo
@@ -45,9 +49,18 @@ export function ProfessorForm({
               onChange={(event) =>
                 onDraftChange({ ...draft, display_name: event.target.value })
               }
+              aria-invalid={Boolean(fieldErrors.display_name)}
+              aria-describedby={
+                fieldErrors.display_name ? 'professor-name-error' : undefined
+              }
               maxLength={200}
               required
             />
+            {fieldErrors.display_name && (
+              <FieldError id="professor-name-error">
+                {fieldErrors.display_name}
+              </FieldError>
+            )}
           </label>
           <label className="flex flex-col gap-[7px] text-[11px] font-semibold text-[#465768]">
             Usuário
@@ -56,9 +69,18 @@ export function ProfessorForm({
               onChange={(event) =>
                 onDraftChange({ ...draft, username: event.target.value })
               }
+              aria-invalid={Boolean(fieldErrors.username)}
+              aria-describedby={
+                fieldErrors.username ? 'professor-username-error' : undefined
+              }
               maxLength={150}
               required
             />
+            {fieldErrors.username && (
+              <FieldError id="professor-username-error">
+                {fieldErrors.username}
+              </FieldError>
+            )}
           </label>
           <label className="flex flex-col gap-[7px] text-[11px] font-semibold text-[#465768]">
             WhatsApp (DDD + número)
@@ -69,18 +91,32 @@ export function ProfessorForm({
               onChange={(event) =>
                 onDraftChange({
                   ...draft,
-                  whatsapp_number: event.target.value
-                    .replace(/\D/g, '')
-                    .slice(0, 11),
+                  whatsapp_number: nationalPhoneDigits(
+                    event.target.value,
+                  ).slice(0, 11),
                 })
               }
-              minLength={10}
+              aria-invalid={Boolean(fieldErrors.whatsapp_number)}
+              aria-describedby={
+                fieldErrors.whatsapp_number
+                  ? 'professor-phone-error'
+                  : 'professor-phone-help'
+              }
               maxLength={11}
               required
             />
-            <small className="text-[10px] font-normal text-[#81909b]">
-              Digite somente 10 ou 11 números.
-            </small>
+            {fieldErrors.whatsapp_number ? (
+              <FieldError id="professor-phone-error">
+                {fieldErrors.whatsapp_number}
+              </FieldError>
+            ) : (
+              <small
+                id="professor-phone-help"
+                className="text-[10px] font-normal text-[#81909b]"
+              >
+                Digite somente 10 ou 11 números.
+              </small>
+            )}
           </label>
           <label className="flex flex-col gap-[7px] text-[11px] font-semibold text-[#465768]">
             Senha temporária
@@ -91,9 +127,17 @@ export function ProfessorForm({
               onChange={(event) =>
                 onDraftChange({ ...draft, password: event.target.value })
               }
-              minLength={8}
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={
+                fieldErrors.password ? 'professor-password-error' : undefined
+              }
               required
             />
+            {fieldErrors.password && (
+              <FieldError id="professor-password-error">
+                {fieldErrors.password}
+              </FieldError>
+            )}
           </label>
         </div>
         {error && <FeedbackMessage variant="error">{error}</FeedbackMessage>}

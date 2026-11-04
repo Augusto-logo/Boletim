@@ -62,6 +62,15 @@ async def test_account_authentication_and_administration(
     ) as client:
         unauthenticated = await client.get("/api/v1/accounts/users")
         assert unauthenticated.status_code == 401
+        assert unauthenticated.headers["content-type"].startswith(
+            "application/problem+json"
+        )
+        assert unauthenticated.json() == {
+            "type": "about:blank",
+            "title": "Não autenticado",
+            "status": 401,
+            "detail": "A sessão expirou. Entre novamente.",
+        }
 
         teacher_login = await client.post(
             "/api/v1/auth/token",
@@ -128,7 +137,10 @@ async def test_account_authentication_and_administration(
         }
         set_admin_password = await client.post(
             "/api/v1/accounts/profile/set-password",
-            json={"password": "admin-own-password"},
+            json={
+                "password": "admin-own-password",
+                "confirmation": "admin-own-password",
+            },
             headers=second_admin_headers,
         )
         assert set_admin_password.status_code == 200
@@ -175,20 +187,46 @@ async def test_account_authentication_and_administration(
         assert blocked_profile_edit.status_code == 403
         invalid_initial_password = await client.post(
             "/api/v1/accounts/profile/set-password",
-            json={"password": "12345678"},
+            json={"password": "12345678", "confirmation": "12345678"},
             headers=new_teacher_headers,
         )
         assert invalid_initial_password.status_code == 422
+        assert invalid_initial_password.headers["content-type"].startswith(
+            "application/problem+json"
+        )
+        assert invalid_initial_password.json()["errors"] == [
+            {
+                "field": "password",
+                "message": (
+                    "Senha inválida. Verifique os requisitos e tente novamente."
+                ),
+            }
+        ]
+        mismatched_initial_password = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={
+                "password": "long-enough-password",
+                "confirmation": "different-password",
+            },
+            headers=new_teacher_headers,
+        )
+        assert mismatched_initial_password.status_code == 422
+        assert mismatched_initial_password.json()["errors"] == [
+            {
+                "field": "confirmation",
+                "message": "A confirmação da senha não corresponde.",
+            }
+        ]
         initial_password = await client.post(
             "/api/v1/accounts/profile/set-password",
-            json={"password": "123456789"},
+            json={"password": "123456789", "confirmation": "123456789"},
             headers=new_teacher_headers,
         )
         assert initial_password.status_code == 200
         assert initial_password.json()["must_change_password"] is False
         duplicate_initial_password = await client.post(
             "/api/v1/accounts/profile/set-password",
-            json={"password": "another-password"},
+            json={"password": "another-password", "confirmation": "another-password"},
             headers=new_teacher_headers,
         )
         assert duplicate_initial_password.status_code == 409
@@ -220,6 +258,12 @@ async def test_account_authentication_and_administration(
             headers=admin_headers,
         )
         assert duplicate_deleted_username.status_code == 409
+        assert duplicate_deleted_username.json()["errors"] == [
+            {
+                "field": "username",
+                "message": "Este username já está em uso.",
+            }
+        ]
         deleted_user_access = await client.get(
             "/api/v1/accounts/users",
             headers={"Authorization": f"Bearer {new_teacher_token}"},
@@ -313,6 +357,25 @@ async def test_account_authentication_and_administration(
         assert changed_profile.json()["name"] == "Professor Example"
         assert changed_profile.json()["username"] == "teacher-renamed"
         assert changed_profile.json()["phone_number"] == "+5511987654321"
+        digits_only_phone = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"phone_number": "33998605771"},
+            headers=teacher_headers,
+        )
+        assert digits_only_phone.status_code == 200
+        assert digits_only_phone.json()["phone_number"] == "+5533998605771"
+        invalid_profile_phone = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"phone_number": "3399860577"},
+            headers=teacher_headers,
+        )
+        assert invalid_profile_phone.status_code == 422
+        assert invalid_profile_phone.json()["errors"] == [
+            {
+                "field": "phone_number",
+                "message": "Telefone inválido. Informe DDD e número.",
+            }
+        ]
 
         admin_updates_other_profile = await client.patch(
             f"/api/v1/accounts/users/{created_user['id']}",
@@ -344,10 +407,72 @@ async def test_account_authentication_and_administration(
         assert (
             await client.post(
                 "/api/v1/accounts/profile/set-password",
-                json={"password": "final-own-password"},
+                json={
+                    "password": "final-own-password",
+                    "confirmation": "final-own-password",
+                },
                 headers=reset_user_headers,
             )
         ).status_code == 200
+
+        changed_password = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": "teacher-password",
+                "new_password": "updated-teacher-password",
+                "confirmation": "updated-teacher-password",
+            },
+            headers=teacher_headers,
+        )
+        assert changed_password.status_code == 200
+        invalid_old_password = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": "incorrect",
+                "new_password": "another-teacher-password",
+                "confirmation": "another-teacher-password",
+            },
+            headers=teacher_headers,
+        )
+        assert invalid_old_password.status_code == 400
+        short_password = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": "updated-teacher-password",
+                "new_password": "short",
+                "confirmation": "short",
+            },
+            headers=teacher_headers,
+        )
+        assert short_password.status_code == 422
+
+        initial_password_change = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": None,
+                "new_password": "now-initial-password-set",
+                "confirmation": "now-initial-password-set",
+            },
+            headers=reset_user_headers,
+        )
+        assert initial_password_change.status_code == 422
+        assert initial_password_change.json()["errors"] == [
+            {
+                "field": "current_password",
+                "message": "Senha atual inválida.",
+            }
+        ]
+        initial_password_change = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": "final-own-password",
+                "new_password": "now-initial-password-set",
+                "confirmation": "now-initial-password-set",
+            },
+            headers=reset_user_headers,
+        )
+        assert initial_password_change.status_code == 200
+        assert initial_password_change.json()["must_change_password"] is False
 
         clear_profile_name = await client.patch(
             "/api/v1/accounts/profile/me",
@@ -432,7 +557,10 @@ async def test_account_authentication_and_administration(
 
         session_login = await client.post(
             "/api/v1/auth/token?remember_me=true",
-            data={"username": "teacher-renamed", "password": "teacher-password"},
+            data={
+                "username": "teacher-renamed",
+                "password": "updated-teacher-password",
+            },
             headers={"Origin": "http://test"},
         )
         assert session_login.status_code == 200
@@ -475,7 +603,10 @@ async def test_account_authentication_and_administration(
 
         temporary_login = await client.post(
             "/api/v1/auth/token",
-            data={"username": "teacher-renamed", "password": "teacher-password"},
+            data={
+                "username": "teacher-renamed",
+                "password": "updated-teacher-password",
+            },
             headers={"Origin": "http://test"},
         )
         assert temporary_login.status_code == 200

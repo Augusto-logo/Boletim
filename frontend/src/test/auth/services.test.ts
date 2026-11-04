@@ -43,7 +43,9 @@ describe('authentication services', () => {
       display_name: 'Admin',
     })
     await expect(logout()).resolves.toBeUndefined()
-    await expect(setInitialPassword('new-password')).resolves.toBeUndefined()
+    await expect(
+      setInitialPassword('new-password', 'new-password'),
+    ).resolves.toBeUndefined()
 
     expect(post).toHaveBeenNthCalledWith(1, '/auth/refresh')
     expect(get).toHaveBeenNthCalledWith(1, '/accounts/profile/me')
@@ -57,13 +59,21 @@ describe('authentication services', () => {
     expect(post).toHaveBeenNthCalledWith(3, '/auth/logout')
     expect(post).toHaveBeenNthCalledWith(4, '/accounts/profile/set-password', {
       password: 'new-password',
+      confirmation: 'new-password',
     })
   })
 
   it('converts API details to an Error message', async () => {
     vi.spyOn(api, 'post').mockRejectedValue({
       isAxiosError: true,
-      response: { data: { detail: 'Credenciais inválidas.' } },
+      response: {
+        data: {
+          type: 'about:blank',
+          title: 'Não autenticado',
+          status: 401,
+          detail: 'Credenciais inválidas.',
+        },
+      },
     })
 
     await expect(login('admin', 'wrong', false)).rejects.toThrow(

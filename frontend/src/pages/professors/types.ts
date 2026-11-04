@@ -12,3 +12,10 @@ export type ProfessorDraft = {
   whatsapp_number: string
   password: string
 }
+
+export type ProfessorUpdatePayload = {
+  username: string
+  display_name: string
+  whatsapp_number: string
+  is_active: boolean
+}

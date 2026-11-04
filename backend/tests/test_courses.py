@@ -96,6 +96,12 @@ async def test_administrator_manages_courses(
             headers=admin_headers,
         )
         assert duplicate.status_code == 409
+        assert duplicate.json()["errors"] == [
+            {
+                "field": "name",
+                "message": "Já existe um curso com esse nome.",
+            }
+        ]
 
         fetched = await client.get(
             f"/api/v1/courses/{course['id']}", headers=admin_headers

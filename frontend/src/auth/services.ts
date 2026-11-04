@@ -40,11 +40,17 @@ export async function logout(): Promise<void> {
   }
 }
 
-export async function setInitialPassword(newPassword: string): Promise<void> {
+export async function setInitialPassword(
+  newPassword: string,
+  confirmation: string,
+): Promise<void> {
   await withErrorMessage(
     () =>
       api
-        .post('/accounts/profile/set-password', { password: newPassword })
+        .post('/accounts/profile/set-password', {
+          password: newPassword,
+          confirmation,
+        })
         .then(() => undefined),
     'Não foi possível definir a senha.',
   )

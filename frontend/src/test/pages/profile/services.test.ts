@@ -1,27 +1,57 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@api/client'
-import { getProfile, updateProfile } from '@pages/profile/services'
+import {
+  changePassword,
+  getProfile,
+  updateProfile,
+} from '@pages/profile/services'
 
 describe('profile services', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('loads and updates the administrator profile through the shared API client', async () => {
-    const profile = { display_name: 'Admin', whatsapp_number: '+5531999990000' }
-    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: profile })
-    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: profile })
+  const apiProfile = {
+    name: 'Admin',
+    username: 'admin',
+    phone_number: '+5533998605771',
+  }
 
-    await expect(getProfile()).resolves.toEqual(profile)
-    await expect(updateProfile(profile)).resolves.toEqual(profile)
-    expect(get).toHaveBeenCalledWith('/auth/profile')
-    expect(put).toHaveBeenCalledWith('/auth/profile', profile)
+  it('loads the profile from the shared API client', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: apiProfile })
+
+    await expect(getProfile()).resolves.toEqual(apiProfile)
+    expect(get).toHaveBeenCalledWith('/accounts/profile/me')
   })
 
-  it('provides a useful fallback when the API request fails', async () => {
-    vi.spyOn(api, 'get').mockRejectedValue(new Error('network down'))
+  it('sends the prepared profile payload', async () => {
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: apiProfile })
 
-    await expect(getProfile()).rejects.toThrow(
-      'Não foi possível carregar o perfil.',
-    )
+    await expect(
+      updateProfile({
+        name: 'Admin',
+        username: 'admin',
+        phone_number: '5533998605771',
+      }),
+    ).resolves.toEqual(apiProfile)
+    expect(patch).toHaveBeenCalledWith('/accounts/profile/me', {
+      name: 'Admin',
+      username: 'admin',
+      phone_number: '5533998605771',
+    })
+  })
+
+  it('submits password confirmation for backend validation', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+
+    await changePassword({
+      current_password: 'current',
+      new_password: 'new-password',
+      confirmation: 'new-password',
+    })
+    expect(post).toHaveBeenCalledWith('/accounts/profile/change-password', {
+      current_password: 'current',
+      new_password: 'new-password',
+      confirmation: 'new-password',
+    })
   })
 })

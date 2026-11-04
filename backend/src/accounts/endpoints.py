@@ -22,6 +22,7 @@ from accounts.models import User
 from accounts.presenters import user_response
 from accounts.schemas import (
     InitialPasswordSet,
+    PasswordChange,
     ProfileUpdate,
     TokenResponse,
     UserCreate,
@@ -30,6 +31,7 @@ from accounts.schemas import (
 )
 from accounts.security import create_access_token
 from accounts.services import (
+    CurrentPasswordInvalid,
     InitialPasswordAlreadySet,
     InvalidCourseAssignment,
     InvalidCredentials,
@@ -39,6 +41,7 @@ from accounts.services import (
     UsernameAlreadyExists,
     UserNotFound,
     authenticate,
+    change_password,
     create_auth_session,
     create_user,
     delete_user,
@@ -51,6 +54,7 @@ from accounts.services import (
     update_profile,
     update_user,
 )
+from api.v1.problems import field_http_exception
 
 auth_router = APIRouter(prefix="/auth", tags=["authentication"])
 users_router = APIRouter(
@@ -76,17 +80,19 @@ async def update_own_profile(
     user: Annotated[User, Depends(get_current_user)],
 ) -> UserResponse:
     if not user.is_super_user and not user.is_first_password_changed:
-        raise HTTPException(status_code=403, detail="Initial password must be set")
+        raise HTTPException(
+            status_code=403, detail="É necessário definir a senha inicial."
+        )
     try:
         updated = await update_profile(session, user, data)
         return await user_response(session, updated)
     except UsernameAlreadyExists as error:
-        raise HTTPException(
-            status_code=409, detail="Username already exists"
+        raise field_http_exception(
+            409, "username", "Este username já está em uso."
         ) from error
     except SuperUserImmutable as error:
-        raise HTTPException(
-            status_code=409, detail="The super-user username is immutable"
+        raise field_http_exception(
+            409, "username", "O username do Superusuário não pode ser alterado."
         ) from error
 
 
@@ -101,7 +107,27 @@ async def set_own_initial_password(
         return await user_response(session, updated)
     except InitialPasswordAlreadySet as error:
         raise HTTPException(
-            status_code=409, detail="Initial password has already been set"
+            status_code=409, detail="A senha inicial já foi definida."
+        ) from error
+
+
+@profile_router.post("/change-password", response_model=UserResponse)
+async def change_own_password(
+    data: PasswordChange,
+    session: SessionDependency,
+    user: Annotated[User, Depends(get_authenticated_user)],
+) -> UserResponse:
+    try:
+        updated = await change_password(
+            session,
+            user,
+            data.current_password,
+            data.new_password,
+        )
+        return await user_response(session, updated)
+    except CurrentPasswordInvalid as error:
+        raise field_http_exception(
+            400, "current_password", "A senha atual está incorreta."
         ) from error
 
 
@@ -119,11 +145,13 @@ async def login(
     except InvalidCredentials as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
+            detail="Usuário ou senha inválidos.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
     if user.id is None:
-        raise HTTPException(status_code=500, detail="User record has no ID")
+        raise HTTPException(
+            status_code=500, detail="Não foi possível concluir a operação."
+        )
     auth_session, refresh_token = await create_auth_session(session, user, remember_me)
     set_refresh_cookie(
         response,
@@ -145,16 +173,22 @@ async def refresh_session(
     require_same_origin(request, required=True)
     refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     if refresh_token is None:
-        raise HTTPException(status_code=401, detail="Session expired")
+        raise HTTPException(
+            status_code=401, detail="A sessão expirou. Entre novamente."
+        )
     try:
         auth_session, user, next_token = await rotate_auth_session(
             session, refresh_token
         )
     except InvalidSession as error:
         clear_refresh_cookie(response, secure=is_secure_request(request))
-        raise HTTPException(status_code=401, detail="Session expired") from error
+        raise HTTPException(
+            status_code=401, detail="A sessão expirou. Entre novamente."
+        ) from error
     if user.id is None:
-        raise HTTPException(status_code=401, detail="Session expired")
+        raise HTTPException(
+            status_code=401, detail="A sessão expirou. Entre novamente."
+        )
     set_refresh_cookie(
         response,
         next_token,
@@ -190,11 +224,13 @@ async def create_account(
         user = await create_user(session, data)
         return await user_response(session, user)
     except UsernameAlreadyExists as error:
-        raise HTTPException(
-            status_code=409, detail="Username already exists"
+        raise field_http_exception(
+            409, "username", "Este username já está em uso."
         ) from error
     except InvalidCourseAssignment as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise field_http_exception(
+            422, "course_ids", "Um ou mais cursos selecionados são inválidos."
+        ) from error
 
 
 @users_router.get("", response_model=list[UserResponse])
@@ -209,7 +245,9 @@ async def user_by_id(user_id: int, session: SessionDependency) -> UserResponse:
         user = await get_user(session, user_id)
         return await user_response(session, user)
     except UserNotFound as error:
-        raise HTTPException(status_code=404, detail="User not found") from error
+        raise HTTPException(
+            status_code=404, detail="Usuário não encontrado."
+        ) from error
 
 
 @users_router.patch("/{user_id}", response_model=UserResponse)
@@ -221,18 +259,21 @@ async def update_account(
         user = await update_user(session, user, data)
         return await user_response(session, user)
     except UserNotFound as error:
-        raise HTTPException(status_code=404, detail="User not found") from error
-    except UsernameAlreadyExists as error:
         raise HTTPException(
-            status_code=409, detail="Username already exists"
+            status_code=404, detail="Usuário não encontrado."
+        ) from error
+    except UsernameAlreadyExists as error:
+        raise field_http_exception(
+            409, "username", "Este username já está em uso."
         ) from error
     except SuperUserImmutable as error:
-        raise HTTPException(
-            status_code=409,
-            detail="The super-user can only have its password changed",
+        raise field_http_exception(
+            409, "username", "O username do Superusuário não pode ser alterado."
         ) from error
     except InvalidCourseAssignment as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise field_http_exception(
+            422, "course_ids", "Um ou mais cursos selecionados são inválidos."
+        ) from error
 
 
 @users_router.delete("/{user_id}", response_model=UserResponse)
@@ -246,11 +287,13 @@ async def delete_account(
         user = await delete_user(session, user, administrator)
         return await user_response(session, user)
     except UserNotFound as error:
-        raise HTTPException(status_code=404, detail="User not found") from error
+        raise HTTPException(
+            status_code=404, detail="Usuário não encontrado."
+        ) from error
     except UserDeletionForbidden as error:
         raise HTTPException(
             status_code=409,
-            detail="The super-user and the current administrator cannot be deleted",
+            detail="O Superusuário e o Administrador atual não podem ser excluídos.",
         ) from error
 
 
@@ -261,4 +304,6 @@ async def reactivate_account(user_id: int, session: SessionDependency) -> UserRe
         user = await reactivate_user(session, user)
         return await user_response(session, user)
     except UserNotFound as error:
-        raise HTTPException(status_code=404, detail="User not found") from error
+        raise HTTPException(
+            status_code=404, detail="Usuário não encontrado."
+        ) from error

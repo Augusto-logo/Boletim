@@ -23,5 +23,7 @@
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
 - **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
 - **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.
+- **Perfil da conta**: conjunto de nome de exibição, username e número do usuário associado à identidade autenticada; o nome e o username são obrigatórios e o número do usuário é opcional.
+- **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
 - **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Pode durar até 24 horas; ao encerrar a sessão do navegador, uma sessão sem persistência não deve ser retomada. O encerramento explícito revoga apenas a sessão daquele navegador.
 - **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) a um único número WhatsApp escolhido para aquela solicitação.

@@ -31,9 +31,9 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Autenticação local sem cadastro público; eventual integração institucional é futura.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
 - O modelo contém `id`, `name` opcional, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
-- O telefone de perfil é aceito em formato brasileiro E.164 e armazenado com `+`. Usuário edita o próprio telefone; Administrador também pode editar telefone de outras contas. O telefone não é único.
+- O telefone de perfil é aceito em formato brasileiro E.164 e armazenado com `+`. Usuário edita o próprio telefone; Administrador também pode editar telefone de outras contas. O telefone não é único. No perfil próprio, a API aceita os dígitos brasileiros locais (DDD + número) ou o formato E.164 em dígitos.
 - Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Usuários atualizam seus próprios campos; Administradores também podem atualizar esses campos em outras contas. O username do Superusuário permanece imutável.
-- A senha só pode ser definida/alterada enviando uma nova senha; nunca é retornada pela API. A troca obrigatória da senha inicial permanece futura.
+- A senha nunca é retornada pela API. A definição da senha inicial permanece disponível para contas pendentes; a troca da senha própria exige senha atual, exceto na definição inicial, e exige ao menos 9 caracteres. A troca não revoga as sessões existentes.
 - Atribuições Professor–Curso pertencem ao módulo `accounts` e usam IDs de Curso; o catálogo canônico pertence ao módulo `courses`.
 
 ## Credenciais e autorização

@@ -5,6 +5,8 @@ export type User = {
   role: 'administrator' | 'professor'
   must_change_password: boolean
   is_active: boolean
+  phone_number: string | null
+  is_super_user: boolean
 }
 
 export type ApiUser = {

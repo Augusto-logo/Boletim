@@ -1,6 +1,13 @@
 """HTTP request and response schemas for accounts."""
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from accounts.models import AccountRole
 from core.phone_numbers import normalize_brazilian_phone
@@ -109,6 +116,15 @@ class InitialPasswordSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     password: str = Field(min_length=9, max_length=1024)
+    confirmation: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("confirmation")
+    @classmethod
+    def validate_confirmation(cls, confirmation: str, info: ValidationInfo) -> str:
+        password = info.data.get("password")
+        if password is not None and password != confirmation:
+            raise ValueError("Password confirmation does not match")
+        return confirmation
 
 
 class ProfileUpdate(BaseModel):
@@ -118,7 +134,7 @@ class ProfileUpdate(BaseModel):
 
     name: str | None = Field(default=None, max_length=255)
     username: str | None = Field(default=None, min_length=1, max_length=100)
-    phone_number: str | None = Field(default=None, min_length=12, max_length=13)
+    phone_number: str | None = Field(default=None, min_length=10, max_length=13)
 
     @field_validator("username")
     @classmethod
@@ -142,7 +158,10 @@ class ProfileUpdate(BaseModel):
     def validate_phone_number(cls, phone_number: str | None) -> str | None:
         if phone_number is None:
             return None
-        return normalize_brazilian_phone(phone_number)
+        digits = phone_number.removeprefix("+")
+        if len(digits) in {10, 11}:
+            digits = f"55{digits}"
+        return normalize_brazilian_phone(digits)
 
     @model_validator(mode="after")
     def require_update_field(self) -> "ProfileUpdate":
@@ -154,3 +173,21 @@ class ProfileUpdate(BaseModel):
             if getattr(self, field) is None:
                 raise ValueError("Update fields cannot be null")
         return self
+
+
+class PasswordChange(BaseModel):
+    """Credentials required to change the signed-in user's password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=9, max_length=1024)
+    confirmation: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("confirmation")
+    @classmethod
+    def validate_confirmation(cls, confirmation: str, info: ValidationInfo) -> str:
+        new_password = info.data.get("new_password")
+        if new_password is not None and new_password != confirmation:
+            raise ValueError("Password confirmation does not match")
+        return confirmation

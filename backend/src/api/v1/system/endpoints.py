@@ -1,6 +1,6 @@
 """Cross-cutting system endpoints."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, status
 
 from api.v1.system import services
 from api.v1.system.schemas import DatabaseHealthResponse, HealthResponse
@@ -16,12 +16,12 @@ def health() -> HealthResponse:
 @router.get(
     "/health-db",
     response_model=DatabaseHealthResponse,
-    responses={503: {"model": DatabaseHealthResponse}},
+    responses={503: {"description": "Banco de dados indisponível"}},
 )
-async def database_health(
-    request: Request, response: Response
-) -> DatabaseHealthResponse:
+async def database_health(request: Request) -> DatabaseHealthResponse:
     if await services.check_database_health(request.app.state.database_engine):
         return DatabaseHealthResponse(status="ok")
-    response.status_code = 503
-    return DatabaseHealthResponse(status="unavailable")
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="O banco de dados está indisponível.",
+    )

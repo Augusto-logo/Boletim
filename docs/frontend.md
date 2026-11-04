@@ -21,7 +21,10 @@ O frontend React existe, mas as capacidades de produto descritas abaixo são req
 - Prettier usa o plugin oficial de Tailwind para ordenar classes dentro de `className` e um plugin para ordenar imports. A ordenação melhora a consistência, mas não converte valores arbitrários em utilitários equivalentes do tema.
 - O diretório da página contém `hooks.tsx`, `services.ts` e `components.tsx`, mesmo que algum desses arquivos esteja vazio. `context/` só é criado quando a página precisar de um contexto próprio.
 - `hooks.tsx` é reservado para hooks personalizados e específicos da página, quando agregarem valor; não deve ser usado apenas para extrair um `useEffect` isolado do componente.
-- `services.ts` concentra as chamadas HTTP, tipagens e tratamento de erros específicos da página. Os serviços usam o cliente Axios compartilhado de `src/api/client.ts` e o helper `src/utils/errors.ts` para erros comuns. Operações reutilizadas por mais de uma página, como autenticação e sessão, ficam em módulos compartilhados, como `src/auth/services.ts`.
+- `services.ts` contém exclusivamente chamadas HTTP pelo cliente compartilhado `src/api/client.ts`; não deve conter formatação, normalização, mapeamento de resposta, regras de formulário nem interpretação/apresentação de erros. Tipos de payload e resposta pertencem a `types.ts`.
+- Formatação, normalização, validação de campos, preparação de valores e mapeamento de payloads/respostas ficam em `src/utils/` quando forem compartilhados ou específicos da página em seu `utils.ts`. Interpretadores de erros e mensagens para interface ficam em `src/utils/` (por exemplo, `errors.ts` ou utilitários de domínio), e os componentes consomem esses helpers sem decodificar respostas Axios. Não duplique utilitários de domínio como telefone ou perfil.
+- Extraia formulários exclusivos de uma página para `components.tsx` quando isso simplificar a página; mantenha estado e submissão no componente do formulário ou em hook específico, e deixe o componente de página responsável por composição e carregamento/coordenação da tela. Não adicione biblioteca de formulários sem uma necessidade demonstrada.
+- Erros de validação do cliente devem aparecer após a primeira tentativa de submissão. Depois dessa tentativa, podem ser atualizados conforme o usuário corrige os campos. Validar antes de marcar submissão como ocupada e nunca iniciar carregamento para uma submissão inválida.
 - Componentes usados exclusivamente por uma página ficam em seu `components.tsx`; componentes reutilizados entre páginas ficam em `src/components/`.
 - Os testes ficam em `src/test/`, espelhando a organização de `src/` (por exemplo, `src/pages/profile/ProfilePage.tsx` corresponde a `src/test/pages/profile/ProfilePage.test.tsx`). Setup compartilhado fica em `src/test/setup.ts`.
 - Não usar símbolos explicitamente marcados como `@deprecated` nas tipagens ou documentação das dependências. O ESLint deve verificar essa regra. Usar os tipos específicos atuais, como `SubmitEvent` para submissão de formulários; práticas React válidas, como `event.preventDefault()`, continuam permitidas.
@@ -52,6 +55,15 @@ O mecanismo de autenticação, sessão, cookies, proteção contra requisições
 ## Acessibilidade e estados de interface
 
 A interface deve apresentar estados de carregamento, erro, vazio e sucesso, desabilitar submissões duplicadas enquanto uma operação está em curso e manter mensagens acessíveis. Não apresentar caminhos de filesystem, stack traces, segredos ou dados desnecessários. O backend permanece a fonte de verdade para dados e permissões.
+
+## Tratamento de erros da API
+
+Erros da API usam Problem Details (RFC 9457), com `type`, `title`, `status` e
+`detail`. Validações também podem incluir `errors: [{ field, message }]`;
+formulários devem associar `field` ao campo correspondente e apresentar `detail`
+quando não houver erros específicos. As mensagens são definidas pelo backend em
+português. Falhas inesperadas exibem somente a mensagem genérica retornada pela
+API, sem detalhes internos.
 
 ## Testes
 

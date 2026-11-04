@@ -52,6 +52,10 @@ class InitialPasswordAlreadySet(Exception):
     """Raised when an account no longer needs to set its initial password."""
 
 
+class CurrentPasswordInvalid(Exception):
+    """Raised when the supplied current password does not match."""
+
+
 async def create_auth_session(
     session: AsyncSession, user: User, remember_me: bool
 ) -> tuple[AuthSession, str]:
@@ -259,6 +263,20 @@ async def set_initial_password(
         raise InitialPasswordAlreadySet
     user.password_hash = hash_password(password)
     user.is_first_password_changed = True
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+async def change_password(
+    session: AsyncSession,
+    user: User,
+    current_password: str,
+    new_password: str,
+) -> User:
+    if not verify_password(current_password, user.password_hash):
+        raise CurrentPasswordInvalid
+    user.password_hash = hash_password(new_password)
     await session.commit()
     await session.refresh(user)
     return user

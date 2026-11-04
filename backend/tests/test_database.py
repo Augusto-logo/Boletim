@@ -76,7 +76,13 @@ async def test_health_db_endpoint_returns_503_without_error_details(
         response = await client.get("/api/v1/health-db")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable"}
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Serviço indisponível",
+        "status": 503,
+        "detail": "Ocorreu um erro inesperado. Tente novamente mais tarde.",
+    }
 
 
 async def test_database_url_is_required(monkeypatch: pytest.MonkeyPatch) -> None:

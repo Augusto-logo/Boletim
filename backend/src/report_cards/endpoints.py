@@ -49,38 +49,43 @@ async def upload_batch(
     file: Annotated[UploadFile, File(description="PDF institucional do lote")],
 ) -> BatchCreatedResponse:
     if file.content_type not in {"application/pdf", "application/octet-stream"}:
-        raise HTTPException(status_code=415, detail="Uploaded file must be a PDF")
+        raise HTTPException(status_code=415, detail="O arquivo enviado deve ser PDF.")
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            status_code=413, detail="PDF exceeds the 20 MB upload limit"
-        )
+        raise HTTPException(status_code=413, detail="O PDF excede o limite de 20 MB.")
 
     try:
         processed = await asyncio.to_thread(process_batch_pdf, content)
         course = await resolve_course_for_pdf(session, processed.academic_period.course)
         batch = await persist_processed_batch(session, processed, course)
     except AcademicDataMismatch as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise HTTPException(
+            status_code=422,
+            detail="Os dados acadêmicos do PDF são inconsistentes.",
+        ) from error
     except PdfProcessingError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise HTTPException(
+            status_code=422, detail="Não foi possível processar o PDF enviado."
+        ) from error
     except CourseNotFound as error:
         raise HTTPException(
-            status_code=422, detail="Course in PDF is not registered"
+            status_code=422, detail="O curso informado no PDF não está cadastrado."
         ) from error
     except DuplicateReportCardBatch as error:
         raise HTTPException(
-            status_code=409, detail="Dados duplicados, lote já enviado"
+            status_code=409, detail="Este lote já foi enviado."
         ) from error
     except IntegrityError as error:
         raise HTTPException(
-            status_code=500, detail="Unable to save report-card batch"
+            status_code=500, detail="Não foi possível salvar o lote de boletins."
         ) from error
     finally:
         await file.close()
 
     if batch.id is None:
-        raise HTTPException(status_code=500, detail="Batch record has no ID")
+        raise HTTPException(
+            status_code=500, detail="Não foi possível concluir a operação."
+        )
     return BatchCreatedResponse(
         batch_id=batch.id,
         course=course.name,
@@ -103,7 +108,7 @@ async def report_cards(
     if (academic_year is None) != (academic_term is None):
         raise HTTPException(
             status_code=422,
-            detail="academic_year and academic_term must be provided together",
+            detail="Ano e período letivo devem ser informados juntos.",
         )
     if academic_year is not None and academic_term is not None:
         try:
@@ -113,15 +118,17 @@ async def report_cards(
             )
         except ValidationError as error:
             raise HTTPException(
-                status_code=422, detail="Invalid academic period"
+                status_code=422, detail="Período letivo inválido."
             ) from error
     try:
         await get_course(session, course_id)
         await ensure_course_access(session, _user, course_id)
     except CourseNotFound:
-        raise HTTPException(status_code=404, detail="Course not found") from None
+        raise HTTPException(status_code=404, detail="Curso não encontrado.") from None
     except ReportCardAccessDenied as error:
-        raise HTTPException(status_code=403, detail="Course access denied") from error
+        raise HTTPException(
+            status_code=403, detail="Acesso ao curso negado."
+        ) from error
     try:
         results = await list_report_cards(
             session, course_id, class_name, academic_year, academic_term
@@ -129,7 +136,7 @@ async def report_cards(
     except CurrentPeriodNotConfigured as error:
         raise HTTPException(
             status_code=409,
-            detail="Current academic period has not been configured",
+            detail="O período letivo atual não foi configurado.",
         ) from error
     return [
         ReportCardListItem(
@@ -153,7 +160,7 @@ async def current_period(
         period = await get_current_academic_period(session)
     except CurrentPeriodNotConfigured as error:
         raise HTTPException(
-            status_code=404, detail="Current academic period is not configured"
+            status_code=404, detail="O período letivo atual não está configurado."
         ) from error
     return AcademicPeriodPayload(
         academic_year=period.academic_year, academic_term=period.academic_term

@@ -50,17 +50,17 @@ async def request_pairing(
     except PairingConflict as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Já existe um pareamento pendente ou uma conta vinculada",
+            detail="Já existe um pareamento pendente ou uma conta vinculada.",
         ) from error
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Número deve estar em formato E.164",
+            detail="O número deve estar no formato E.164.",
         ) from error
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Não foi possível iniciar o pareamento WhatsApp",
+            detail="Não foi possível iniciar o pareamento do WhatsApp.",
         ) from error
     return PairingResponse(code=code, status="pairing")
 
@@ -89,12 +89,12 @@ async def ping_whatsapp(service: WhatsAppServiceDependency) -> WhatsAppPingRespo
     except WhatsAppNotConnected as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="WhatsApp não está conectado",
+            detail="O WhatsApp não está conectado.",
         ) from error
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="WhatsApp não aceitou o envio do ping",
+            detail="O WhatsApp não aceitou o envio do teste.",
         ) from error
     return WhatsAppPingResponse(status="sent", message="ping")
 
@@ -112,23 +112,24 @@ async def send_pdf(
     except WhatsAppNotConnected as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="WhatsApp não está conectado",
+            detail="O WhatsApp não está conectado.",
         ) from error
     except ReportCardNotFound as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Boletim individual não encontrado",
+            detail="Boletim individual não encontrado.",
         ) from error
     except ReportCardAccessDenied as error:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Course access denied",
+            detail="Acesso ao curso negado.",
         ) from error
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=(
-                "WhatsApp não confirmou o envio do boletim; não repita automaticamente"
+                "O WhatsApp não confirmou o envio do boletim; "
+                "não repita automaticamente."
             ),
         ) from error
     return SendPdfResponse(status="sent")

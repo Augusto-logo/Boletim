@@ -83,7 +83,9 @@ async def test_report_card_routes(
             headers=admin_headers,
         )
         assert unregistered_course.status_code == 422
-        assert unregistered_course.json()["detail"] == "Course in PDF is not registered"
+        assert unregistered_course.json()["detail"] == (
+            "O curso informado no PDF não está cadastrado."
+        )
 
         created_course = await client.post(
             "/api/v1/courses",
@@ -198,7 +200,7 @@ async def test_report_card_routes(
             headers=admin_headers,
         )
         assert duplicate.status_code == 409
-        assert duplicate.json()["detail"] == "Dados duplicados, lote já enviado"
+        assert duplicate.json()["detail"] == "Este lote já foi enviado."
 
         invalid_file = await client.post(
             "/api/v1/report-cards/batches",

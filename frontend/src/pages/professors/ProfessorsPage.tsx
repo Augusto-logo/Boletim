@@ -8,9 +8,19 @@ import {
   createProfessor,
   getProfessors,
   resetProfessorPassword,
-  updateProfessorStatus,
+  updateProfessor,
 } from '@pages/professors/services'
 import type { Professor, ProfessorDraft } from '@pages/professors/types'
+import {
+  professorFieldErrors,
+  professorUpdatePayload,
+  validateProfessorDraft,
+} from '@pages/professors/utils'
+import {
+  errorMessage,
+  fieldErrors as getFieldErrors,
+  isApiProblem,
+} from '@utils/errors'
 
 const emptyDraft: ProfessorDraft = {
   username: '',
@@ -24,6 +34,7 @@ export function ProfessorsPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [draft, setDraft] = useState(emptyDraft)
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,14 +44,30 @@ export function ProfessorsPage() {
   useEffect(() => {
     getProfessors()
       .then(setProfessors)
-      .catch(() => setError('Não foi possível carregar Professores.'))
+      .catch((failure: unknown) =>
+        setError(
+          errorMessage(failure, 'Não foi possível carregar Professores.'),
+        ),
+      )
   }, [])
+
+  function changeDraft(next: ProfessorDraft) {
+    setDraft(next)
+    setCreateErrors({})
+  }
 
   async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
+    const validationErrors = validateProfessorDraft(draft)
+    if (Object.keys(validationErrors).length) {
+      setCreateErrors(validationErrors)
+      return
+    }
     setBusy(true)
     setError('')
     setMessage('')
+    setCreateErrors({})
     try {
       await createProfessor(draft)
       setDraft(emptyDraft)
@@ -50,10 +77,12 @@ export function ProfessorsPage() {
       )
       await load()
     } catch (failure) {
+      const errors = professorFieldErrors(getFieldErrors(failure))
+      setCreateErrors(errors)
       setError(
-        failure instanceof Error
-          ? failure.message
-          : 'Não foi possível cadastrar o Professor.',
+        isApiProblem(failure) && Object.keys(errors).length
+          ? ''
+          : errorMessage(failure, 'Não foi possível cadastrar o Professor.'),
       )
     } finally {
       setBusy(false)
@@ -64,14 +93,10 @@ export function ProfessorsPage() {
     setError('')
     setMessage('')
     try {
-      await updateProfessorStatus(professor)
+      await updateProfessor(professor.id, professorUpdatePayload(professor))
       await load()
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : 'Não foi possível atualizar o Professor.',
-      )
+      setError(errorMessage(failure, 'Não foi possível atualizar o Professor.'))
     }
   }
 
@@ -86,11 +111,7 @@ export function ProfessorsPage() {
         'Senha temporária redefinida. O Professor deverá alterá-la no próximo acesso.',
       )
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : 'Não foi possível redefinir a senha.',
-      )
+      setError(errorMessage(failure, 'Não foi possível redefinir a senha.'))
     }
   }
 
@@ -117,6 +138,7 @@ export function ProfessorsPage() {
           className="max-[620px]:w-full"
           onClick={() => {
             setShowForm(!showForm)
+            setCreateErrors({})
             setError('')
           }}
         >
@@ -126,9 +148,10 @@ export function ProfessorsPage() {
       {showForm && (
         <ProfessorForm
           draft={draft}
+          fieldErrors={createErrors}
           error={error}
           busy={busy}
-          onDraftChange={setDraft}
+          onDraftChange={changeDraft}
           onSubmit={create}
           onCancel={() => setShowForm(false)}
         />

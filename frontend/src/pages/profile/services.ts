@@ -1,21 +1,27 @@
 import { api } from '@api/client'
-import { errorMessage } from '@utils/errors'
-import type { Profile } from './types'
+import type {
+  PasswordChangePayload,
+  ProfileApiResponse,
+  ProfileUpdatePayload,
+} from './types'
 
-export async function getProfile(): Promise<Profile> {
-  try {
-    const { data } = await api.get<Profile>('/auth/profile')
-    return data
-  } catch (error) {
-    throw new Error(errorMessage(error, 'Não foi possível carregar o perfil.'))
-  }
+export async function getProfile(): Promise<ProfileApiResponse> {
+  const { data } = await api.get<ProfileApiResponse>('/accounts/profile/me')
+  return data
 }
 
-export async function updateProfile(profile: Profile): Promise<Profile> {
-  try {
-    const { data } = await api.put<Profile>('/auth/profile', profile)
-    return data
-  } catch (error) {
-    throw new Error(errorMessage(error, 'Não foi possível salvar o perfil.'))
-  }
+export async function updateProfile(
+  payload: ProfileUpdatePayload,
+): Promise<ProfileApiResponse> {
+  const { data } = await api.patch<ProfileApiResponse>(
+    '/accounts/profile/me',
+    payload,
+  )
+  return data
+}
+
+export async function changePassword(
+  payload: PasswordChangePayload,
+): Promise<void> {
+  await api.post('/accounts/profile/change-password', payload)
 }

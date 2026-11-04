@@ -11,19 +11,25 @@ from accounts.security import decode_access_token
 from accounts.services import UserNotFound, get_active_auth_session, get_user
 from core.database import get_session
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
 SessionDependency = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_authenticated_user(
-    token: Annotated[str, Depends(oauth2_scheme)], session: SessionDependency
+    token: Annotated[str | None, Depends(oauth2_scheme)], session: SessionDependency
 ) -> User:
     """Authenticate without enforcing initial-password completion."""
+    if token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A sessão expirou. Entre novamente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token_subject = decode_access_token(token)
     if token_subject is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
+            detail="A sessão expirou. Entre novamente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     user_id, session_id = token_subject
@@ -36,7 +42,7 @@ async def get_authenticated_user(
     except UserNotFound as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
+            detail="A sessão expirou. Entre novamente.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
 
@@ -47,7 +53,7 @@ async def get_current_user(
     if not user.is_super_user and not user.is_first_password_changed:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Initial password must be set",
+            detail="É necessário definir a senha inicial.",
         )
     return user
 
@@ -58,6 +64,6 @@ async def require_administrator(
     if user.role != AccountRole.ADMINISTRATOR.value:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator access required",
+            detail="Acesso restrito ao Administrador.",
         )
     return user

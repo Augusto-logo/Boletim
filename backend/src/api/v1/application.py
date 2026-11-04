@@ -6,9 +6,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from accounts.security import get_token_secret
+from api.v1.problems import (
+    http_exception_handler,
+    request_validation_exception_handler,
+    unhandled_exception_handler,
+)
 from api.v1.routes import router
 from core.database import initialize_database, shutdown_database
 from integrations.neonize.client import NeonizeClient
@@ -49,6 +56,18 @@ def create_application() -> FastAPI:
         openapi_url="/api/openapi",
         redoc_url=None,
         lifespan=lifespan,
+    )
+    application.add_exception_handler(
+        RequestValidationError,
+        request_validation_exception_handler,  # type: ignore[arg-type]
+    )
+    application.add_exception_handler(
+        StarletteHTTPException,
+        http_exception_handler,  # type: ignore[arg-type]
+    )
+    application.add_exception_handler(
+        Exception,
+        unhandled_exception_handler,
     )
     application.include_router(router)
     return application

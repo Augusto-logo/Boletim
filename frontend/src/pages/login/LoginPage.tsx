@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { TextInput } from '@components/TextInput'
+import { errorMessage } from '@utils/errors'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -26,9 +27,7 @@ export function LoginPage() {
       navigate(user.must_change_password ? '/set-password' : '/dashboard')
     } catch (failure) {
       setError(
-        failure instanceof Error
-          ? failure.message
-          : 'Não foi possível entrar. Verifique seus dados.',
+        errorMessage(failure, 'Não foi possível entrar. Verifique seus dados.'),
       )
     } finally {
       setBusy(false)

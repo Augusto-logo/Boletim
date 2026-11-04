@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from accounts.dependencies import SessionDependency, require_administrator
+from api.v1.problems import field_http_exception
 from courses.models import Course
 from courses.schemas import (
     CourseCreate,
@@ -34,7 +35,9 @@ async def create_course_endpoint(
     try:
         return await create_course(session, data)
     except CourseAlreadyExists as error:
-        raise HTTPException(status_code=409, detail="Course already exists") from error
+        raise field_http_exception(
+            409, "name", "Já existe um curso com esse nome."
+        ) from error
 
 
 @router.get("", response_model=list[CourseResponse])
@@ -47,7 +50,7 @@ async def course_by_id(course_id: int, session: SessionDependency) -> Course:
     try:
         return await get_course(session, course_id)
     except CourseNotFound as error:
-        raise HTTPException(status_code=404, detail="Course not found") from error
+        raise HTTPException(status_code=404, detail="Curso não encontrado.") from error
 
 
 @router.patch("/{course_id}", response_model=CourseResponse)
@@ -58,9 +61,11 @@ async def update_course_endpoint(
         course = await get_course(session, course_id)
         return await update_course(session, course, data)
     except CourseNotFound as error:
-        raise HTTPException(status_code=404, detail="Course not found") from error
+        raise HTTPException(status_code=404, detail="Curso não encontrado.") from error
     except CourseAlreadyExists as error:
-        raise HTTPException(status_code=409, detail="Course already exists") from error
+        raise field_http_exception(
+            409, "name", "Já existe um curso com esse nome."
+        ) from error
 
 
 @router.delete("/{course_id}", response_model=CourseDeletionResponse)
@@ -71,4 +76,4 @@ async def delete_course_endpoint(
         course = await get_course(session, course_id)
         return await delete_course(session, course)
     except CourseNotFound as error:
-        raise HTTPException(status_code=404, detail="Course not found") from error
+        raise HTTPException(status_code=404, detail="Curso não encontrado.") from error
