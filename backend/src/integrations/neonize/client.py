@@ -72,7 +72,7 @@ class NeonizeClient:
         if self._client is None:
             raise RuntimeError("Neonize client is not initialized")
         await self._client.send_document(
-            phone,  # type: ignore
+            phone,  # pyright: ignore[reportArgumentType]
             pdf_bytes,
             filename=filename,
             mimetype="application/pdf",

@@ -13,6 +13,7 @@ from accounts.dependencies import (
     require_administrator,
 )
 from accounts.models import User
+from courses.services import CourseNotFound, get_course
 from report_cards.schemas import (
     AcademicPeriodPayload,
     BatchCreatedResponse,
@@ -23,10 +24,13 @@ from report_cards.services import (
     CurrentPeriodNotConfigured,
     DuplicateReportCardBatch,
     PdfProcessingError,
+    ReportCardAccessDenied,
+    ensure_course_access,
     get_current_academic_period,
     list_report_cards,
     persist_processed_batch,
     process_batch_pdf,
+    resolve_course_for_pdf,
     set_current_academic_period,
 )
 from report_cards.utils import MAX_UPLOAD_BYTES
@@ -54,11 +58,16 @@ async def upload_batch(
 
     try:
         processed = await asyncio.to_thread(process_batch_pdf, content)
-        batch = await persist_processed_batch(session, processed)
+        course = await resolve_course_for_pdf(session, processed.academic_period.course)
+        batch = await persist_processed_batch(session, processed, course)
     except AcademicDataMismatch as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except PdfProcessingError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except CourseNotFound as error:
+        raise HTTPException(
+            status_code=422, detail="Course in PDF is not registered"
+        ) from error
     except DuplicateReportCardBatch as error:
         raise HTTPException(
             status_code=409, detail="Dados duplicados, lote já enviado"
@@ -74,7 +83,7 @@ async def upload_batch(
         raise HTTPException(status_code=500, detail="Batch record has no ID")
     return BatchCreatedResponse(
         batch_id=batch.id,
-        course=batch.course,
+        course=course.name,
         class_name=batch.class_name,
         academic_year=batch.academic_year,
         academic_term=batch.academic_term,
@@ -86,7 +95,7 @@ async def upload_batch(
 async def report_cards(
     session: SessionDependency,
     _user: Annotated[User, Depends(get_current_user)],
-    course: Annotated[str, Query(min_length=1, max_length=255)],
+    course_id: Annotated[int, Query(gt=0)],
     class_name: Annotated[str, Query(min_length=1, max_length=100)],
     academic_year: Annotated[int | None, Query(gt=0)] = None,
     academic_term: Annotated[int | None, Query(ge=1, le=3)] = None,
@@ -107,8 +116,15 @@ async def report_cards(
                 status_code=422, detail="Invalid academic period"
             ) from error
     try:
+        await get_course(session, course_id)
+        await ensure_course_access(session, _user, course_id)
+    except CourseNotFound:
+        raise HTTPException(status_code=404, detail="Course not found") from None
+    except ReportCardAccessDenied as error:
+        raise HTTPException(status_code=403, detail="Course access denied") from error
+    try:
         results = await list_report_cards(
-            session, course, class_name, academic_year, academic_term
+            session, course_id, class_name, academic_year, academic_term
         )
     except CurrentPeriodNotConfigured as error:
         raise HTTPException(

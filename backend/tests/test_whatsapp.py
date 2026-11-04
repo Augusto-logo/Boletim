@@ -11,10 +11,11 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.models import AccountRole, User
+from accounts.models import AccountRole, User, UserCourseAssignment
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
+from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
 from whatsapp.services import (
     PairingConflict,
@@ -176,9 +177,11 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
                     password_hash=hash_password("teacher-password"),
                     role=AccountRole.PROFESSOR.value,
                 ),
+                Course(id=1, name="Curso", normalized_name="curso"),
+                UserCourseAssignment(user_id=2, course_id=1),
                 ReportCardBatch(
                     id=1,
-                    course="Curso",
+                    course_id=1,
                     class_name="Turma",
                     academic_year=2026,
                     academic_term=1,
@@ -188,15 +191,15 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
                     batch_id=1,
                     student_name="Aluno",
                     display_name="Aluno",
-                    storage_key="batch/boletim.pdf",
+                    storage_key="1.pdf",
                 ),
             ]
         )
         await session.commit()
 
     storage_dir = tmp_path / "report-cards"
-    (storage_dir / "batch").mkdir(parents=True)
-    (storage_dir / "batch" / "boletim.pdf").write_bytes(b"%PDF-test")
+    storage_dir.mkdir(parents=True)
+    (storage_dir / "1.pdf").write_bytes(b"%PDF-test")
     monkeypatch.setattr("report_cards.services.get_storage_dir", lambda: storage_dir)
 
     application = create_application()
@@ -286,7 +289,26 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
             json={"report_card_id": 1, "phone": "5511999999999"},
             headers=teacher_headers,
         )
-        assert professor_send.status_code == 403
+        assert professor_send.status_code == 200
+
+        unassigned_teacher = await client.patch(
+            "/api/v1/accounts/users/2",
+            json={"course_ids": []},
+            headers=admin_headers,
+        )
+        assert unassigned_teacher.status_code == 200
+        denied_course_send = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 1, "phone": "5511999999999"},
+            headers=teacher_headers,
+        )
+        assert denied_course_send.status_code == 403
+        reassign_teacher = await client.patch(
+            "/api/v1/accounts/users/2",
+            json={"course_ids": [1]},
+            headers=admin_headers,
+        )
+        assert reassign_teacher.status_code == 200
 
         invalid_send = await client.post(
             "/api/v1/whatsapp/send-pdf",
@@ -302,7 +324,7 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         )
         assert sent_pdf.status_code == 200
         assert sent_pdf.json() == {"status": "sent"}
-        assert fake_client.documents == [
+        assert fake_client.documents[-1:] == [
             ("5511999999999", b"%PDF-test", "boletim-1.pdf")
         ]
 

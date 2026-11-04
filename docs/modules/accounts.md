@@ -2,7 +2,7 @@
 
 ## Estado
 
-O módulo implementa contas locais, autenticação Bearer e gerenciamento administrativo básico. A implementação atual é intencionalmente menor que os requisitos futuros abaixo.
+O módulo implementa contas locais, autenticação Bearer, perfil e gerenciamento administrativo. Atribuições Professor–Curso são armazenadas por IDs em tabela associativa e podem ser administradas via API.
 
 ## Objetivo
 
@@ -14,8 +14,8 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Podem existir várias contas Administradoras.
 - Uma conta Superusuária Administradora é provisionada inicialmente pelo comando `make -C backend create_super_user`.
-- O Superusuário não pode ser removido ou desativado; seu username e tipo são imutáveis pela API, podendo somente ter sua senha alterada.
-- Gerencia contas de Professores, cursos atribuídos e configurações institucionais.
+- O Superusuário não pode ser removido ou desativado; seu username e tipo são imutáveis pela API, podendo atualizar nome, telefone e senha.
+- Gerencia contas de Professores, suas atribuições de Curso e configurações institucionais.
 - Pode solicitar operações sobre boletins disponibilizados e não arquivados de qualquer curso.
 - Pode alterar sua própria credencial após concluir a troca inicial; recuperação exige procedimento operacional autorizado.
 
@@ -30,23 +30,24 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Autenticação local sem cadastro público; eventual integração institucional é futura.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
-- O modelo implementado contém `id`, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
-- O telefone de perfil é mantido pelo Administrador, aceito nas operações de criação/atualização de conta em dígitos E.164 brasileiro e armazenado em formato E.164 com `+`. Não é único, pois mais de uma conta pode compartilhar telefone.
-- Nome de exibição e demais informações de perfil ainda não fazem parte do modelo implementado.
-- Atribuições Professor–Curso pertencem a `accounts`; Curso, Turma, Aluno e Período letivo pertencem ao módulo acadêmico futuro.
+- O modelo contém `id`, `name` opcional, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
+- O telefone de perfil é aceito em formato brasileiro E.164 e armazenado com `+`. Usuário edita o próprio telefone; Administrador também pode editar telefone de outras contas. O telefone não é único.
+- Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Usuários atualizam seus próprios campos; Administradores também podem atualizar esses campos em outras contas. O username do Superusuário permanece imutável.
+- A senha só pode ser definida/alterada enviando uma nova senha; nunca é retornada pela API. A troca obrigatória da senha inicial permanece futura.
+- Atribuições Professor–Curso pertencem ao módulo `accounts` e usam IDs de Curso; o catálogo canônico pertence ao módulo `courses`.
 
 ## Credenciais e autorização
 
 - Senhas nunca são armazenadas em texto claro; são armazenadas com hash Argon2.
 - O login usa formulário OAuth2 Password e emite JWT Bearer com validade de 15 minutos. Não há sessões persistidas, refresh token, logout ou revogação antecipada nesta etapa.
-- As rotas de gerenciamento de usuários exigem token válido de Administrador.
+- As rotas de gerenciamento de usuários exigem token válido de Administrador; o perfil próprio requer autenticação.
 - A API oferece criação, listagem, consulta por ID, atualização parcial, exclusão lógica e reativação de usuários. A listagem contém somente contas ativas; a consulta por ID também retorna contas desativadas.
 - Exclusão e reativação são operações administrativas idempotentes. O Superusuário e a própria conta do administrador autenticado não podem ser excluídos; a conta excluída não libera o username para reutilização.
-- Respostas públicas de usuário contêm `id`, `username`, tipo, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.
+- Respostas públicas de usuário contêm `id`, `name`, `username`, tipo, telefone, atribuições de curso, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.
 - Contas desativadas não podem autenticar nem usar tokens emitidos anteriormente. A reativação restaura o acesso sem alterar a identidade da conta.
-- A troca obrigatória da credencial inicial ainda não está implementada.
 - O token expira após 15 minutos; não há sessões persistidas nem estado para revogação antecipada.
-- As operações implementadas validam o tipo Administrador no servidor; regras de atribuição/recursos são futuras junto com os módulos de produto.
+- A atribuição só aceita cursos existentes e contas do tipo Professor; atribuições de Administrador são rejeitadas.
+- A autorização de Professores sobre consultas e envios de boletins verifica as atribuições no servidor.
 - Os parâmetros de proteção contra tentativas repetidas serão configuráveis.
 
 ## Auditoria

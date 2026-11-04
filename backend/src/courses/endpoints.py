@@ -1,10 +1,15 @@
 """HTTP endpoints for the administrative course catalog."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from accounts.dependencies import SessionDependency, require_administrator
 from courses.models import Course
-from courses.schemas import CourseCreate, CourseResponse, CourseUpdate
+from courses.schemas import (
+    CourseCreate,
+    CourseDeletionResponse,
+    CourseResponse,
+    CourseUpdate,
+)
 from courses.services import (
     CourseAlreadyExists,
     CourseNotFound,
@@ -58,13 +63,12 @@ async def update_course_endpoint(
         raise HTTPException(status_code=409, detail="Course already exists") from error
 
 
-@router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{course_id}", response_model=CourseDeletionResponse)
 async def delete_course_endpoint(
     course_id: int, session: SessionDependency
-) -> Response:
+) -> CourseDeletionResponse:
     try:
         course = await get_course(session, course_id)
-        await delete_course(session, course)
+        return await delete_course(session, course)
     except CourseNotFound as error:
         raise HTTPException(status_code=404, detail="Course not found") from error
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

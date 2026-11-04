@@ -7,6 +7,7 @@ from pypdf import PdfReader, PdfWriter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel, select
 
+from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
 from report_cards.schemas import AcademicPeriod, IndividualReport, ProcessedBatch
 from report_cards.services import (
@@ -55,7 +56,12 @@ async def test_persists_batch_and_disambiguates_homonyms(
     )
 
     async with session_factory() as session:
-        batch = await persist_processed_batch(session, processed, tmp_path / "storage")
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
+        batch = await persist_processed_batch(
+            session, processed, course, tmp_path / "storage"
+        )
         assert batch.id is not None
         cards = list(
             await session.scalars(
@@ -86,14 +92,19 @@ async def test_duplicate_academic_period_rolls_back_and_keeps_original_files(
     )
 
     async with session_factory() as session:
-        first_batch = await persist_processed_batch(session, processed, storage_dir)
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
+        first_batch = await persist_processed_batch(
+            session, processed, course, storage_dir
+        )
         first_card = await session.scalar(select(ReportCard))
         assert first_card is not None
         first_path = storage_dir / first_card.storage_key
         original_contents = first_path.read_bytes()
 
         with pytest.raises(DuplicateReportCardBatch):
-            await persist_processed_batch(session, processed, storage_dir)
+            await persist_processed_batch(session, processed, course, storage_dir)
 
         batches = list(await session.scalars(select(ReportCardBatch)))
         cards = list(await session.scalars(select(ReportCard)))
@@ -130,8 +141,11 @@ async def test_storage_failure_leaves_no_database_records_or_partial_files(
     monkeypatch.setattr(services, "_write_staged_files", fail_while_writing)
 
     async with session_factory() as session:
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
         with pytest.raises(OSError, match="simulated storage failure"):
-            await persist_processed_batch(session, processed, storage_dir)
+            await persist_processed_batch(session, processed, course, storage_dir)
         assert list(await session.scalars(select(ReportCardBatch))) == []
         assert list(await session.scalars(select(ReportCard))) == []
 
@@ -150,13 +164,16 @@ async def test_commit_failure_removes_moved_files_and_rolls_back_records(
     )
 
     async with session_factory() as session:
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
 
         async def fail_commit() -> None:
             raise OSError("simulated database commit failure")
 
         monkeypatch.setattr(session, "commit", fail_commit)
         with pytest.raises(OSError, match="simulated database commit failure"):
-            await persist_processed_batch(session, processed, storage_dir)
+            await persist_processed_batch(session, processed, course, storage_dir)
 
     async with session_factory() as session:
         assert list(await session.scalars(select(ReportCardBatch))) == []

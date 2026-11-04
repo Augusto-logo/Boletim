@@ -15,15 +15,11 @@
 
 ## Requisitos futuros
 
-O backend já implementa contas, cursos (cadastro básico), lotes de boletins, configuração de período corrente e integração WhatsApp. Os vínculos canônicos de boletins e Professores com cursos e a autorização por curso ainda estão pendentes.
+O backend implementa contas e perfil, catálogo de cursos, atribuições Professor–Curso, lotes ligados ao catálogo por FK, autorização por curso em consultas/envios, período corrente, PDFs por ID e envio WhatsApp. Exclusão de curso com limpeza e contagem foi implementada; operação real de migration segue pendente de validação contra PostgreSQL.
 
 ## Pendências
 
-- Migrações de futuras entidades de produto.
+- Verificar as migrations em PostgreSQL antes de aplicá-las ao ambiente compartilhado.
 - Proteção contra tentativas repetidas, revogação imediata de token e autenticação do frontend.
-- Vínculo entre cursos, lotes e Professores, com autorização por curso.
-- Perfil ampliado de usuário.
-- Exclusão de curso com remoção dos dados e arquivos associados.
-- Migração do armazenamento dos PDFs para `<ID_do_boletim>.pdf`.
 - Limites de upload, armazenamento, retenção, backup e operação.
 - TLS, topologia e requisitos de produção.

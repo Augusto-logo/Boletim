@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.models import AccountRole, User
+from accounts.models import AccountRole, User, UserCourseAssignment
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
@@ -76,8 +76,27 @@ async def test_report_card_routes(
             "Authorization": f"Bearer {teacher_login.json()['access_token']}"
         }
 
+        unregistered_course = await client.post(
+            "/api/v1/report-cards/batches",
+            files={"file": ("batch.pdf", FIXTURE_PDF.read_bytes(), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert unregistered_course.status_code == 422
+        assert unregistered_course.json()["detail"] == "Course in PDF is not registered"
+
+        created_course = await client.post(
+            "/api/v1/courses",
+            json={"name": "Agrimensura"},
+            headers=admin_headers,
+        )
+        assert created_course.status_code == 201
+        course_id = created_course.json()["id"]
+        async with session_factory() as session:
+            session.add(UserCourseAssignment(user_id=2, course_id=course_id))
+            await session.commit()
+
         unset_period = await client.get(
-            "/api/v1/report-cards?course=Agrimensura&class_name=I1SJITAGM1",
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
             headers=teacher_headers,
         )
         assert unset_period.status_code == 409
@@ -125,7 +144,7 @@ async def test_report_card_routes(
         }
 
         listed_by_teacher = await client.get(
-            "/api/v1/report-cards?course=Agrimensura&class_name=I1SJITAGM1",
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
             headers=teacher_headers,
         )
         assert listed_by_teacher.status_code == 200
@@ -135,19 +154,19 @@ async def test_report_card_routes(
         assert "storage_key" not in listed_by_teacher.json()[0]
 
         partial_period = await client.get(
-            "/api/v1/report-cards?course=Agrimensura&class_name=I1SJITAGM1&academic_year=2025",
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025",
             headers=teacher_headers,
         )
         assert partial_period.status_code == 422
 
         explicit_period = await client.get(
-            "/api/v1/report-cards?course=Agrimensura&class_name=I1SJITAGM1&academic_year=2025&academic_term=1",
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025&academic_term=1",
             headers=teacher_headers,
         )
         assert explicit_period.status_code == 200
 
         invalid_term = await client.get(
-            "/api/v1/report-cards?course=Agrimensura&class_name=I1SJITAGM1&academic_year=2025&academic_term=4",
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025&academic_term=4",
             headers=teacher_headers,
         )
         assert invalid_term.status_code == 422

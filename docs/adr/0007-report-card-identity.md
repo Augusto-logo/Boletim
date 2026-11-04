@@ -14,7 +14,7 @@ Preservar o nome extraído do documento e criar um nome de exibição com sufixo
 ## Consequências
 
 - A desambiguação de apresentação não altera o dado original extraído.
-- O endpoint futuro não deve assumir que nome de exibição é uma identidade estável ou globalmente única.
+- O endpoint não assume que nome de exibição é uma identidade estável ou globalmente única.
 - O ID inteiro é a identidade do registro do boletim individual nas operações da API; não é uma identidade de domínio do aluno e pode mudar se o registro for recriado.
 - Nomes de exibição podem repetir entre lotes e não devem ser usados como identificador para obter ou enviar o PDF.
 - Matrícula não será adotada como identificador de domínio nesta decisão.

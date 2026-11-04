@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O backend precisa conectar ao PostgreSQL já definido no Compose e oferecer uma verificação de conectividade, sem ainda implementar modelos de produto ou migrations. A escolha da ORM estava pendente.
+O backend conecta ao PostgreSQL definido no Compose, implementa modelos de produto e usa migrations Alembic aplicadas manualmente. A escolha da ORM permanece SQLModel com SQLAlchemy assíncrono.
 
 ## Decisão
 

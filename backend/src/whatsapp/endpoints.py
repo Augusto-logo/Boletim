@@ -4,8 +4,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from accounts.dependencies import SessionDependency, require_administrator
-from report_cards.services import ReportCardNotFound
+from accounts.dependencies import (
+    SessionDependency,
+    get_current_user,
+    require_administrator,
+)
+from accounts.models import User
+from report_cards.services import ReportCardAccessDenied, ReportCardNotFound
 from whatsapp.schemas import (
     PairingRequest,
     PairingResponse,
@@ -19,7 +24,6 @@ from whatsapp.services import PairingConflict, WhatsAppNotConnected, WhatsAppSer
 router = APIRouter(
     prefix="/whatsapp",
     tags=["whatsapp"],
-    dependencies=[Depends(require_administrator)],
 )
 
 
@@ -31,9 +35,14 @@ def get_whatsapp_service(request: Request) -> WhatsAppService:
 WhatsAppServiceDependency = Annotated[WhatsAppService, Depends(get_whatsapp_service)]
 
 
-@router.post("/pairing", response_model=PairingResponse)
+@router.post(
+    "/pairing",
+    response_model=PairingResponse,
+    dependencies=[Depends(require_administrator)],
+)
 async def request_pairing(
-    payload: PairingRequest, service: WhatsAppServiceDependency
+    payload: PairingRequest,
+    service: WhatsAppServiceDependency,
 ) -> PairingResponse:
     """Inicia pareamento por telefone e retorna o codigo temporario."""
     try:
@@ -56,7 +65,11 @@ async def request_pairing(
     return PairingResponse(code=code, status="pairing")
 
 
-@router.get("/status", response_model=WhatsAppStatusResponse)
+@router.get(
+    "/status",
+    response_model=WhatsAppStatusResponse,
+    dependencies=[Depends(require_administrator)],
+)
 async def pairing_status(service: WhatsAppServiceDependency) -> WhatsAppStatusResponse:
     """Consulta o estado sem iniciar envio de mensagens."""
     current_state = await service.get_status()
@@ -67,10 +80,9 @@ async def pairing_status(service: WhatsAppServiceDependency) -> WhatsAppStatusRe
     "/ping",
     response_model=WhatsAppPingResponse,
     responses={503: {"model": WhatsAppPingResponse}},
+    dependencies=[Depends(require_administrator)],
 )
-async def ping_whatsapp(
-    service: WhatsAppServiceDependency,
-) -> WhatsAppPingResponse:
+async def ping_whatsapp(service: WhatsAppServiceDependency) -> WhatsAppPingResponse:
     """Envia exatamente ping para o numero institucional quando conectado."""
     try:
         await service.send_ping()
@@ -92,10 +104,11 @@ async def send_pdf(
     payload: SendPdfRequest,
     session: SessionDependency,
     service: WhatsAppServiceDependency,
+    user: Annotated[User, Depends(get_current_user)],
 ) -> SendPdfResponse:
     """Envia um PDF de boletim a um único telefone por solicitação."""
     try:
-        await service.send_pdf(session, payload.report_card_id, payload.phone)
+        await service.send_pdf(session, user, payload.report_card_id, payload.phone)
     except WhatsAppNotConnected as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -105,6 +118,11 @@ async def send_pdf(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Boletim individual não encontrado",
+        ) from error
+    except ReportCardAccessDenied as error:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Course access denied",
         ) from error
     except Exception as error:
         raise HTTPException(

@@ -23,7 +23,13 @@ def upgrade() -> None:
             "is_deleted", sa.Boolean(), nullable=False, server_default=sa.false()
         ),
     )
-    op.alter_column("users", "is_deleted", server_default=None)
+    with op.batch_alter_table("users") as user_table:
+        user_table.alter_column(
+            "is_deleted",
+            existing_type=sa.Boolean(),
+            existing_nullable=False,
+            server_default=None,
+        )
 
 
 def downgrade() -> None:

@@ -68,6 +68,7 @@ async def test_account_authentication_and_administration(
         )
         assert teacher_login.status_code == 200
         teacher_token = teacher_login.json()["access_token"]
+        teacher_headers = {"Authorization": f"Bearer {teacher_token}"}
         forbidden = await client.get(
             "/api/v1/accounts/users",
             headers={"Authorization": f"Bearer {teacher_token}"},
@@ -236,6 +237,63 @@ async def test_account_authentication_and_administration(
         )
         assert phone_update.status_code == 200
         assert phone_update.json()["phone_number"] == "+5521988887777"
+
+        own_profile = await client.get(
+            "/api/v1/accounts/profile/me", headers=teacher_headers
+        )
+        assert own_profile.status_code == 200
+        changed_profile = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={
+                "name": "Professor Example",
+                "username": "teacher-renamed",
+                "phone_number": "5511987654321",
+            },
+            headers=teacher_headers,
+        )
+        assert changed_profile.status_code == 200
+        assert changed_profile.json()["name"] == "Professor Example"
+        assert changed_profile.json()["username"] == "teacher-renamed"
+        assert changed_profile.json()["phone_number"] == "+5511987654321"
+
+        admin_updates_other_profile = await client.patch(
+            f"/api/v1/accounts/users/{created_user['id']}",
+            json={"name": "Nome ajustado pelo admin"},
+            headers=admin_headers,
+        )
+        assert admin_updates_other_profile.status_code == 200
+        assert admin_updates_other_profile.json()["name"] == "Nome ajustado pelo admin"
+
+        clear_profile_name = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"name": None},
+            headers=teacher_headers,
+        )
+        assert clear_profile_name.status_code == 200
+        assert clear_profile_name.json()["name"] is None
+
+        administrator_profile_update = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"name": "Administrador principal"},
+            headers=admin_headers,
+        )
+        assert administrator_profile_update.status_code == 200
+        assert administrator_profile_update.json()["name"] == "Administrador principal"
+
+        protected_username_update = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"username": "renamed-admin"},
+            headers=admin_headers,
+        )
+        assert protected_username_update.status_code == 409
+
+        rename_super_user_profile = await client.patch(
+            "/api/v1/accounts/profile/me",
+            json={"name": "Nome do Superusuário"},
+            headers=admin_headers,
+        )
+        assert rename_super_user_profile.status_code == 200
+        assert rename_super_user_profile.json()["name"] == "Nome do Superusuário"
 
         duplicate_username = await client.post(
             "/api/v1/accounts/users",

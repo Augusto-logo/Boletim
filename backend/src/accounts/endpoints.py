@@ -7,12 +7,20 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from accounts.dependencies import (
     SessionDependency,
+    get_current_user,
     require_administrator,
 )
 from accounts.models import User
-from accounts.schemas import TokenResponse, UserCreate, UserResponse, UserUpdate
+from accounts.schemas import (
+    ProfileUpdate,
+    TokenResponse,
+    UserCreate,
+    UserResponse,
+    UserUpdate,
+)
 from accounts.security import create_access_token
 from accounts.services import (
+    InvalidCourseAssignment,
     InvalidCredentials,
     SuperUserImmutable,
     UserDeletionForbidden,
@@ -22,8 +30,10 @@ from accounts.services import (
     create_user,
     delete_user,
     get_user,
+    list_course_ids_for_user,
     list_users,
     reactivate_user,
+    update_profile,
     update_user,
 )
 
@@ -33,6 +43,41 @@ users_router = APIRouter(
     tags=["accounts"],
     dependencies=[Depends(require_administrator)],
 )
+profile_router = APIRouter(prefix="/accounts/profile", tags=["profile"])
+
+
+async def _user_response(session: SessionDependency, user: User) -> UserResponse:
+    response = UserResponse.model_validate(user)
+    if user.id is not None:
+        response.course_ids = await list_course_ids_for_user(session, user.id)
+    return response
+
+
+@profile_router.get("/me", response_model=UserResponse)
+async def own_profile(
+    session: SessionDependency,
+    user: Annotated[User, Depends(get_current_user)],
+) -> UserResponse:
+    return await _user_response(session, user)
+
+
+@profile_router.patch("/me", response_model=UserResponse)
+async def update_own_profile(
+    data: ProfileUpdate,
+    session: SessionDependency,
+    user: Annotated[User, Depends(get_current_user)],
+) -> UserResponse:
+    try:
+        updated = await update_profile(session, user, data)
+        return await _user_response(session, updated)
+    except UsernameAlreadyExists as error:
+        raise HTTPException(
+            status_code=409, detail="Username already exists"
+        ) from error
+    except SuperUserImmutable as error:
+        raise HTTPException(
+            status_code=409, detail="The super-user username is immutable"
+        ) from error
 
 
 @auth_router.post("/token", response_model=TokenResponse)
@@ -57,24 +102,29 @@ async def login(
 async def create_account(
     data: UserCreate,
     session: SessionDependency,
-) -> User:
+) -> UserResponse:
     try:
-        return await create_user(session, data)
+        user = await create_user(session, data)
+        return await _user_response(session, user)
     except UsernameAlreadyExists as error:
         raise HTTPException(
             status_code=409, detail="Username already exists"
         ) from error
+    except InvalidCourseAssignment as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @users_router.get("", response_model=list[UserResponse])
-async def users(session: SessionDependency) -> list[User]:
-    return await list_users(session)
+async def users(session: SessionDependency) -> list[UserResponse]:
+    user_list = await list_users(session)
+    return [await _user_response(session, user) for user in user_list]
 
 
 @users_router.get("/{user_id}", response_model=UserResponse)
-async def user_by_id(user_id: int, session: SessionDependency) -> User:
+async def user_by_id(user_id: int, session: SessionDependency) -> UserResponse:
     try:
-        return await get_user(session, user_id)
+        user = await get_user(session, user_id)
+        return await _user_response(session, user)
     except UserNotFound as error:
         raise HTTPException(status_code=404, detail="User not found") from error
 
@@ -82,10 +132,11 @@ async def user_by_id(user_id: int, session: SessionDependency) -> User:
 @users_router.patch("/{user_id}", response_model=UserResponse)
 async def update_account(
     user_id: int, data: UserUpdate, session: SessionDependency
-) -> User:
+) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        return await update_user(session, user, data)
+        user = await update_user(session, user, data)
+        return await _user_response(session, user)
     except UserNotFound as error:
         raise HTTPException(status_code=404, detail="User not found") from error
     except UsernameAlreadyExists as error:
@@ -97,6 +148,8 @@ async def update_account(
             status_code=409,
             detail="The super-user can only have its password changed",
         ) from error
+    except InvalidCourseAssignment as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @users_router.delete("/{user_id}", response_model=UserResponse)
@@ -104,10 +157,11 @@ async def delete_account(
     user_id: int,
     session: SessionDependency,
     administrator: Annotated[User, Depends(require_administrator)],
-) -> User:
+) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        return await delete_user(session, user, administrator)
+        user = await delete_user(session, user, administrator)
+        return await _user_response(session, user)
     except UserNotFound as error:
         raise HTTPException(status_code=404, detail="User not found") from error
     except UserDeletionForbidden as error:
@@ -118,9 +172,10 @@ async def delete_account(
 
 
 @users_router.post("/{user_id}/reactivate", response_model=UserResponse)
-async def reactivate_account(user_id: int, session: SessionDependency) -> User:
+async def reactivate_account(user_id: int, session: SessionDependency) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        return await reactivate_user(session, user)
+        user = await reactivate_user(session, user)
+        return await _user_response(session, user)
     except UserNotFound as error:
         raise HTTPException(status_code=404, detail="User not found") from error

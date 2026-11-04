@@ -7,6 +7,10 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlmodel import SQLModel
 
+# Modelos importados para importação automática do SQLModel, feito em SQLModel.metadata
+import accounts.models  # noqa: F401
+import courses.models  # noqa: F401
+import report_cards.models  # noqa: F401
 from core.database import get_database_url  # type: ignore
 
 # this is the Alembic Config object, which provides

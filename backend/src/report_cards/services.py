@@ -2,7 +2,6 @@
 
 import asyncio
 import re
-from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from typing import Any, cast
@@ -14,6 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from accounts.models import AccountRole, User, UserCourseAssignment
+from courses.models import Course
+from courses.schemas import normalize_course_name
+from courses.services import CourseNotFound
 from report_cards.models import CurrentAcademicPeriod, ReportCard, ReportCardBatch
 from report_cards.schemas import (
     AcademicPeriod,
@@ -47,6 +50,10 @@ class CurrentPeriodNotConfigured(Exception):
 
 class ReportCardNotFound(Exception):
     """Raised when a report-card record or its private PDF is unavailable."""
+
+
+class ReportCardAccessDenied(Exception):
+    """Raised when a Professor tries to access a course outside their assignments."""
 
 
 def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
@@ -126,13 +133,14 @@ def _extract_academic_period(text: str) -> AcademicPeriod:
 async def persist_processed_batch(
     session: AsyncSession,
     processed: ProcessedBatch,
+    course: Course,
     storage_dir: Path | None = None,
 ) -> ReportCardBatch:
     """Persist all individual PDFs and their records, compensating on failure."""
     root = storage_dir or get_storage_dir()
     academic = processed.academic_period
     batch = ReportCardBatch(
-        course=academic.course,
+        course_id=cast(int, course.id),
         class_name=academic.class_name,
         academic_year=academic.year,
         academic_term=academic.term,
@@ -151,27 +159,32 @@ async def persist_processed_batch(
         display_names = _make_display_names(
             [report.student_name for report in processed.reports]
         )
-        reports: list[ReportCard] = []
-        for report, display_name in zip(processed.reports, display_names, strict=True):
-            report_id = uuid4().hex
-            storage_key = _make_storage_key(academic, report_id)
+        reports = [
+            ReportCard(
+                batch_id=batch.id,
+                student_name=report.student_name,
+                display_name=display_name,
+                storage_key=f".staging/{token}/{index}.pdf",
+            )
+            for index, (report, display_name) in enumerate(
+                zip(processed.reports, display_names, strict=True)
+            )
+        ]
+        session.add_all(reports)
+        await session.flush()
+        for report_record in reports:
+            if report_record.id is None:
+                raise RuntimeError("Report-card record was not assigned an ID")
+            storage_key = _make_storage_key(report_record.id)
+            report_record.storage_key = storage_key
             final_path = root / storage_key
-            staged_path = staging_dir / f"{report_id}.pdf"
+            staged_path = staging_dir / f"{report_record.id}.pdf"
             staged_paths.append((staged_path, final_path))
             final_paths.append(final_path)
-            reports.append(
-                ReportCard(
-                    batch_id=batch.id,
-                    student_name=report.student_name,
-                    display_name=display_name,
-                    storage_key=storage_key,
-                )
-            )
 
         await asyncio.to_thread(
             _write_staged_files, staging_dir, staged_paths, processed
         )
-        session.add_all(reports)
         await session.flush()
 
         await asyncio.to_thread(_move_to_final_storage, staged_paths)
@@ -195,6 +208,51 @@ async def persist_processed_batch(
         raise
 
 
+async def resolve_course_for_pdf(session: AsyncSession, extracted_name: str) -> Course:
+    """Find a canonical course by its case- and whitespace-normalized name."""
+    course_model = cast(Any, Course)
+    normalized_name = normalize_course_name(extracted_name)
+    course = await session.scalar(
+        select(Course).where(course_model.normalized_name == normalized_name)
+    )
+    if course is None:
+        raise CourseNotFound
+    return course
+
+
+async def ensure_course_access(
+    session: AsyncSession, user: User, course_id: int
+) -> None:
+    """Allow Administrators all courses and Professors assigned courses only."""
+    if user.role == AccountRole.ADMINISTRATOR.value:
+        return
+    assignment_model = cast(Any, UserCourseAssignment)
+    assigned = await session.scalar(
+        select(assignment_model.user_id).where(
+            assignment_model.user_id == user.id,
+            assignment_model.course_id == course_id,
+        )
+    )
+    if assigned is None:
+        raise ReportCardAccessDenied
+
+
+async def ensure_report_card_access(
+    session: AsyncSession, user: User, report_card_id: int
+) -> None:
+    """Authorize a PDF operation using the course linked to its batch."""
+    report_model = cast(Any, ReportCard)
+    batch_model = cast(Any, ReportCardBatch)
+    course_id = await session.scalar(
+        select(batch_model.course_id)
+        .join(report_model, report_model.batch_id == batch_model.id)
+        .where(report_model.id == report_card_id)
+    )
+    if course_id is None:
+        raise ReportCardNotFound
+    await ensure_course_access(session, user, course_id)
+
+
 def _make_display_names(student_names: list[str]) -> list[str]:
     totals: dict[str, int] = {}
     for name in student_names:
@@ -211,10 +269,8 @@ def _make_display_names(student_names: list[str]) -> list[str]:
     return display_names
 
 
-def _make_storage_key(academic: AcademicPeriod, report_id: str) -> str:
-    course_key = sha256(academic.course.encode()).hexdigest()[:24]
-    class_key = sha256(academic.class_name.encode()).hexdigest()[:24]
-    return f"{course_key}/{academic.year}/{academic.term}/{class_key}/{report_id}.pdf"
+def _make_storage_key(report_id: int) -> str:
+    return f"{report_id}.pdf"
 
 
 def _write_staged_files(
@@ -247,7 +303,7 @@ def _is_duplicate_batch_error(error: IntegrityError) -> bool:
     message = str(error.orig)
     return "uq_report_card_batch_academic_period" in message or bool(
         re.search(
-            r"UNIQUE constraint failed: report_card_batches\.course, "
+            r"UNIQUE constraint failed: report_card_batches\.course_id, "
             r"report_card_batches\.class_name, report_card_batches\.academic_year, "
             r"report_card_batches\.academic_term",
             message,
@@ -285,7 +341,7 @@ async def set_current_academic_period(
 
 async def list_report_cards(
     session: AsyncSession,
-    course: str,
+    course_id: int,
     class_name: str,
     academic_year: int | None,
     academic_term: int | None,
@@ -300,11 +356,13 @@ async def list_report_cards(
 
     batch_model = cast(Any, ReportCardBatch)
     report_model = cast(Any, ReportCard)
+    course_model = cast(Any, Course)
     result = await session.execute(
-        select(ReportCardBatch, ReportCard)
+        select(ReportCardBatch, ReportCard, Course)
         .join(report_model, report_model.batch_id == batch_model.id)
+        .join(course_model, course_model.id == batch_model.course_id)
         .where(
-            batch_model.course == course,
+            batch_model.course_id == course_id,
             batch_model.class_name == class_name,
             batch_model.academic_year == academic_year,
             batch_model.academic_term == academic_term,
@@ -313,14 +371,14 @@ async def list_report_cards(
     )
     return [
         ReportCardListItemData(
-            course=batch.course,
+            course=course.name,
             class_name=batch.class_name,
             academic_year=batch.academic_year,
             academic_term=batch.academic_term,
             report_card_id=cast(int, report.id),
             student_name=report.display_name,
         )
-        for batch, report in result
+        for batch, report, course in result
     ]
 
 

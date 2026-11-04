@@ -2,11 +2,11 @@
 
 ## Estado de implementação
 
-O backend possui aplicação FastAPI, Swagger UI, OpenAPI, healthchecks, persistência PostgreSQL, contas, catálogo de cursos, processamento de boletins e integração WhatsApp via Neonize. A autorização Professor–Curso, perfil ampliado e vínculo canônico dos boletins aos cursos estão em implementação.
+O backend possui aplicação FastAPI, Swagger UI, OpenAPI, healthchecks, persistência PostgreSQL, contas e perfil, catálogo de cursos, autorização Professor–Curso, processamento de boletins com vínculos canônicos e integração WhatsApp via Neonize.
 
 ## Objetivo do produto
 
-O sistema futuro apoiará o cadastro de Professores e boletins escolares, o processamento de boletins em lote e o envio de documentos individuais aos Responsáveis por WhatsApp. Os fluxos e regras ainda não estão implementados nesta etapa.
+O sistema apoia cadastro de Professores, importação de boletins em lote e envio de documentos individuais aos Responsáveis por WhatsApp. Revisão visual, arquivamento, histórico de envios e troca obrigatória da credencial inicial estão adiados.
 
 ## Tecnologias e responsabilidades
 

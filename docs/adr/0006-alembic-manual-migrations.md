@@ -16,4 +16,4 @@ Usar Alembic com metadata SQLModel para versionar o schema. Revisões são criad
 - Operações e exemplos comuns estão documentados em `docs/database-migrations.md`.
 - Ambientes devem aplicar migrations antes de usar rotas que dependem do schema.
 - Revisões geradas automaticamente precisam ser revisadas antes da aplicação.
-- Cada mudança futura de persistência deve incluir uma nova revisão versionada.
+- Cada mudança de persistência inclui uma nova revisão versionada.

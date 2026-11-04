@@ -12,17 +12,17 @@ class ReportCardBatch(SQLModel, table=True):
         CheckConstraint("academic_year > 0", name="ck_report_card_batch_year"),
         CheckConstraint("academic_term IN (1, 2, 3)", name="ck_report_card_batch_term"),
         UniqueConstraint(
-            "course",
+            "course_id",
             "class_name",
             "academic_year",
             "academic_term",
             name="uq_report_card_batch_academic_period",
         ),
-        Index("ix_report_card_batch_course_class", "course", "class_name"),
+        Index("ix_report_card_batch_course_class", "course_id", "class_name"),
     )
 
     id: int | None = Field(default=None, primary_key=True)
-    course: str = Field(sa_type=String(255), min_length=1, max_length=255)
+    course_id: int = Field(foreign_key="courses.id", ondelete="CASCADE")
     class_name: str = Field(sa_type=String(100), min_length=1, max_length=100)
     academic_year: int  # Ano
     academic_term: int  # Periodo
@@ -40,7 +40,7 @@ class ReportCard(SQLModel, table=True):
     )
 
     id: int | None = Field(default=None, primary_key=True)
-    batch_id: int = Field(foreign_key="report_card_batches.id")
+    batch_id: int = Field(foreign_key="report_card_batches.id", ondelete="CASCADE")
     student_name: str = Field(sa_type=String(255), min_length=1, max_length=255)
     display_name: str = Field(sa_type=String(255), min_length=1, max_length=255)
     storage_key: str = Field(sa_type=String(512), min_length=1, max_length=512)

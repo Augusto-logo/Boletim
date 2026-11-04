@@ -28,7 +28,7 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
 6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
 7. Produzir todos os arquivos temporários em área privada.
-8. Persistir todos os arquivos e registros atomicamente, com limpeza compensatória se uma etapa de persistência falhar.
+8. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
 9. Disponibilizar os boletins após o processamento integral. A revisão visual é futura e não integra esta etapa.
 
 A biblioteca lê a estrutura PDF, mas o arquivo não possui necessariamente uma camada semântica formal. Extração e parsing de labels têm de ser testados contra o formato institucional real. Não codificar posição de lista arbitrária sem testes que detectem mudança de template.
@@ -39,10 +39,10 @@ Curso/turma/período da primeira e última dupla devem coincidir. A regra assume
 
 ## Persistência
 
-Banco armazena curso, turma, ano/período, nomes original e de exibição do aluno, lote e referência ao PDF. Binários individuais vivem num volume Docker privado persistente, fora do Nginx static root e sem URL previsível. O backend usa `/data/report-cards` por padrão, configurável por `REPORT_CARD_STORAGE_DIR`. O PDF original do lote não é mantido nesta etapa. Hierarquia inicial:
+Banco armazena ID do curso, turma, ano/período, nomes original e de exibição do aluno, lote e referência ao PDF. Binários individuais vivem num volume Docker privado persistente, fora do Nginx static root e sem URL previsível. O backend usa `/data/report-cards` por padrão, configurável por `REPORT_CARD_STORAGE_DIR`. O PDF original do lote não é mantido.
 
 ```text
-<volume>/<hash-curso>/<ano>/<período>/<hash-turma>/<UUID>.pdf
+<volume>/<ID_do_boletim>.pdf
 ```
 
 O caminho usa ID interno único e não incorpora nome do aluno ou dados recebidos do cliente. Nome de download/envio não inclui matrícula. Nomes homônimos recebem sufixos numéricos no nome de exibição (por exemplo, `Nome (1)`, `Nome (2)`), preservando também o nome original extraído.
@@ -51,14 +51,14 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 
 - Revisão visual e confirmação explícita de disponibilização são futuras; nesta etapa o lote válido fica disponível após persistência integral.
 - Uma segunda carga para curso/turma/ano/período já existente é rejeitada com conflito; não há versionamento ou substituição nesta etapa.
-- Exclusão lógica ou permanente de lotes não faz parte desta etapa e terá política definida futuramente.
+- Exclusão individual de lotes permanece adiada. Excluir um curso remove seus lotes, boletins, vínculos e PDFs; a resposta informa contagens e falhas parciais.
 
 ## Listagem e período corrente
 
 - A listagem exige curso e turma. Ano e período são aceitos em conjunto; se omitidos, o período corrente persistido é usado.
 - A configuração do período corrente é administrada por endpoint protegido. Uma consulta sem ano/período falha se a configuração inicial ainda não tiver sido definida.
-- Professores autenticados podem listar boletins de todos os cursos nesta etapa; a filtragem por cursos atribuídos fica para o futuro.
-- A listagem retorna nome de exibição, curso, turma, ano e período. A identificação estável para recuperação do PDF individual permanece uma decisão futura.
+- Professores autenticados podem listar boletins somente dos cursos atribuídos.
+- A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
 ## Futuro: grifo de notas
 

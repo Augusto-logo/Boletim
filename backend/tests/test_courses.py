@@ -1,14 +1,18 @@
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.models import AccountRole, User
+import courses.services
+from accounts.models import AccountRole, User, UserCourseAssignment
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
+from courses.models import Course
+from report_cards.models import ReportCard, ReportCardBatch
 
 pytestmark = pytest.mark.anyio
 
@@ -19,9 +23,10 @@ def anyio_backend() -> str:
 
 
 async def test_administrator_manages_courses(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
+    monkeypatch.setenv("REPORT_CARD_STORAGE_DIR", str(tmp_path / "report-cards"))
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as connection:
         await connection.run_sync(SQLModel.metadata.create_all)
@@ -107,9 +112,123 @@ async def test_administrator_manages_courses(
         listed = await client.get("/api/v1/courses", headers=admin_headers)
         assert listed.json() == [updated.json()]
 
-        deleted = await client.delete(
+        professor = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "assigned-teacher",
+                "password": "teacher-password",
+                "role": "professor",
+                "course_ids": [course["id"]],
+            },
+            headers=admin_headers,
+        )
+        assert professor.status_code == 201
+        assert professor.json()["course_ids"] == [course["id"]]
+
+        assigned_users = await client.get(
+            f"/api/v1/accounts/users/{professor.json()['id']}",
+            headers=admin_headers,
+        )
+        assert assigned_users.json()["course_ids"] == [course["id"]]
+
+        invalid_assignment = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "invalid-teacher",
+                "password": "teacher-password",
+                "role": "professor",
+                "course_ids": [9999],
+            },
+            headers=admin_headers,
+        )
+        assert invalid_assignment.status_code == 422
+
+        updated_professor = await client.patch(
+            f"/api/v1/accounts/users/{professor.json()['id']}",
+            json={"course_ids": []},
+            headers=admin_headers,
+        )
+        assert updated_professor.status_code == 200
+        assert updated_professor.json()["course_ids"] == []
+
+        async with session_factory() as session:
+            course_record = await session.get(Course, course["id"])
+            assert course_record is not None
+            batch = ReportCardBatch(
+                course_id=course["id"],
+                class_name="Turma A",
+                academic_year=2026,
+                academic_term=1,
+            )
+            session.add(batch)
+            await session.flush()
+            assert batch.id is not None
+            session.add(
+                ReportCard(
+                    batch_id=batch.id,
+                    student_name="Ana Silva",
+                    display_name="Ana Silva",
+                    storage_key="missing.pdf",
+                )
+            )
+            session.add(UserCourseAssignment(user_id=2, course_id=course["id"]))
+            await session.commit()
+
+        report_storage = tmp_path / "report-cards"
+        report_storage.mkdir(parents=True, exist_ok=True)
+        (report_storage / "missing.pdf").write_bytes(b"private pdf")
+
+        def fail_file_removal(_path: Path) -> None:
+            raise OSError("simulated filesystem error")
+
+        original_file_removal = courses.services._remove_report_card_file
+        monkeypatch.setattr(
+            courses.services, "_remove_report_card_file", fail_file_removal
+        )
+
+        partial_delete = await client.delete(
             f"/api/v1/courses/{course['id']}", headers=admin_headers
         )
-        assert deleted.status_code == 204
+        assert partial_delete.status_code == 200
+        partial_summary = partial_delete.json()
+        assert partial_summary["deleted"] is False
+        assert partial_summary["initial_batch_count"] == 1
+        assert partial_summary["initial_report_card_count"] == 1
+        assert partial_summary["initial_assignment_count"] == 1
+        assert partial_summary["deleted_assignment_count"] == 1
+        assert partial_summary["remaining_batch_count"] == 1
+        assert partial_summary["remaining_report_card_count"] == 1
+        assert partial_summary["errors"]
+        assert partial_summary["error_count"] == len(partial_summary["errors"])
+
+        monkeypatch.setattr(
+            courses.services, "_remove_report_card_file", original_file_removal
+        )
+        successful_delete = await client.delete(
+            f"/api/v1/courses/{course['id']}", headers=admin_headers
+        )
+        assert successful_delete.status_code == 200
+        successful_summary = successful_delete.json()
+        assert successful_summary["deleted"] is True
+        assert successful_summary["deleted_batch_count"] == 1
+        assert successful_summary["deleted_report_card_count"] == 1
+        assert successful_summary["deleted_file_count"] == 1
+
+        missing_course = await client.get(
+            f"/api/v1/courses/{course['id']}", headers=admin_headers
+        )
+        assert missing_course.status_code == 404
+
+        administrator_assignment = await client.post(
+            "/api/v1/accounts/users",
+            json={
+                "username": "assigned-admin",
+                "password": "admin-password",
+                "role": "administrator",
+                "course_ids": [course["id"]],
+            },
+            headers=admin_headers,
+        )
+        assert administrator_assignment.status_code == 422
 
     await engine.dispose()
