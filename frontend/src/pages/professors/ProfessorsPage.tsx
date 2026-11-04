@@ -56,6 +56,13 @@ export function ProfessorsPage() {
     setCreateErrors({})
   }
 
+  function closeForm() {
+    setShowForm(false)
+    setDraft(emptyDraft)
+    setCreateErrors({})
+    setError('')
+  }
+
   async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -124,8 +131,8 @@ export function ProfessorsPage() {
     <div className="mx-auto max-w-295">
       <div className="mb-7 flex items-end justify-between gap-6 max-[620px]:mb-5 max-[620px]:flex-col max-[620px]:items-start max-[620px]:gap-[13px]">
         <div>
-          <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
-            EQUIPE
+          <span className="text-boletim-muted text-[10px] font-bold tracking-[1.05px]">
+            DOCENTES
           </span>
           <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
             Professores
@@ -136,8 +143,10 @@ export function ProfessorsPage() {
         </div>
         <Button
           className="max-[620px]:w-full"
+          aria-haspopup="dialog"
+          aria-controls="professor-form-title"
           onClick={() => {
-            setShowForm(!showForm)
+            setShowForm(true)
             setCreateErrors({})
             setError('')
           }}
@@ -153,7 +162,7 @@ export function ProfessorsPage() {
           busy={busy}
           onDraftChange={changeDraft}
           onSubmit={create}
-          onCancel={() => setShowForm(false)}
+          onCancel={closeForm}
         />
       )}
       {message && (

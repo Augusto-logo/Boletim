@@ -161,10 +161,13 @@ async def create_user(session: AsyncSession, data: UserCreate) -> User:
     return user
 
 
-async def list_users(session: AsyncSession) -> list[User]:
-    result: Any = await session.scalars(
-        select(User).where(text("is_deleted = false")).order_by("id")
-    )
+async def list_users(
+    session: AsyncSession, include_deleted: bool = False
+) -> list[User]:
+    query = select(User).order_by("id")
+    if not include_deleted:
+        query = query.where(text("is_deleted = false"))
+    result: Any = await session.scalars(query)
     return list(result)
 
 

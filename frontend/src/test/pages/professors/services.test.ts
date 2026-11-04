@@ -12,20 +12,52 @@ import type { Professor } from '@pages/professors/types'
 describe('professors services', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('loads professors from the shared API client', async () => {
-    const professors: Professor[] = [
+  it('loads active and inactive professors from generic accounts', async () => {
+    const accounts = [
+      {
+        id: 1,
+        username: 'professor',
+        name: 'Professora',
+        role: 'professor',
+        phone_number: '+5531999990000',
+        is_deleted: false,
+      },
+      {
+        id: 2,
+        username: 'inactive',
+        name: null,
+        role: 'professor',
+        phone_number: null,
+        is_deleted: true,
+      },
+      {
+        id: 3,
+        username: 'admin',
+        name: 'Administrador',
+        role: 'administrator',
+        phone_number: null,
+        is_deleted: false,
+      },
+    ]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: accounts })
+
+    await expect(getProfessors()).resolves.toEqual([
       {
         id: 1,
         username: 'professor',
         display_name: 'Professora',
-        whatsapp_number: '+5531999990000',
+        whatsapp_number: '(31) 9 9999-0000',
         is_active: true,
       },
-    ]
-    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: professors })
-
-    await expect(getProfessors()).resolves.toEqual(professors)
-    expect(get).toHaveBeenCalledWith('/admin/professors')
+      {
+        id: 2,
+        username: 'inactive',
+        display_name: '',
+        whatsapp_number: '',
+        is_active: false,
+      },
+    ] satisfies Professor[])
+    expect(get).toHaveBeenCalledWith('/accounts/users?include_deleted=true')
   })
 
   it('creates a professor with the submitted draft', async () => {
@@ -33,39 +65,39 @@ describe('professors services', () => {
     const draft = {
       username: 'professor',
       display_name: 'Professora',
-      whatsapp_number: '31999990000',
+      whatsapp_number: '(31) 9 9999-0000',
       password: 'temporary-password',
     }
 
     await createProfessor(draft)
 
-    expect(post).toHaveBeenCalledWith('/admin/professors', draft)
+    expect(post).toHaveBeenCalledWith('/accounts/users', {
+      name: 'Professora',
+      username: 'professor',
+      password: 'temporary-password',
+      role: 'professor',
+      phone_number: '5531999990000',
+      course_ids: [],
+    })
   })
 
-  it('updates a professor with the prepared payload', async () => {
-    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} })
+  it('deactivates and reactivates professors through account endpoints', async () => {
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
 
-    await updateProfessor(12, {
-      username: 'professor',
-      display_name: 'Professora',
-      whatsapp_number: '31999990000',
-      is_active: false,
-    })
+    await updateProfessor(12, { is_active: false })
+    await updateProfessor(12, { is_active: true })
 
-    expect(put).toHaveBeenCalledWith('/admin/professors/12', {
-      username: 'professor',
-      display_name: 'Professora',
-      whatsapp_number: '31999990000',
-      is_active: false,
-    })
+    expect(remove).toHaveBeenCalledWith('/accounts/users/12')
+    expect(post).toHaveBeenCalledWith('/accounts/users/12/reactivate')
   })
 
   it('resets a professor password', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} })
 
     await resetProfessorPassword(12, 'temporary-password')
 
-    expect(post).toHaveBeenCalledWith('/admin/professors/12/password', {
+    expect(patch).toHaveBeenCalledWith('/accounts/users/12', {
       password: 'temporary-password',
     })
   })

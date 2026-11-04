@@ -16,16 +16,13 @@ describe('professor utilities', () => {
     is_active: true,
   }
 
-  it('prepares the update payload with national phone digits', () => {
+  it('prepares the account status update payload', () => {
     expect(professorUpdatePayload(professor)).toEqual({
-      username: 'professor',
-      display_name: 'Professora',
-      whatsapp_number: '31999990000',
       is_active: false,
     })
   })
 
-  it('validates required draft fields and the basic phone rule', () => {
+  it('validates required identity/password fields and optional phone numbers', () => {
     const empty: ProfessorDraft = {
       username: '',
       display_name: ' ',
@@ -35,14 +32,21 @@ describe('professor utilities', () => {
     expect(validateProfessorDraft(empty)).toEqual({
       display_name: 'Informe o nome completo.',
       username: 'Informe o usuário.',
-      whatsapp_number: 'Informe o WhatsApp.',
       password: 'Informe a senha temporária.',
     })
     expect(
       validateProfessorDraft({
         username: 'professor',
         display_name: 'Professora',
-        whatsapp_number: '31999990000',
+        whatsapp_number: '',
+        password: 'temporary-password',
+      }),
+    ).toEqual({})
+    expect(
+      validateProfessorDraft({
+        username: 'professor',
+        display_name: 'Professora',
+        whatsapp_number: '(31) 9 9999-0000',
         password: 'temporary-password',
       }),
     ).toEqual({})

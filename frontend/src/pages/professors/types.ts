@@ -14,8 +14,5 @@ export type ProfessorDraft = {
 }
 
 export type ProfessorUpdatePayload = {
-  username: string
-  display_name: string
-  whatsapp_number: string
   is_active: boolean
 }

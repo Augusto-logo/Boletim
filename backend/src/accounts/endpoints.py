@@ -234,8 +234,10 @@ async def create_account(
 
 
 @users_router.get("", response_model=list[UserResponse])
-async def users(session: SessionDependency) -> list[UserResponse]:
-    user_list = await list_users(session)
+async def users(
+    session: SessionDependency, include_deleted: bool = False
+) -> list[UserResponse]:
+    user_list = await list_users(session, include_deleted=include_deleted)
     return [await user_response(session, user) for user in user_list]
 
 

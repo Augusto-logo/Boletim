@@ -3,12 +3,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.cli import create_super_user
+from accounts.cli import DEMO_PROFESSOR_PASSWORD, create_super_user, seed_professors
 from accounts.models import AccountRole, User
-from accounts.security import hash_password
+from accounts.security import hash_password, verify_password
 from api.v1.application import create_application
 from core.database import get_session
 
@@ -279,6 +280,13 @@ async def test_account_authentication_and_administration(
         )
         assert all(
             user["id"] != created_user["id"] for user in users_after_delete.json()
+        )
+        users_including_deleted = await client.get(
+            "/api/v1/accounts/users?include_deleted=true", headers=admin_headers
+        )
+        assert any(
+            user["id"] == created_user["id"] and user["is_deleted"]
+            for user in users_including_deleted.json()
         )
         deleted_by_id = await client.get(
             f"/api/v1/accounts/users/{created_user['id']}", headers=admin_headers
@@ -639,3 +647,47 @@ async def test_create_super_user_is_one_time(
 
     with pytest.raises(SystemExit, match="super-user already exists"):
         await create_super_user()
+
+
+async def test_seed_professors_is_repeatable_and_preserves_existing_accounts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_path = tmp_path / "professors.sqlite"
+    database_url = f"sqlite+aiosqlite:///{database_path}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    engine = create_async_engine(database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    await engine.dispose()
+
+    await seed_professors()
+
+    engine = create_async_engine(database_url)
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        users = list(await session.scalars(select(User).order_by(User.username)))
+        assert len(users) == 10
+        users_by_username = {user.username: user for user in users}
+        for number in range(1, 11):
+            user = users_by_username[f"professor{number}"]
+            assert user.name == f"Professor {number}"
+            assert user.username == f"professor{number}"
+            assert user.role == AccountRole.PROFESSOR.value
+            assert user.is_first_password_changed is (number <= 5)
+            assert verify_password(DEMO_PROFESSOR_PASSWORD, user.password_hash)
+
+        existing = next(user for user in users if user.username == "professor1")
+        existing.name = "Keep this existing name"
+        existing.is_deleted = True
+        await session.commit()
+    await engine.dispose()
+
+    await seed_professors()
+
+    engine = create_async_engine(database_url)
+    async with AsyncSession(engine) as session:
+        users = list(await session.scalars(select(User).order_by(User.username)))
+        assert len(users) == 10
+        existing = next(user for user in users if user.username == "professor1")
+        assert existing.name == "Keep this existing name"
+        assert existing.is_deleted is True
+    await engine.dispose()
