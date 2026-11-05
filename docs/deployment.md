@@ -1,66 +1,13 @@
-# Implantação e operação inicial
+# Execução manual do projeto
 
-> **Estado:** documento histórico de implantação. Produção está fora do escopo e requer especificação própria; a tabela abaixo não define a topologia atual de desenvolvimento.
+## Escopo
 
-## Plataforma suportada inicialmente
+Nesta etapa, o projeto é executado manualmente no ambiente de desenvolvimento. Implantação e operação de produção não serão implementadas neste momento.
 
-- Host Windows de docente/administrador.
-- Docker Desktop com backend WSL2 e integração habilitada para a distro usada.
-- Containers Linux por Docker Compose.
-- O ambiente Dev implementado oferece comandos GNU Make no WSL/Linux; no Windows, use WSL com integração Docker habilitada. A configuração de produção e os procedimentos específicos para PowerShell serão definidos quando o deploy Prod for implementado. Node não é dependência do host nem do frontend.
-- Topologia deve continuar portátil para VM/Linux futuro, evitando dependências de caminho Windows no container.
+## Ambiente
 
-## Containers
+O Compose de desenvolvimento executa PostgreSQL, backend FastAPI, frontend React/Vite e Nginx. O Nginx publica a interface na rede local e encaminha as chamadas da API ao backend. PDFs e dados do banco usam volumes persistentes.
 
-| Serviço | Responsabilidade | Porta no host? | Persistência |
-|---|---|---:|---|
-| `nginx` | Proxy/entrada de desenvolvimento LAN | Sim, LAN apenas | Configuração. |
-| `backend` | FastAPI, um processo/worker | Não | Nenhuma persistência de backend nesta etapa. |
-| `db` | PostgreSQL | Não | Volume do banco. |
-| `frontend` | Vite em desenvolvimento | Não | Código montado no container. |
+Para iniciar o ambiente, configurar o `.env` e usar os comandos descritos em [development-environment.md](development-environment.md). Migrações e criação da conta Superusuária são operações manuais descritas em [database-migrations.md](database-migrations.md).
 
-No desenvolvimento, `compose.dev.yaml` monta o código do backend e frontend. A topologia de produção ainda deve definir servidor ASGI, proxy, TLS e estratégia de disponibilidade.
-
-Volume persistente adicional para PDFs e volume estático coletado. Separar dados persistentes de containers/imagens; reiniciar/remover containers não deve apagar volumes.
-
-## Configuração
-
-- `.env` local não versionado para configurações e segredos.
-- Provisionamento administrativo será definido junto com a autenticação.
-- Configurar domínio/IP interno, `ALLOWED_HOSTS`, CSRF trusted origins e URL HTTPS.
-- Certificado TLS confiável nos dispositivos é fornecido pela escola/TI.
-- Variáveis secretas não devem ser embutidas na imagem ou exibidas em terminal/logs.
-
-## Inicialização conceitual
-
-1. Instalar/abrir Docker Desktop e habilitar WSL2.
-2. Obter o pacote/repositório e configurar o arquivo local de ambiente.
-3. Construir imagens e iniciar Compose.
-4. Healthchecks confirmam backend ASGI, Nginx e frontend; PostgreSQL tem healthcheck próprio, mas não é usado pelo backend nesta etapa.
-5. Autenticação, migrações e pareamento só serão adicionados em etapas futuras.
-
-Comandos exatos são parte de uma implementação futura, não presumidos nesta documentação.
-
-## Nginx, TLS e rede
-
-- Nginx é o único serviço acessível da LAN.
-- TLS termina no Nginx; HTTP redireciona para HTTPS.
-- A TI fornece DNS/nome interno e certificado confiável ou instala CA corporativa nos clientes.
-- O firewall Windows permite a porta web apenas da rede/sub-rede autorizada.
-- Sem port forwarding/exposição pública.
-- Backend e PostgreSQL estão em rede Docker interna.
-- Requisitos de acesso externo serão definidos quando integrações forem implementadas.
-
-## Estáticos e uploads
-
-- Assets do frontend são servidos pelo Vite no ambiente de desenvolvimento.
-- PDFs vivem em volume privado e nunca são servidos diretamente pelo Nginx.
-- Upload é sincronizado e serializado. Nginx e servidor ASGI devem ter body size e timeouts coerentes com o tamanho máximo futuro.
-
-## Fora do MVP
-
-- Backup e restauração automatizados, frequência e retenção.
-- Processo Celery ou Redis.
-- Instalador `.exe` ou provisionamento que instale Docker automaticamente.
-- Monitoramento externo, atualização sem janela ou alta disponibilidade.
-- Criptografia de aplicação; BitLocker no host pode ser habilitado pela instituição como medida operacional se disponível.
+O ambiente de desenvolvimento usa HTTP. Não encaminhe sua porta para a Internet nem use esse ambiente para dados reais ou sensíveis.

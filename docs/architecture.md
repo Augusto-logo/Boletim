@@ -6,7 +6,7 @@ O backend possui aplicação FastAPI, Swagger UI, OpenAPI, healthchecks, persist
 
 ## Objetivo do produto
 
-O sistema apoia cadastro de Professores, importação de boletins em lote e envio de documentos individuais aos Responsáveis por WhatsApp. Revisão visual, arquivamento, histórico de envios e troca obrigatória da credencial inicial estão adiados.
+O sistema apoia cadastro de Professores, importação de boletins em lote e envio de documentos individuais aos Responsáveis por WhatsApp. Os lotes ficam disponíveis após o processamento integral e podem ser excluídos pelo Administrador. Esta versão não inclui conferência visual, arquivamento ou histórico persistente de envios. A conta nova exige definição de senha própria antes do acesso às demais páginas.
 
 ## Tecnologias e responsabilidades
 
@@ -40,12 +40,10 @@ Cada módulo futuro cria somente os arquivos necessários, separando endpoints, 
 
 O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx encaminha `/api/` ao backend e as demais rotas ao frontend. Apenas Nginx publica uma porta no host, `8088` por padrão. O backend depende do banco para autenticação e persistência das contas.
 
-## Próximas áreas de trabalho
+## Implementações mantidas
 
-- Integração do frontend com o contrato Bearer do backend.
-- Vínculo dos lotes a cursos cadastrados e atribuição de cursos a Professores.
-- Autorização por curso nas consultas e envios de boletins.
-- Perfil de usuário com nome e edição própria/administrativa.
-- Exclusão de curso com contagem e limpeza dos dados associados.
-- Armazenamento de PDFs individuais por ID do boletim.
-- Requisitos de produção, TLS, backup, monitoramento e políticas operacionais.
+- Definir o nome do PDF anexado no WhatsApp como `<nome_do_aluno>.pdf`; o nome do arquivo armazenado permanece baseado no ID do boletim.
+- Implementar os controles adicionais de autenticação: expiração por inatividade, limitação de tentativas e revogação antecipada geral de sessões.
+- Implementar o grifo das notas nos PDFs, definindo as regras acadêmicas e a localização visual necessárias durante essa implementação.
+
+A execução nesta etapa é manual pelo ambiente de desenvolvimento documentado. Implantação e operação de produção não fazem parte do escopo atual.

@@ -1,20 +1,19 @@
 # ADR 0005: JWT Bearer para autenticação da API
 
-- **Status:** Aceito
+- **Status:** Superado pela implementação atual de sessões persistidas e renovação por cookie
 - **Data:** 2026-11-02
 
 ## Contexto
 
-O backend precisa autenticar contas locais e proteger operações administrativas. O frontend ainda usa um contrato de sessão por cookie, mas sua adaptação foi explicitamente deixada para uma etapa posterior. Nesta fase também não se deseja persistir sessão nem estado adicional de autenticação no banco.
+Esta decisão inicial definiu autenticação local por JWT sem estado de sessão persistido. A implementação atual evoluiu para vincular os tokens a sessões persistidas e renovar o acesso por cookie HttpOnly.
 
 ## Decisão
 
-Usar o fluxo OAuth2 Password Form do FastAPI para receber username e senha e emitir JWT Bearer assinado com HS256, válido por 15 minutos. As senhas são protegidas com Argon2 via pwdlib. A API não mantém refresh token nem sessão persistida; portanto, tokens emitidos não podem ser revogados antecipadamente. A autorização consulta a conta atual no banco para validar sua existência e tipo.
+O fluxo OAuth2 Password Form e os JWT Bearer de 15 minutos foram mantidos. A implementação atual persiste sessões e usa uma credencial de renovação em cookie HttpOnly com duração máxima de 24 horas; o logout revoga a sessão atual. A especificação vigente está em [authentication-authorization.md](../authentication-authorization.md).
 
 ## Consequências
 
 - Clientes enviam o token em `Authorization: Bearer <token>`.
 - `JWT_SECRET_KEY` é obrigatória, deve ter ao menos 32 bytes e precisa ser configurada por ambiente.
-- Alterações de senha ou tipo não invalidam tokens emitidos antes de sua expiração.
-- O frontend deve ser atualizado futuramente para usar formulário OAuth2 e Bearer token.
-- Se revogação imediata ou refresh forem necessários, será preciso introduzir estado persistido ou outro mecanismo de credenciais.
+- Tokens associados a uma sessão revogada deixam de autorizar requisições.
+- Expiração por inatividade, limitação de tentativas e revogação antecipada geral de sessões permanecem planejadas.

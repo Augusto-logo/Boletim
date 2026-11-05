@@ -2,11 +2,11 @@
 
 - **Curso**: unidade acadêmica cadastrada pelo Administrador, que organiza os boletins e delimita quais boletins um Professor pode acessar. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
 - **Exclusão de Curso**: remoção permanente de um Curso e dos lotes, boletins individuais e vínculos com Professores associados a ele.
-- **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim disponibilizado e não arquivado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
+- **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim cadastrado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
 - **Superusuário**: conta Administradora especial criada para o provisionamento inicial do sistema; é a autoridade administrativa que não pode ser removida nem ter seu tipo ou identificador especial alterado.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.
 - **Área operacional do Administrador**: interface de trabalho cotidiano para gerenciar Professores, atribuições de Curso, boletins e configurações administrativas do sistema.
-- **Professor**: usuário do sistema com permissão de solicitar envios de boletins disponibilizados e não arquivados dos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
+- **Professor**: usuário do sistema com permissão de solicitar envios de boletins cadastrados nos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.
 - **Nome normalizado de curso**: forma usada para comparar nomes de curso, ignorando diferenças de caixa e espaços excedentes, sem inferir equivalência entre grafias diferentes.
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
@@ -16,12 +16,9 @@
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
 - **Exclusão de lote de boletins**: remoção permanente do lote e de seus boletins individuais associados; o Curso permanece cadastrado.
 - **Nome de exibição do aluno**: nome usado para distinguir alunos homônimos dentro do mesmo lote, podendo conter um sufixo numérico sem alterar o nome extraído do documento.
-- **Lote em revisão**: boletins individuais gerados a partir de um boletim em lote, ainda não disponibilizados aos professores e aguardando conferência do administrador.
-- **Lote disponibilizado**: lote cujos boletins individuais estão disponíveis para consulta pelos usuários autorizados; no escopo atual, isso ocorre após o cadastro integral, sem revisão visual.
-- **Lote arquivado**: lote oculto das operações correntes, mas preservado até que o administrador solicite sua exclusão permanente.
-- **Conferência do lote**: revisão visual após persistir os boletins individuais, mostrando curso, turma e amostras dos boletins. O administrador confirma os dados ou exclui o lote se identificar erro.
+- **Lote disponibilizado**: lote cujos boletins individuais ficam disponíveis para consulta pelos usuários autorizados após o processamento e cadastro integral.
 - **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o administrador é notificado e nenhum lote ou boletim individual é persistido.
-- **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados; nesta etapa, ocorre após o cadastro completo e a conferência visual é futura.
+- **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados após o cadastro completo.
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
 - **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
 - **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.

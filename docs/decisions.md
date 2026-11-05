@@ -13,13 +13,14 @@
 - Contas locais usam JWT Bearer curto e hashing Argon2; as rotas de gerenciamento são restritas a Administradores.
 - Frontend React/Vite e Nginx permanecem no ambiente de desenvolvimento.
 
-## Requisitos futuros
+## Implementações mantidas
 
-O backend implementa contas e perfil, catálogo de cursos, atribuições Professor–Curso, lotes ligados ao catálogo por FK, autorização por curso em consultas/envios, período corrente, PDFs por ID e envio WhatsApp. Exclusão de curso com limpeza e contagem foi implementada; operação real de migration segue pendente de validação contra PostgreSQL.
+- Enviar o PDF pelo WhatsApp com o nome `<nome_do_aluno>.pdf`; o arquivo no armazenamento privado continua identificado pelo ID do boletim.
+- Acrescentar expiração de sessão por inatividade, limitação de tentativas de autenticação e revogação antecipada geral de sessões.
+- Implementar o grifo das notas nos PDFs; as regras acadêmicas e a localização das notas precisam ser definidas no escopo dessa implementação.
 
-## Pendências
+## Decisões de escopo desta versão
 
-- Verificar as migrations em PostgreSQL antes de aplicá-las ao ambiente compartilhado.
-- Proteção contra tentativas repetidas, revogação imediata de token e autenticação do frontend.
-- Limites de upload, armazenamento, retenção, backup e operação.
-- TLS, topologia e requisitos de produção.
+- Lotes ficam disponíveis após o processamento integral e podem ser excluídos pelo Administrador. Não haverá conferência visual nem arquivamento.
+- Não haverá histórico persistente de envios nem auditoria persistente nesta versão.
+- A execução é manual pelo ambiente de desenvolvimento. Implantação e operação de produção não serão implementadas neste momento.

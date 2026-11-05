@@ -1,6 +1,6 @@
 # Fluxos e dados
 
-Este documento registra os fluxos arquiteturais em alto nível. Contratos completos de erros, retentativas, duplicidade de envio e estados de entrega serão especificados posteriormente.
+Este documento registra os fluxos arquiteturais em alto nível. Envios são síncronos e não mantêm histórico nem estado de entrega; em falhas incertas não há repetição automática.
 
 ## Papéis
 
@@ -9,7 +9,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 - Existem várias contas Administradoras possíveis, incluindo uma conta Superusuária provisionada por procedimento controlado. Administradores cadastram Professores, definem credenciais iniciais e administram cursos atribuídos.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
 - Edita, desativa e reativa contas de Professor e administra cursos atribuídos na área operacional própria.
-- Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; revisão visual, arquivamento e exclusão individual de lotes estão adiados.
+- Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; Administradores podem excluir lotes. Não há conferência visual nem arquivamento.
 - Configura o período letivo corrente usado por consultas que não informem ano e período.
 - Configura e verifica a sessão institucional Neonize.
 - Pode solicitar envio de um boletim a um único telefone por solicitação, independentemente do curso/turma.
@@ -39,7 +39,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural ou falha de extração impede persistência parcial e limpa os artefatos da operação.
 8. Depois do processamento integral, arquivos e metadados são persistidos atomicamente e disponibilizados imediatamente. Falha em banco ou armazenamento deve deixar o lote sem registros nem arquivos parciais.
 9. O endpoint retorna resumo do lote. O frontend consulta separadamente os alunos, incluindo o ID do boletim individual, para preencher o formulário de envio.
-10. A revisão visual está fora do fluxo atual.
+10. O lote fica disponível imediatamente após o cadastro integral; não há etapa de revisão visual.
 
 Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o documento institucional contém uma só turma e período. A comparação de extremidades é uma validação acordada, não prova formal sobre cada página intermediária.
 
@@ -62,7 +62,8 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 6. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor; nunca aceita caminho de filesystem do cliente.
 7. O service coordena o envio dos bytes do PDF a um único destino pela integração Neonize e pela sessão institucional única.
 8. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma aceitação do envio, não entrega nem leitura. A interface mostra o resultado por cinco segundos.
-9. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há tabela de histórico de envio no MVP; a interface mantém o formulário preenchido para decisão manual do usuário.
+9. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há histórico persistente de envio; a interface mantém o formulário preenchido para decisão manual do usuário.
+10. O nome do anexo enviado será `<nome_do_aluno>.pdf`; o arquivo privado continua armazenado como `<ID_do_boletim>.pdf`.
 
 ## Dados principais
 
@@ -74,8 +75,7 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 | Período corrente | Ano e período usados como padrão em consultas sem período explícito. |
 | Lote | Agrupamento de boletins individuais de um curso, turma e ano/período, criado por uma carga única. |
 | Boletim individual | Nome original e nome de exibição do aluno, metadados acadêmicos e referência privada ao PDF de duas páginas. |
-| Envio | Operação síncrona de encaminhamento de um boletim individual; não cria tabela de status/histórico no MVP. |
-| Auditoria | Ator, ação administrativa bem-sucedida sobre conta/permissão, entidade, horário e resultado, sem senha ou telefone completo. Registro persistente de auditoria está adiado. |
+| Envio | Operação síncrona de encaminhamento de um boletim individual; não cria tabela de status ou histórico nesta versão. |
 
 ## Armazenamento privado
 
@@ -84,4 +84,4 @@ files/                         # volume privado e persistente controlado pelo se
   <ID_do_boletim>.pdf
 ```
 
-O caminho é construído exclusivamente pelo servidor com o ID do boletim individual; não usa nome do aluno nem caminho fornecido pelo cliente. Matrícula não é usada como dado de domínio ou nome de arquivo. Arquivos permanecem inacessíveis por URL estática. Nesta etapa, somente PDFs individuais são mantidos; o PDF original do lote é descartado após processamento bem-sucedido.
+O caminho de armazenamento é construído exclusivamente pelo servidor com o ID do boletim individual; não usa nome do aluno nem caminho fornecido pelo cliente. O nome do anexo enviado por WhatsApp usa o nome do aluno e não altera o nome interno do arquivo. Matrícula não é usada como dado de domínio ou nome de arquivo. Arquivos permanecem inacessíveis por URL estática. Nesta etapa, somente PDFs individuais são mantidos; o PDF original do lote é descartado após processamento bem-sucedido.

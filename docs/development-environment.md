@@ -60,4 +60,4 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 - `NGINX_PORT`: porta HTTP publicada (padrão `8088`).
 - `NGINX_CLIENT_MAX_BODY_SIZE`, `NGINX_PROXY_READ_TIMEOUT`: limites configuráveis do proxy.
 
-O endpoint `/api/v1/health` não verifica banco nem dependências externas. Autenticação JWT e persistência de contas estão implementadas; a integração Neonize permanece futura.
+O endpoint `/api/v1/health` não verifica banco nem dependências externas. Autenticação JWT, persistência de contas e integração Neonize estão implementadas.

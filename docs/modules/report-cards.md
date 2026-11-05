@@ -12,7 +12,7 @@ O módulo cadastra boletins individuais a partir de um PDF institucional em lote
 - Um lote identifica curso, turma, ano e período. Uma segunda carga para a mesma combinação retorna `409 Conflict` com `Dados duplicados, lote já enviado`; não há substituição ou versionamento.
 - O cadastro persiste um registro por boletim individual. O PDF original é descartado após sucesso; os PDFs individuais ficam em volume privado persistente.
 - O volume é montado no backend em `/data/report-cards` por padrão; `REPORT_CARD_STORAGE_DIR` permite configurar outro caminho dentro do container.
-- Boletins são disponibilizados imediatamente após o processamento completo. Revisão visual e arquivamento são adiados. Administradores podem excluir lotes cadastrados; a exclusão também remove os boletins individuais e seus PDFs, sem excluir o Curso.
+- Boletins são disponibilizados imediatamente após o processamento completo, sem etapa de conferência visual. Não há arquivamento: Administradores podem excluir lotes cadastrados; a exclusão também remove os boletins individuais e seus PDFs, sem excluir o Curso.
 - Se um PDF não puder ser removido, os registros correspondentes permanecem no lote. A resposta informa as remoções e pendências, permitindo nova tentativa; PDFs já ausentes não impedem a exclusão do registro correspondente.
 - Como o filesystem e o banco não compartilham uma transação, uma falha ao remover registros após apagar arquivos pode deixar boletins sem PDF. A resposta sinaliza o erro e mantém os registros pendentes para nova tentativa.
 
@@ -47,5 +47,7 @@ O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibiç
 - Os seletores de curso, turma e aluno são dependentes e usam as opções da consulta autenticada. A seleção do aluno guarda o ID do boletim individual.
 - “Enviar para mim” usa o telefone do perfil autenticado, independentemente dos campos do Responsável; sem telefone de perfil, a interface orienta o usuário a cadastrá-lo.
 - “Enviar para responsável” usa DDD e número local digitados. O frontend exige DDD com 2 dígitos e telefone local com 8 ou 9; a validação final permanece no backend.
+- O nome do PDF anexado ao envio por WhatsApp será `<nome_do_aluno>.pdf`. O nome do arquivo no armazenamento privado continua sendo `<ID_do_boletim>.pdf`.
+- Não há histórico persistente de envios nesta versão; resposta positiva do WhatsApp indica aceitação, não entrega ou leitura.
 - “Limpar” remove seleções e número local, mas preserva o DDD enquanto o formulário estiver montado. Após sucesso, o formulário é limpo pela mesma regra. Erros mantêm os dados preenchidos.
 - O resultado de sucesso ou erro some após cinco segundos.

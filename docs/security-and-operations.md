@@ -1,25 +1,17 @@
 # Segurança e operação
 
-## Estado atual
+## Escopo desta etapa
 
-O backend inicial expõe apenas Swagger/OpenAPI e um healthcheck de processo. Não há autenticação, dados de negócio, uploads ou integração externa implementados. O ambiente Compose destina-se ao desenvolvimento e usa HTTP.
+O projeto é executado manualmente no ambiente de desenvolvimento documentado em [development-environment.md](development-environment.md). Implantação e operação de produção não serão implementadas neste momento.
 
-## Princípios para o produto futuro
+O ambiente atual usa HTTP e não deve ser exposto à Internet nem usado com dados reais ou sensíveis. O healthcheck `/api/v1/health` confirma somente que a aplicação responde; não atesta disponibilidade do banco ou do WhatsApp.
 
-- A restrição à LAN não substitui autenticação, autorização, TLS e segurança do host.
-- Autorização é sempre validada no servidor, não apenas na interface.
-- Segredos e dados pessoais não devem aparecer em logs, imagens ou respostas desnecessárias.
-- Documentos escolares devem permanecer em armazenamento privado e não ser servidos por caminhos públicos.
-- Operações com arquivos devem validar conteúdo e limites e evitar publicação parcial.
-- Integrações externas devem ficar encapsuladas e não aceitar caminhos de filesystem arbitrários enviados pelo cliente.
+## Autenticação
 
-## Ambiente de desenvolvimento
+A autenticação local, autorização, sessões e renovação estão implementadas conforme [authentication-authorization.md](authentication-authorization.md). Permanecem planejados para implementação nesta versão os controles adicionais de expiração por inatividade, limitação de tentativas e revogação antecipada geral de sessões.
 
-- Apenas Nginx publica porta no host; PostgreSQL fica limitado a loopback do host.
-- O ambiente usa HTTP sem TLS e não deve receber dados reais ou sensíveis.
-- Não configurar encaminhamento da porta de desenvolvimento para a Internet.
-- O healthcheck `/api/v1/health` atesta somente que a aplicação responde; não implica disponibilidade do banco ou de serviços externos.
+## Dados e operação
 
-## Decisões futuras
+PDFs ficam em armazenamento privado e não são servidos por caminhos públicos. A aplicação valida o tipo e o tamanho do upload e executa o processamento de forma síncrona.
 
-TLS, gestão de segredos, política de sessão, proteção CSRF, limites de upload, logs, backup, retenção, monitoramento e segurança de integrações serão especificados antes do uso de dados reais.
+TLS, implantação de produção, backup operacional e monitoramento externo não fazem parte da etapa atual. Não há auditoria persistente nesta versão.

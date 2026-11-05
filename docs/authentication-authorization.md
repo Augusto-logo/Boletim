@@ -21,10 +21,12 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 
 ## Requisitos futuros
 
-- A expiração por inatividade e a limitação de tentativas de autenticação permanecem pendentes.
+- Implementar expiração da sessão por inatividade.
+- Implementar limitação de tentativas de autenticação.
+- Implementar revogação antecipada geral das sessões; o logout atual revoga somente a sessão do navegador atual.
 
 ## Identidade institucional
 
 LDAP/AD/SSO não faz parte do MVP. Uma integração institucional poderá ser avaliada quando houver requisitos, documentação e ambiente de validação.
 
-Proteção contra tentativas repetidas, revogação geral antecipada de sessões e auditoria permanecem pendentes.
+Não haverá auditoria persistente nesta versão.

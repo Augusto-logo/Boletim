@@ -4,7 +4,7 @@
 
 Usar **pypdf** no MVP para ler metadados/texto, contar páginas e separar páginas em PDFs individuais. Não usar OCR inicialmente. Se um PDF tiver apenas imagens e não oferecer camada de texto suficiente, rejeitar a importação com indicação de que OCR não faz parte da primeira versão.
 
-O mesmo pypdf pode ser avaliado para futura marcação de texto/retângulos quando regras e layout das notas forem definidos. A marcação não faz parte do MVP; qualquer mudança visual futura exige protótipo e validação nos leitores de PDF usados pela instituição.
+O grifo das notas nos PDFs será implementado. A implementação precisa definir as regras acadêmicas, identificar as áreas/notas no documento e validar a aparência nos leitores de PDF usados pela instituição.
 
 Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), [merge/split e append de páginas](https://pypdf.readthedocs.io/en/stable/user/merging-pdfs.html), [anotações](https://pypdf.readthedocs.io/en/stable/user/adding-pdf-annotations.html).
 
@@ -29,7 +29,7 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
 7. Produzir todos os arquivos temporários em área privada.
 8. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
-9. Disponibilizar os boletins após o processamento integral. A revisão visual é futura e não integra esta etapa.
+9. Disponibilizar os boletins após o processamento integral, sem etapa de revisão visual.
 
 A biblioteca lê a estrutura PDF, mas o arquivo não possui necessariamente uma camada semântica formal. Extração e parsing de labels têm de ser testados contra o formato institucional real. Não codificar posição de lista arbitrária sem testes que detectem mudança de template.
 
@@ -47,11 +47,11 @@ Banco armazena ID do curso, turma, ano/período, nomes original e de exibição 
 
 O caminho usa ID interno único e não incorpora nome do aluno ou dados recebidos do cliente. Nome de download/envio não inclui matrícula. Nomes homônimos recebem sufixos numéricos no nome de exibição (por exemplo, `Nome (1)`, `Nome (2)`), preservando também o nome original extraído.
 
-## Revisão, versão e exclusão
+## Disponibilização, duplicidade e exclusão
 
-- Revisão visual e confirmação explícita de disponibilização são futuras; nesta etapa o lote válido fica disponível após persistência integral.
+- Não há revisão visual nem confirmação explícita de disponibilização; o lote válido fica disponível após persistência integral.
 - Uma segunda carga para curso/turma/ano/período já existente é rejeitada com conflito; não há versionamento ou substituição nesta etapa.
-- Exclusão individual de lotes permanece adiada. Excluir um curso remove seus lotes, boletins, vínculos e PDFs; a resposta informa contagens e falhas parciais.
+- Administradores podem excluir lotes individualmente. Não há arquivamento de lotes; excluir um curso também remove seus lotes, boletins, vínculos e PDFs, e a resposta informa contagens e falhas parciais.
 
 ## Listagem e período corrente
 
@@ -60,9 +60,9 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 - Professores autenticados podem listar boletins somente dos cursos atribuídos.
 - A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
-## Futuro: grifo de notas
+## Implementação mantida: grifo de notas
 
-Grifo está fora do MVP e depende de regras acadêmicas ainda não especificadas. pypdf suporta highlight annotation e rectangle annotation, mas ambas dependem de coordenadas conhecidas; localizar uma célula de tabela automaticamente exige entender o layout e pode demandar outra ferramenta. Para marcação futura:
+O grifo será implementado após definir as regras acadêmicas e como localizar as notas no layout. pypdf suporta highlight annotation e rectangle annotation, mas ambas dependem de coordenadas conhecidas; localizar uma célula de tabela automaticamente exige entender o layout e pode demandar outra ferramenta. A implementação deve:
 
 - identificar notas e áreas/células por texto e coordenadas;
 - decidir entre anotação de destaque no texto, borda de célula ou preenchimento transparente;

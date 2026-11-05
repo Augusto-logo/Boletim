@@ -10,7 +10,7 @@
 - ESLint e Prettier para análise e formatação.
 - Vitest e React Testing Library para testes.
 
-O frontend React existe, mas as capacidades de produto descritas abaixo são requisitos planejados e não implicam que o backend correspondente esteja implementado.
+O frontend React implementa os fluxos de autenticação, contas, cursos, boletins e envio descritos nesta documentação. Consulte os documentos de cada módulo para os contratos do backend e os itens mantidos para implementação.
 
 ## Padrões de implementação
 
@@ -38,9 +38,7 @@ O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o
 
 ## Cliente HTTP e autenticação
 
-Um cliente Axios compartilhado poderá concentrar a URL-base relativa, credenciais de sessão e proteção contra requisições forjadas quando autenticação for implementada. A interface apresenta os fluxos de produto; o backend será a fonte de verdade para autenticação, validação e permissão.
-
-O mecanismo de autenticação, sessão, cookies, proteção contra requisições forjadas e autorização ainda será decidido e implementado. Não há login funcional nesta etapa.
+O cliente Axios compartilhado usa URL-base relativa e integra autenticação JWT Bearer com renovação por cookie HttpOnly. O backend é a fonte de verdade para autenticação, validação e permissão. Consulte [autenticação e autorização](authentication-authorization.md) para os contratos atuais e os controles adicionais mantidos para implementação.
 
 ## Fluxo do Professor
 
