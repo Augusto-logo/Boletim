@@ -13,14 +13,15 @@ O backend contém a aplicação FastAPI, persistência PostgreSQL, contas e perf
 - [Integração Neonize](neonize-integration.md) — pareamento e envio WhatsApp.
 - [Estrutura do backend](backend-structure.md) — composição FastAPI e limites de camadas.
 - [Execução manual](deployment.md) — uso do ambiente de desenvolvimento nesta etapa.
-- [Autenticação e autorização](authentication-authorization.md) — contrato implementado e controles mantidos para implementação.
+- [Autenticação e autorização](authentication-authorization.md) — contrato e controles implementados.
 - [Módulo `accounts`](modules/accounts.md) — comportamento implementado e escopo desta versão.
 - [Módulo `courses`](modules/courses.md) — catálogo, atribuições, vínculos e exclusão.
 - [Migrações do banco](database-migrations.md) — uso do Alembic e alvos Make.
 - [Testes](testing.md) — estratégia e testes existentes nesta etapa.
 - [Ambiente de desenvolvimento](development-environment.md) — Compose e comandos atuais.
 - [Decisões e pendências](decisions.md) — decisões de escopo e implementações mantidas.
-- [ADRs](adr/) — decisões de processamento e armazenamento que permanecem relevantes.
+- [ADRs](adr/) — decisões de arquitetura, autenticação, processamento e armazenamento que permanecem relevantes.
+- [Plano de controles de sessão e autenticação](../.scratch/auth-session-controls/spec.md) — política acordada e critérios de aceite para as proteções futuras.
 
 ## Escopo
 

@@ -29,7 +29,7 @@ make health
 | Serviço | Acesso | Observação |
 |---|---|---|
 | Frontend | `http://<IP-do-host>:8088/` | Vite com hot reload. |
-| API | `http://<IP-do-host>:8088/api/v1/` | Prefixo reservado; ainda sem rotas de produto. |
+| API | `http://<IP-do-host>:8088/api/v1/` | Rotas de autenticação, contas, cursos, boletins e WhatsApp. |
 | Swagger UI | `http://<IP-do-host>:8088/api/docs` | Documentação interativa FastAPI. |
 | OpenAPI | `http://<IP-do-host>:8088/api/openapi` | Documento JSON. |
 | Health | `http://<IP-do-host>:8088/api/v1/health` | Verifica somente o processo da API. |
@@ -56,6 +56,8 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 - `POSTGRES_HOST_PORT`: porta PostgreSQL no loopback do host (padrão `5433`).
 - `DATABASE_URL`: conexão do backend com PostgreSQL.
 - `JWT_SECRET_KEY`: chave aleatória obrigatória para assinar tokens JWT (mínimo de 32 bytes).
+- `SESSION_IDLE_TIMEOUT_SECONDS`: tempo sem atividade para expirar a sessão (padrão `1800`; o limite absoluto permanece 24 horas).
+- `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_SECONDS`, `LOGIN_LOCKOUT_SECONDS`: tentativas máximas (padrão `5`), janela (padrão `900`) e bloqueio (padrão `900`) do limitador de login.
 - `APP_WEB_SERVER`: IP/interface do host onde Nginx publica a porta.
 - `NGINX_PORT`: porta HTTP publicada (padrão `8088`).
 - `NGINX_CLIENT_MAX_BODY_SIZE`, `NGINX_PROXY_READ_TIMEOUT`: limites configuráveis do proxy.

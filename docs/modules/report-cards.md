@@ -39,7 +39,7 @@ O módulo cadastra boletins individuais a partir de um PDF institucional em lote
 
 ## Identidade do aluno
 
-O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibição recebem sufixos numéricos, por exemplo `Nome (1)` e `Nome (2)`. A API usa o ID inteiro do registro do boletim individual para obter/enviar o PDF, conforme a ADR 0007.
+O nome extraído é preservado. Para nomes iguais sem distinção entre maiúsculas e minúsculas dentro do lote, nomes de exibição recebem sufixos numéricos, por exemplo `Ana (1)` e `ana (2)`. A regra vale também para lotes já cadastrados. A API usa o ID inteiro do registro do boletim individual para obter/enviar o PDF, conforme a ADR 0007.
 
 ## Formulário de envio
 
@@ -47,7 +47,7 @@ O nome extraído é preservado. Para homônimos dentro do lote, nomes de exibiç
 - Os seletores de curso, turma e aluno são dependentes e usam as opções da consulta autenticada. A seleção do aluno guarda o ID do boletim individual.
 - “Enviar para mim” usa o telefone do perfil autenticado, independentemente dos campos do Responsável; sem telefone de perfil, a interface orienta o usuário a cadastrá-lo.
 - “Enviar para responsável” usa DDD e número local digitados. O frontend exige DDD com 2 dígitos e telefone local com 8 ou 9; a validação final permanece no backend.
-- O nome do PDF anexado ao envio por WhatsApp será `<nome_do_aluno>.pdf`. O nome do arquivo no armazenamento privado continua sendo `<ID_do_boletim>.pdf`.
+- O nome do PDF anexado ao envio por WhatsApp usa o nome de exibição sanitizado do aluno mais `.pdf`, preservando acentos e espaços, substituindo caracteres de controle e separadores de caminho por `_`, e removendo espaços ou pontos no fim. O nome do arquivo no armazenamento privado continua sendo `<ID_do_boletim>.pdf`.
 - Não há histórico persistente de envios nesta versão; resposta positiva do WhatsApp indica aceitação, não entrega ou leitura.
 - “Limpar” remove seleções e número local, mas preserva o DDD enquanto o formulário estiver montado. Após sucesso, o formulário é limpo pela mesma regra. Erros mantêm os dados preenchidos.
 - O resultado de sucesso ou erro some após cinco segundos.

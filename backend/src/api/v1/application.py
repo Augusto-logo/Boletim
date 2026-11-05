@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from accounts.security import get_token_secret
+from api.v1.middleware.auth_activity import record_authenticated_activity
 from api.v1.problems import (
     http_exception_handler,
     request_validation_exception_handler,
@@ -57,6 +58,9 @@ def create_application() -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+
+    application.middleware("http")(record_authenticated_activity)
+
     application.add_exception_handler(
         RequestValidationError,
         request_validation_exception_handler,  # type: ignore[arg-type]

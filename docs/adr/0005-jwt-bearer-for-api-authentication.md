@@ -16,4 +16,4 @@ O fluxo OAuth2 Password Form e os JWT Bearer de 15 minutos foram mantidos. A imp
 - Clientes enviam o token em `Authorization: Bearer <token>`.
 - `JWT_SECRET_KEY` é obrigatória, deve ter ao menos 32 bytes e precisa ser configurada por ambiente.
 - Tokens associados a uma sessão revogada deixam de autorizar requisições.
-- Expiração por inatividade, limitação de tentativas e revogação antecipada geral de sessões permanecem planejadas.
+- A política aceita para inatividade, limitação de login e revogação após redefinição administrativa de senha está registrada no [ADR 0009](0009-authentication-session-controls.md). Não haverá revogação administrativa manual geral; o logout atual continua encerrando somente a sessão do navegador atual.

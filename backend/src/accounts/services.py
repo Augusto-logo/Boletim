@@ -1,18 +1,33 @@
 """Application operations for local users and authentication."""
 
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.config import SESSION_MAX_AGE_SECONDS
-from accounts.models import AccountRole, AuthSession, User, UserCourseAssignment
+from accounts.config import (
+    LOGIN_ATTEMPT_WINDOW_SECONDS,
+    LOGIN_LOCKOUT_SECONDS,
+    LOGIN_MAX_FAILED_ATTEMPTS,
+    SESSION_IDLE_TIMEOUT_SECONDS,
+    SESSION_MAX_AGE_SECONDS,
+)
+from accounts.models import (
+    AccountRole,
+    AuthLoginThrottle,
+    AuthSession,
+    User,
+    UserCourseAssignment,
+)
 from accounts.schemas import ProfileUpdate, UserCreate, UserUpdate
 from accounts.security import (
     create_refresh_token,
+    get_token_secret,
     hash_password,
     hash_refresh_token,
     verify_password,
@@ -69,6 +84,7 @@ async def create_auth_session(
         refresh_token_hash=hash_refresh_token(refresh_token),
         created_at=now,
         expires_at=now + timedelta(seconds=SESSION_MAX_AGE_SECONDS),
+        last_activity_at=now,
         remember_me=remember_me,
     )
     session.add(auth_session)
@@ -88,11 +104,18 @@ async def rotate_auth_session(
         .with_for_update()
     )
     now = datetime.now(UTC)
+    if auth_session is None:
+        raise InvalidSession
     if (
-        auth_session is None
-        or auth_session.revoked_at is not None
+        auth_session.revoked_at is not None
         or _as_utc(auth_session.expires_at) <= now
+        or _as_utc(auth_session.last_activity_at)
+        + timedelta(seconds=SESSION_IDLE_TIMEOUT_SECONDS)
+        <= now
     ):
+        if auth_session.revoked_at is None:
+            auth_session.revoked_at = now
+            await session.commit()
         raise InvalidSession
     user = await session.get(User, auth_session.user_id)
     if user is None or user.is_deleted:
@@ -121,14 +144,35 @@ async def get_active_auth_session(
     session: AsyncSession, session_id: str, user_id: int
 ) -> AuthSession | None:
     auth_session = await session.get(AuthSession, session_id)
+    now = datetime.now(UTC)
     if (
         auth_session is None
         or auth_session.user_id != user_id
         or auth_session.revoked_at is not None
-        or _as_utc(auth_session.expires_at) <= datetime.now(UTC)
+        or _as_utc(auth_session.expires_at) <= now
+        or _as_utc(auth_session.last_activity_at)
+        + timedelta(seconds=SESSION_IDLE_TIMEOUT_SECONDS)
+        <= now
     ):
         return None
     return auth_session
+
+
+async def record_auth_session_activity(session: AsyncSession, session_id: str) -> None:
+    """Advance a live session's activity after a successful product request."""
+    now = datetime.now(UTC)
+    auth_session = await session.scalar(
+        select(AuthSession).where(AuthSession.id == session_id).with_for_update()
+    )
+    if (
+        auth_session is None
+        or auth_session.revoked_at is not None
+        or _as_utc(auth_session.expires_at) <= now
+        or _as_utc(auth_session.last_activity_at) >= now
+    ):
+        return
+    auth_session.last_activity_at = now
+    await session.commit()
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -207,6 +251,15 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
     if "phone_number" in changes:
         user.phone_number = changes["phone_number"]
     try:
+        if "password" in changes and user.id is not None:
+            await session.execute(
+                update(AuthSession)
+                .where(
+                    AuthSession.user_id == user.id,
+                    AuthSession.revoked_at.is_(None),
+                )
+                .values(revoked_at=datetime.now(UTC))
+            )
         if resulting_role != "professor" and previous_role == "professor":
             await session.execute(
                 delete(assignment_model).where(assignment_model.user_id == user.id)
@@ -292,9 +345,111 @@ async def reactivate_user(session: AsyncSession, user: User) -> User:
     return user
 
 
+def normalize_login_username(username: str) -> str:
+    """Normalize usernames the same way as login lookup."""
+    return username.strip().lower()
+
+
+def login_throttle_key(username: str, client_ip: str) -> str:
+    """Return a stable hash without retaining the username or client IP."""
+    normalized = normalize_login_username(username)
+    return hmac.new(
+        get_token_secret().encode(),
+        f"{normalized}\0{client_ip}".encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+async def login_is_throttled(
+    session: AsyncSession, key_hash: str, now: datetime | None = None
+) -> bool:
+    """Check and clean the temporary block for one username/IP pair."""
+    current = now or datetime.now(UTC)
+    expired_window = and_(
+        AuthLoginThrottle.blocked_until.is_(None),
+        AuthLoginThrottle.window_started_at
+        <= current - timedelta(seconds=LOGIN_ATTEMPT_WINDOW_SECONDS),
+    )
+    expired_block = and_(
+        AuthLoginThrottle.blocked_until.is_not(None),
+        AuthLoginThrottle.blocked_until <= current,
+    )
+    await session.execute(
+        delete(AuthLoginThrottle).where(or_(expired_window, expired_block))
+    )
+    await session.commit()
+    throttle = await session.scalar(
+        select(AuthLoginThrottle)
+        .where(AuthLoginThrottle.key_hash == key_hash)
+        .with_for_update()
+    )
+    return bool(
+        throttle is not None
+        and throttle.blocked_until is not None
+        and _as_utc(throttle.blocked_until) > current
+    )
+
+
+async def record_failed_login(
+    session: AsyncSession, key_hash: str, now: datetime | None = None
+) -> None:
+    """Count a failed login and start a fixed cooldown at the configured limit."""
+    current = now or datetime.now(UTC)
+    throttle = await session.scalar(
+        select(AuthLoginThrottle)
+        .where(AuthLoginThrottle.key_hash == key_hash)
+        .with_for_update()
+    )
+    if throttle is not None and throttle.blocked_until is not None:
+        if _as_utc(throttle.blocked_until) > current:
+            return
+        throttle.blocked_until = None
+        throttle.failed_attempts = 0
+        throttle.window_started_at = current
+
+    if throttle is None:
+        throttle = AuthLoginThrottle(
+            key_hash=key_hash,
+            failed_attempts=0,
+            window_started_at=current,
+        )
+        session.add(throttle)
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            throttle = await session.scalar(
+                select(AuthLoginThrottle)
+                .where(AuthLoginThrottle.key_hash == key_hash)
+                .with_for_update()
+            )
+            if throttle is None:
+                raise
+
+    if current - _as_utc(throttle.window_started_at) >= timedelta(
+        seconds=LOGIN_ATTEMPT_WINDOW_SECONDS
+    ):
+        throttle.failed_attempts = 0
+        throttle.window_started_at = current
+    throttle.failed_attempts += 1
+    if throttle.failed_attempts >= LOGIN_MAX_FAILED_ATTEMPTS:
+        throttle.blocked_until = current + timedelta(seconds=LOGIN_LOCKOUT_SECONDS)
+    await session.commit()
+
+
+async def clear_login_throttle(session: AsyncSession, key_hash: str) -> None:
+    """Clear failed-login state after a valid credential pair."""
+    await session.execute(
+        delete(AuthLoginThrottle).where(AuthLoginThrottle.key_hash == key_hash)
+    )
+    await session.commit()
+
+
 async def authenticate(session: AsyncSession, username: str, password: str) -> User:
     user = await session.scalar(
-        select(User).where(func.lower(User.username) == username.strip().lower())
+        select(User).where(
+            func.lower(User.username) == normalize_login_username(username)
+        )
     )
     if (
         user is None

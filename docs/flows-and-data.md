@@ -63,7 +63,7 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 7. O service coordena o envio dos bytes do PDF a um único destino pela integração Neonize e pela sessão institucional única.
 8. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma aceitação do envio, não entrega nem leitura. A interface mostra o resultado por cinco segundos.
 9. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há histórico persistente de envio; a interface mantém o formulário preenchido para decisão manual do usuário.
-10. O nome do anexo enviado será `<nome_do_aluno>.pdf`; o arquivo privado continua armazenado como `<ID_do_boletim>.pdf`.
+10. O nome do anexo enviado usa o nome de exibição sanitizado do aluno e a extensão `.pdf`; o arquivo privado continua armazenado como `<ID_do_boletim>.pdf`.
 
 ## Dados principais
 
@@ -84,4 +84,4 @@ files/                         # volume privado e persistente controlado pelo se
   <ID_do_boletim>.pdf
 ```
 
-O caminho de armazenamento é construído exclusivamente pelo servidor com o ID do boletim individual; não usa nome do aluno nem caminho fornecido pelo cliente. O nome do anexo enviado por WhatsApp usa o nome do aluno e não altera o nome interno do arquivo. Matrícula não é usada como dado de domínio ou nome de arquivo. Arquivos permanecem inacessíveis por URL estática. Nesta etapa, somente PDFs individuais são mantidos; o PDF original do lote é descartado após processamento bem-sucedido.
+O caminho de armazenamento é construído exclusivamente pelo servidor com o ID do boletim individual; não usa nome do aluno nem caminho fornecido pelo cliente. O nome do anexo enviado por WhatsApp usa o nome de exibição sanitizado e não altera o nome interno do arquivo. Matrícula não é usada como dado de domínio ou nome de arquivo. Arquivos permanecem inacessíveis por URL estática. Nesta etapa, somente PDFs individuais são mantidos; o PDF original do lote é descartado após processamento bem-sucedido.

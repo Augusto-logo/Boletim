@@ -6,6 +6,8 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+export const AUTH_SESSION_EXPIRED_EVENT = 'boletim:auth-session-expired'
+
 let accessToken: string | null = null
 let refreshRequest: Promise<string | null> | null = null
 
@@ -23,9 +25,12 @@ async function refreshAccessToken(): Promise<string | null> {
         accessToken = data.access_token
         return accessToken
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         accessToken = null
-        return null
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+          return null
+        }
+        throw error
       })
       .finally(() => {
         refreshRequest = null
@@ -132,6 +137,7 @@ api.interceptors.response.use(
             return api(originalRequest)
           }
           accessToken = null
+          window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT))
           return Promise.reject(error)
         })
       }

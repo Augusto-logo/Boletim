@@ -45,7 +45,7 @@ Banco armazena ID do curso, turma, ano/período, nomes original e de exibição 
 <volume>/<ID_do_boletim>.pdf
 ```
 
-O caminho usa ID interno único e não incorpora nome do aluno ou dados recebidos do cliente. Nome de download/envio não inclui matrícula. Nomes homônimos recebem sufixos numéricos no nome de exibição (por exemplo, `Nome (1)`, `Nome (2)`), preservando também o nome original extraído.
+O caminho usa ID interno único e não incorpora nome do aluno ou dados recebidos do cliente. Nome de download/envio não inclui matrícula. Nomes homônimos iguais sem distinção entre maiúsculas e minúsculas recebem sufixos numéricos no nome de exibição (por exemplo, `Ana (1)` e `ana (2)`), preservando a grafia original extraída. A regra deve ser aplicada também aos boletins já cadastrados.
 
 ## Disponibilização, duplicidade e exclusão
 

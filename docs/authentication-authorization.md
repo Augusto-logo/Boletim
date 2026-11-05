@@ -19,11 +19,13 @@ O backend implementa autenticação local por formulário OAuth2 Password e JWT 
 - Usuários consultam e alteram o próprio perfil; Administradores também alteram perfil de outras contas. O username do Superusuário é imutável.
 - Professores só consultam e enviam boletins de cursos atribuídos. Administradores podem operar em qualquer curso.
 
-## Requisitos futuros
+## Controles adicionais implementados
 
-- Implementar expiração da sessão por inatividade.
-- Implementar limitação de tentativas de autenticação.
-- Implementar revogação antecipada geral das sessões; o logout atual revoga somente a sessão do navegador atual.
+- Expirar a sessão após 30 minutos sem atividade ou ao completar 24 horas desde o login, o que ocorrer primeiro. A mesma política vale com ou sem `remember_me`. Cada chamada autenticada bem-sucedida a uma operação do produto conta como atividade; digitação, movimento do mouse, renovação automática do token e consultas em segundo plano não contam.
+- Limitar tentativas falhas de login por combinação de username normalizado e endereço IP confiável: 5 falhas em 15 minutos iniciam um bloqueio fixo de 15 minutos. Tentativas durante o bloqueio não prolongam o prazo; ao terminar, a contagem começa novamente. Um login bem-sucedido limpa a contagem. Os valores são configuráveis e as respostas não revelam se a conta existe.
+- Quando um Administrador redefine a senha de uma conta, revogar todas as sessões dessa conta. O logout continua revogando apenas a sessão do navegador atual. Não haverá ferramenta administrativa para revogar sessões manualmente, em massa ou por conta.
+
+As migrations `0011_auth_activity` e `0012_casefold_display_names` precisam estar aplicadas. Sessões existentes recebem `created_at` como último horário conhecido, então sessões mais antigas que 30 minutos exigirão novo login após a migration. O IP encaminhado só é aceito no ambiente atual pelo caminho de entrada Nginx; os dados usados para limitar tentativas são operacionais e temporários, não um histórico de autenticação ou auditoria.
 
 ## Identidade institucional
 

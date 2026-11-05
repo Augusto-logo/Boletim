@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import unicodedata
 from io import BytesIO
 from pathlib import Path
 from typing import Any, cast
@@ -264,19 +265,52 @@ async def ensure_report_card_access(
 
 
 def _make_display_names(student_names: list[str]) -> list[str]:
+    keys = [" ".join(name.split()).casefold() for name in student_names]
     totals: dict[str, int] = {}
-    for name in student_names:
-        totals[name] = totals.get(name, 0) + 1
+    for key in keys:
+        totals[key] = totals.get(key, 0) + 1
 
     occurrences: dict[str, int] = {}
-    display_names: list[str] = []
-    for name in student_names:
-        if totals[name] == 1:
-            display_names.append(name)
+    duplicate_names: list[str | None] = []
+    reserved: set[str] = set()
+    for name, key in zip(student_names, keys, strict=True):
+        if totals[key] == 1:
+            duplicate_names.append(None)
             continue
-        occurrences[name] = occurrences.get(name, 0) + 1
-        display_names.append(f"{name} ({occurrences[name]})")
+        occurrences[key] = occurrences.get(key, 0) + 1
+        display_name = f"{name} ({occurrences[key]})"
+        duplicate_names.append(display_name)
+        reserved.add(display_name.casefold())
+
+    used: set[str] = set()
+    display_names: list[str] = []
+    for name, duplicate_name in zip(student_names, duplicate_names, strict=True):
+        if duplicate_name is not None:
+            display_name = duplicate_name
+        else:
+            display_name = name
+            suffix = 1
+            while (
+                display_name.casefold() in reserved or display_name.casefold() in used
+            ):
+                display_name = f"{name} ({suffix})"
+                suffix += 1
+        display_names.append(display_name)
+        used.add(display_name.casefold())
     return display_names
+
+
+def _make_whatsapp_attachment_filename(display_name: str) -> str:
+    """Sanitize a display name for the outgoing attachment, not its storage key."""
+    safe_name = "".join(
+        "_"
+        if character in "/\\" or unicodedata.category(character) == "Cc"
+        else character
+        for character in display_name
+    ).rstrip(" .")
+    if not safe_name:
+        safe_name = "aluno"
+    return f"{safe_name}.pdf"
 
 
 def _make_storage_key(report_id: int) -> str:
@@ -609,7 +643,7 @@ async def get_report_card_pdf(
         pdf_bytes = await asyncio.to_thread(pdf_path.read_bytes)
     except OSError as error:
         raise ReportCardNotFound from error
-    return pdf_bytes, f"boletim-{report.id}.pdf"
+    return pdf_bytes, _make_whatsapp_attachment_filename(report.display_name)
 
 
 def _remove_report_card_file(path: Path) -> None:

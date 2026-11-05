@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +16,9 @@ SessionDependency = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_authenticated_user(
-    token: Annotated[str | None, Depends(oauth2_scheme)], session: SessionDependency
+    request: Request,
+    token: Annotated[str | None, Depends(oauth2_scheme)],
+    session: SessionDependency,
 ) -> User:
     """Authenticate without enforcing initial-password completion."""
     if token is None:
@@ -38,6 +40,8 @@ async def get_authenticated_user(
         auth_session = await get_active_auth_session(session, session_id, user_id)
         if user.is_deleted or auth_session is None:
             raise UserNotFound
+        request.state.auth_session_id = auth_session.id
+        request.state.auth_activity_bind = session.bind
         return user
     except UserNotFound as error:
         raise HTTPException(

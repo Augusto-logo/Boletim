@@ -40,10 +40,13 @@ Cada módulo futuro cria somente os arquivos necessários, separando endpoints, 
 
 O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx encaminha `/api/` ao backend e as demais rotas ao frontend. Apenas Nginx publica uma porta no host, `8088` por padrão. O backend depende do banco para autenticação e persistência das contas.
 
-## Implementações mantidas
+## Implementações realizadas
 
-- Definir o nome do PDF anexado no WhatsApp como `<nome_do_aluno>.pdf`; o nome do arquivo armazenado permanece baseado no ID do boletim.
-- Implementar os controles adicionais de autenticação: expiração por inatividade, limitação de tentativas e revogação antecipada geral de sessões.
+- Enviar o PDF pelo WhatsApp com o nome de exibição sanitizado do aluno mais `.pdf`; o nome do arquivo armazenado permanece baseado no ID do boletim.
+- Aplicar expiração de sessão por inatividade, limite configurável de tentativas de login e revogação de todas as sessões da conta quando um Administrador redefine sua senha. Logout continua revogando a sessão atual; não há revogação administrativa manual geral.
+
+## Implementação pendente
+
 - Implementar o grifo das notas nos PDFs, definindo as regras acadêmicas e a localização visual necessárias durante essa implementação.
 
 A execução nesta etapa é manual pelo ambiente de desenvolvimento documentado. Implantação e operação de produção não fazem parte do escopo atual.

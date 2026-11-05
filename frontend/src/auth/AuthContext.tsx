@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { AUTH_SESSION_EXPIRED_EVENT, setAccessToken } from '@api/client'
 import {
   getCurrentUser,
   login as loginUser,
@@ -39,6 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null)
     }
   }
+
+  useEffect(() => {
+    const handleExpiredSession = () => {
+      setAccessToken(null)
+      setUser(null)
+    }
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleExpiredSession)
+    return () => {
+      window.removeEventListener(
+        AUTH_SESSION_EXPIRED_EVENT,
+        handleExpiredSession,
+      )
+    }
+  }, [])
 
   useEffect(() => {
     getCurrentUser()

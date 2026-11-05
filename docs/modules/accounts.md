@@ -46,10 +46,11 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Exclusão e reativação são operações administrativas idempotentes. O Superusuário e a própria conta do administrador autenticado não podem ser excluídos; a conta excluída não libera o username para reutilização.
 - Respostas públicas de usuário contêm `id`, `name`, `username`, tipo, telefone, atribuições de curso, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.
 - Contas desativadas não podem autenticar nem usar tokens emitidos anteriormente. A reativação restaura o acesso sem alterar a identidade da conta.
-- O token de acesso expira após 15 minutos. A política de expiração por inatividade, limitação de tentativas e revogação geral antecipada de sessões será implementada.
+- O token de acesso expira após 15 minutos. A sessão também expira após 30 minutos sem chamada autenticada bem-sucedida a uma operação do produto, com limite absoluto de 24 horas. Digitação local, refresh automático e chamadas em segundo plano não contam como atividade.
 - A atribuição só aceita cursos existentes e contas do tipo Professor; atribuições de Administrador são rejeitadas.
 - A autorização de Professores sobre consultas e envios de boletins verifica as atribuições no servidor.
-- Os parâmetros de proteção contra tentativas repetidas serão configuráveis.
+- O login limita cada par username normalizado e IP recebido pelo Nginx a 5 falhas em 15 minutos, seguidas de bloqueio fixo por 15 minutos; tentativas durante o bloqueio não o prolongam, e um login bem-sucedido limpa a contagem. Os parâmetros são configuráveis. Não há histórico persistente de autenticação.
+- A redefinição de senha feita por Administrador revoga todas as sessões da conta afetada. Logout revoga a sessão atual; não há revogação administrativa manual geral ou por conta.
 
 ## Fora do escopo inicial
 

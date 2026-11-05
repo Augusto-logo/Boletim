@@ -1,5 +1,6 @@
 """Authentication and user management endpoints."""
 
+import ipaddress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -42,12 +43,16 @@ from accounts.services import (
     UserNotFound,
     authenticate,
     change_password,
+    clear_login_throttle,
     create_auth_session,
     create_user,
     delete_user,
     get_user,
     list_users,
+    login_is_throttled,
+    login_throttle_key,
     reactivate_user,
+    record_failed_login,
     revoke_auth_session,
     rotate_auth_session,
     set_initial_password,
@@ -140,14 +145,23 @@ async def login(
     remember_me: bool = False,
 ) -> TokenResponse:
     require_same_origin(request)
+    key_hash = login_throttle_key(form_data.username, _client_ip(request))
+    if await login_is_throttled(session, key_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuário ou senha inválidos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
         user = await authenticate(session, form_data.username, form_data.password)
     except InvalidCredentials as error:
+        await record_failed_login(session, key_hash)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário ou senha inválidos.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
+    await clear_login_throttle(session, key_hash)
     if user.id is None:
         raise HTTPException(
             status_code=500, detail="Não foi possível concluir a operação."
@@ -162,6 +176,20 @@ async def login(
     )
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(access_token=create_access_token(user.id, auth_session.id))
+
+
+def _client_ip(request: Request) -> str:
+    """Use Nginx's overwritten X-Real-IP header, falling back to the peer."""
+    forwarded = request.headers.get("x-real-ip")
+    peer = request.client.host if request.client is not None else "unknown"
+    candidate = forwarded.strip() if forwarded else peer
+    try:
+        return ipaddress.ip_address(candidate).compressed
+    except ValueError:
+        try:
+            return ipaddress.ip_address(peer).compressed
+        except ValueError:
+            return "unknown"
 
 
 @auth_router.post("/refresh", response_model=TokenResponse)

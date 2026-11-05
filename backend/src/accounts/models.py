@@ -73,5 +73,25 @@ class AuthSession(SQLModel, table=True):
     expires_at: datetime = Field(
         sa_type=DateTime(timezone=True), nullable=False, index=True
     )
+    last_activity_at: datetime = Field(
+        sa_type=DateTime(timezone=True), nullable=False, index=True
+    )
     revoked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     remember_me: bool = Field(default=False, nullable=False)
+
+
+class AuthLoginThrottle(SQLModel, table=True):
+    """Temporary failed-login counters keyed by a hashed username/IP pair."""
+
+    __tablename__ = "auth_login_throttles"
+    __table_args__ = (
+        Index("ix_auth_login_throttles_window_started_at", "window_started_at"),
+        Index("ix_auth_login_throttles_blocked_until", "blocked_until"),
+    )
+
+    key_hash: str = Field(primary_key=True, max_length=64)
+    failed_attempts: int = Field(nullable=False)
+    window_started_at: datetime = Field(sa_type=DateTime(timezone=True), nullable=False)
+    blocked_until: datetime | None = Field(
+        default=None, sa_type=DateTime(timezone=True)
+    )

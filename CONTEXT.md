@@ -15,7 +15,7 @@
 - **Boletim individual**: boletim de um aluno, correspondente a duas páginas do documento institucional, associado ao curso, turma e período letivo.
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
 - **Exclusão de lote de boletins**: remoção permanente do lote e de seus boletins individuais associados; o Curso permanece cadastrado.
-- **Nome de exibição do aluno**: nome usado para distinguir alunos homônimos dentro do mesmo lote, podendo conter um sufixo numérico sem alterar o nome extraído do documento.
+- **Nome de exibição do aluno**: nome usado para identificar o aluno nas listagens; nomes iguais sem distinção entre maiúsculas e minúsculas dentro do mesmo lote recebem sufixos numéricos, sem alterar o nome extraído do documento.
 - **Lote disponibilizado**: lote cujos boletins individuais ficam disponíveis para consulta pelos usuários autorizados após o processamento e cadastro integral.
 - **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o administrador é notificado e nenhum lote ou boletim individual é persistido.
 - **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados após o cadastro completo.
@@ -27,5 +27,5 @@
 - **DDD**: código brasileiro de área telefônica, informado separadamente do número local ao endereçar um Envio para responsável.
 - **Perfil da conta**: dados de nome de exibição e username obrigatórios e número do usuário opcional, associados à identidade autenticada; Administradores e Professores podem alterar os próprios dados, e Administradores podem alterar perfis de outros usuários.
 - **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
-- **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Pode durar até 24 horas; ao encerrar a sessão do navegador, uma sessão sem persistência não deve ser retomada. O encerramento explícito revoga apenas a sessão daquele navegador.
+- **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Expira após 30 minutos sem uma interação bem-sucedida com uma função do produto ou ao completar 24 horas desde o login, o que ocorrer primeiro, igualmente com “manter conectado”. O logout encerra a sessão do navegador atual; a redefinição de senha por Administrador encerra todas as sessões da conta afetada. Não há revogação administrativa manual geral.
 - **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) a um único número WhatsApp escolhido para aquela solicitação.
