@@ -3,18 +3,33 @@ import { Plus } from 'lucide-react'
 
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
-import { ProfessorForm, ProfessorsTable } from '@pages/professors/components'
+import {
+  ProfessorDeleteConfirmation,
+  ProfessorEditForm,
+  ProfessorForm,
+  ProfessorsTable,
+} from '@pages/professors/components'
 import {
   createProfessor,
+  getCourses,
   getProfessors,
+  permanentlyDeleteProfessor,
   resetProfessorPassword,
   updateProfessor,
+  updateProfessorDetails,
 } from '@pages/professors/services'
-import type { Professor, ProfessorDraft } from '@pages/professors/types'
+import type {
+  Professor,
+  ProfessorCourse,
+  ProfessorDraft,
+  ProfessorEditDraft,
+} from '@pages/professors/types'
 import {
+  professorEditPayload,
   professorFieldErrors,
   professorUpdatePayload,
   validateProfessorDraft,
+  validateProfessorEditDraft,
 } from '@pages/professors/utils'
 import {
   errorMessage,
@@ -29,21 +44,41 @@ const emptyDraft: ProfessorDraft = {
   password: '',
 }
 
+const emptyEditDraft: ProfessorEditDraft = {
+  username: '',
+  display_name: '',
+  course_ids: [],
+}
+
 export function ProfessorsPage() {
   const [professors, setProfessors] = useState<Professor[]>([])
+  const [courses, setCourses] = useState<ProfessorCourse[]>([])
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [draft, setDraft] = useState(emptyDraft)
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({})
+  const [editing, setEditing] = useState<Professor | null>(null)
+  const [editDraft, setEditDraft] = useState(emptyEditDraft)
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({})
+  const [editError, setEditError] = useState('')
+  const [editBusy, setEditBusy] = useState(false)
+  const [deleting, setDeleting] = useState<Professor | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+
   const load = async () => {
     setProfessors(await getProfessors())
   }
+
   useEffect(() => {
-    getProfessors()
-      .then(setProfessors)
+    Promise.all([getProfessors(), getCourses()])
+      .then(([loadedProfessors, loadedCourses]) => {
+        setProfessors(loadedProfessors)
+        setCourses(loadedCourses)
+      })
       .catch((failure: unknown) =>
         setError(
           errorMessage(failure, 'Não foi possível carregar Professores.'),
@@ -96,6 +131,64 @@ export function ProfessorsPage() {
     }
   }
 
+  function openEdit(professor: Professor) {
+    setEditing(professor)
+    setEditDraft({
+      display_name: professor.display_name,
+      username: professor.username,
+      course_ids: [...professor.course_ids],
+    })
+    setEditErrors({})
+    setEditError('')
+    setError('')
+  }
+
+  function closeEdit() {
+    setEditing(null)
+    setEditErrors({})
+    setEditError('')
+  }
+
+  async function saveEdit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editing || editBusy) return
+    const validationErrors = validateProfessorEditDraft(editDraft)
+    if (Object.keys(validationErrors).length) {
+      setEditErrors(validationErrors)
+      return
+    }
+    setEditBusy(true)
+    setEditError('')
+    setEditErrors({})
+    setError('')
+    setMessage('')
+    try {
+      await updateProfessorDetails(editing.id, professorEditPayload(editDraft))
+      setEditing(null)
+      setMessage('Dados do Professor atualizados.')
+      try {
+        await load()
+      } catch (failure) {
+        setError(
+          errorMessage(
+            failure,
+            'Dados salvos, mas não foi possível atualizar a lista.',
+          ),
+        )
+      }
+    } catch (failure) {
+      const errors = professorFieldErrors(getFieldErrors(failure))
+      setEditErrors(errors)
+      setEditError(
+        isApiProblem(failure) && Object.keys(errors).length
+          ? ''
+          : errorMessage(failure, 'Não foi possível atualizar o Professor.'),
+      )
+    } finally {
+      setEditBusy(false)
+    }
+  }
+
   async function toggle(professor: Professor) {
     setError('')
     setMessage('')
@@ -104,6 +197,45 @@ export function ProfessorsPage() {
       await load()
     } catch (failure) {
       setError(errorMessage(failure, 'Não foi possível atualizar o Professor.'))
+    }
+  }
+
+  function openDelete(professor: Professor) {
+    setDeleting(professor)
+    setDeleteError('')
+    setError('')
+    setMessage('')
+  }
+
+  function closeDelete() {
+    setDeleting(null)
+    setDeleteError('')
+  }
+
+  async function confirmDelete() {
+    if (!deleting || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await permanentlyDeleteProfessor(deleting.id)
+      setDeleting(null)
+      setMessage('Conta excluída permanentemente. O username está liberado.')
+      try {
+        await load()
+      } catch (failure) {
+        setError(
+          errorMessage(
+            failure,
+            'Conta excluída, mas não foi possível atualizar a lista.',
+          ),
+        )
+      }
+    } catch (failure) {
+      setDeleteError(
+        errorMessage(failure, 'Não foi possível excluir a conta do Professor.'),
+      )
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -127,6 +259,14 @@ export function ProfessorsPage() {
       .toLowerCase()
       .includes(search.toLowerCase()),
   )
+  const courseById = new Map(courses.map((course) => [course.id, course]))
+  const deletionCourseNames = deleting
+    ? deleting.course_ids.flatMap((courseId) => {
+        const course = courseById.get(courseId)
+        return course ? [course.name] : []
+      })
+    : []
+
   return (
     <div className="mx-auto max-w-295">
       <div className="mb-7 flex items-end justify-between gap-6 max-[620px]:mb-5 max-[620px]:flex-col max-[620px]:items-start max-[620px]:gap-[13px]">
@@ -165,12 +305,38 @@ export function ProfessorsPage() {
           onCancel={closeForm}
         />
       )}
+      {editing && (
+        <ProfessorEditForm
+          professor={editing}
+          courses={courses}
+          draft={editDraft}
+          fieldErrors={editErrors}
+          error={editError}
+          busy={editBusy}
+          onDraftChange={(nextDraft) => {
+            setEditDraft(nextDraft)
+            setEditErrors({})
+          }}
+          onSubmit={saveEdit}
+          onCancel={closeEdit}
+        />
+      )}
+      {deleting && (
+        <ProfessorDeleteConfirmation
+          professor={deleting}
+          courseNames={deletionCourseNames}
+          error={deleteError}
+          busy={deleteBusy}
+          onConfirm={() => void confirmDelete()}
+          onCancel={closeDelete}
+        />
+      )}
       {message && (
         <FeedbackMessage variant="success" className="mb-[14px]">
           {message}
         </FeedbackMessage>
       )}
-      {error && !showForm && (
+      {error && !showForm && !editing && !deleting && (
         <FeedbackMessage variant="error">{error}</FeedbackMessage>
       )}
       <ProfessorsTable
@@ -180,6 +346,8 @@ export function ProfessorsPage() {
         onSearchChange={setSearch}
         onResetPassword={(professor) => void resetPassword(professor)}
         onToggleStatus={(professor) => void toggle(professor)}
+        onEdit={openEdit}
+        onDelete={openDelete}
       />
     </div>
   )

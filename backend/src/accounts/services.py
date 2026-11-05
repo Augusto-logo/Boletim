@@ -283,13 +283,22 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
     return user
 
 
-async def delete_user(session: AsyncSession, user: User, actor: User) -> User:
+async def deactivate_user(session: AsyncSession, user: User, actor: User) -> User:
     if user.is_super_user or user.id == actor.id:
         raise UserDeletionForbidden
     user.is_deleted = True
     await session.commit()
     await session.refresh(user)
     return user
+
+
+async def permanently_delete_user(
+    session: AsyncSession, user: User, actor: User
+) -> None:
+    if user.is_super_user or user.id == actor.id:
+        raise UserDeletionForbidden
+    await session.delete(user)
+    await session.commit()
 
 
 async def update_profile(

@@ -8,7 +8,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Envios são sín
 
 - Existem várias contas Administradoras possíveis, incluindo uma conta Superusuária provisionada por procedimento controlado. Administradores cadastram Professores, definem credenciais iniciais e administram cursos atribuídos.
 - Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
-- Edita, desativa e reativa contas de Professor e administra cursos atribuídos na área operacional própria.
+- Edita dados e atribuições de Curso de Professores, desativa ou reativa contas e pode excluir permanentemente contas elegíveis. A exclusão remove sessões e vínculos da conta, mas preserva Cursos e registros acadêmicos.
 - Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; Administradores podem excluir lotes. Não há conferência visual nem arquivamento.
 - Configura o período letivo corrente usado por consultas que não informem ano e período.
 - Configura e verifica a sessão institucional Neonize.

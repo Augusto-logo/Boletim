@@ -1,5 +1,11 @@
 import { validateBrazilPhone } from '@utils/phoneUtils'
-import type { Professor, ProfessorDraft, ProfessorUpdatePayload } from './types'
+import type {
+  Professor,
+  ProfessorDraft,
+  ProfessorEditDraft,
+  ProfessorEditPayload,
+  ProfessorUpdatePayload,
+} from './types'
 
 export function professorUpdatePayload(
   professor: Professor,
@@ -21,6 +27,26 @@ export function validateProfessorDraft(
     if (phoneError) errors.whatsapp_number = phoneError
   }
   if (!draft.password) errors.password = 'Informe a senha temporária.'
+  return errors
+}
+
+export function professorEditPayload(
+  draft: ProfessorEditDraft,
+): ProfessorEditPayload {
+  return {
+    display_name: draft.display_name.trim(),
+    username: draft.username.trim(),
+    course_ids: [...new Set(draft.course_ids)],
+  }
+}
+
+export function validateProfessorEditDraft(
+  draft: ProfessorEditDraft,
+): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!draft.display_name.trim())
+    errors.display_name = 'Informe o nome completo.'
+  if (!draft.username.trim()) errors.username = 'Informe o usuário.'
   return errors
 }
 

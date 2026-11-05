@@ -2,7 +2,7 @@
 
 ## Estado
 
-O módulo implementa contas locais, autenticação Bearer, perfil e gerenciamento administrativo. Atribuições Professor–Curso são armazenadas por IDs em tabela associativa e podem ser administradas via API.
+O módulo implementa contas locais, autenticação Bearer, perfil e gerenciamento administrativo. Atribuições Professor–Curso são armazenadas por IDs em tabela associativa e podem ser administradas via API. Contas podem ser desativadas para suspensão reversível ou excluídas permanentemente.
 
 ## Objetivo
 
@@ -15,7 +15,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Podem existir várias contas Administradoras.
 - Uma conta Superusuária Administradora é provisionada inicialmente pelo comando `make -C backend create_super_user`.
 - O Superusuário não pode ser removido ou desativado; seu username e tipo são imutáveis pela API, podendo atualizar nome, telefone e senha.
-- Gerencia contas de Professores, suas atribuições de Curso e configurações institucionais.
+- Gerencia contas de Professores, suas atribuições de Curso e configurações institucionais. Pode desativar ou excluir permanentemente contas elegíveis.
 - Pode solicitar operações sobre boletins cadastrados de qualquer curso; lotes podem ser excluídos pelo Administrador.
 - Pode alterar sua própria credencial após concluir a troca inicial; recuperação exige procedimento operacional autorizado.
 
@@ -30,7 +30,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 ## Identidade e perfis
 
 - Autenticação local sem cadastro público; eventual integração institucional é futura.
-- Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
+- Username é obrigatório e único sem distinção entre maiúsculas e minúsculas entre as contas existentes. Desativar uma conta mantém o username reservado; excluí-la permanentemente libera-o para reutilização.
 - O modelo contém `id`, `name` opcional, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
 - O telefone de perfil é aceito em formato brasileiro E.164 e armazenado com `+`. Usuário edita o próprio telefone; Administrador também pode editar telefone de outras contas. O telefone não é único. No perfil próprio, a API aceita os dígitos brasileiros locais (DDD + número) ou o formato E.164 em dígitos.
 - Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Administradores e Professores atualizam os próprios campos; Administradores também podem atualizar esses campos em outras contas. O username do Superusuário permanece imutável.
@@ -42,8 +42,10 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Senhas nunca são armazenadas em texto claro; são armazenadas com hash Argon2.
 - O login usa formulário OAuth2 Password e emite JWT Bearer com validade de 15 minutos vinculado a uma sessão persistida, renovável por cookie HttpOnly por até 24 horas. O logout revoga a sessão atual.
 - As rotas de gerenciamento de usuários exigem token válido de Administrador; consulta e edição do perfil próprio requerem autenticação. A edição de perfil e a troca de senha ficam disponíveis na interface depois da definição da senha inicial.
-- A API oferece criação, listagem, consulta por ID, atualização parcial, exclusão lógica e reativação de usuários. A listagem contém somente contas ativas; a consulta por ID também retorna contas desativadas.
-- Exclusão e reativação são operações administrativas idempotentes. O Superusuário e a própria conta do administrador autenticado não podem ser excluídos; a conta excluída não libera o username para reutilização.
+- A API oferece criação, listagem, consulta por ID, atualização parcial, desativação, reativação e exclusão permanente de usuários. A listagem contém somente contas ativas, a consulta por ID também retorna contas desativadas, e `include_deleted=true` inclui ambas.
+- `DELETE /api/v1/accounts/users/{user_id}` desativa a conta; `POST /api/v1/accounts/users/{user_id}/reactivate` a reativa; `DELETE /api/v1/accounts/users/{user_id}/permanent` a exclui permanentemente e retorna `204`.
+- Desativação e reativação são operações administrativas reversíveis. A exclusão permanente remove a conta, suas sessões e atribuições de Curso, mas preserva Cursos e registros acadêmicos; não pode ser desfeita.
+- O Superusuário e a própria conta do Administrador autenticado não podem ser desativados nem excluídos. A exclusão permanente está disponível para qualquer outra conta.
 - Respostas públicas de usuário contêm `id`, `name`, `username`, tipo, telefone, atribuições de curso, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.
 - Contas desativadas não podem autenticar nem usar tokens emitidos anteriormente. A reativação restaura o acesso sem alterar a identidade da conta.
 - O token de acesso expira após 15 minutos. A sessão também expira após 30 minutos sem chamada autenticada bem-sucedida a uma operação do produto, com limite absoluto de 24 horas. Digitação local, refresh automático e chamadas em segundo plano não contam como atividade.

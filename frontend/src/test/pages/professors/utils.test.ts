@@ -14,6 +14,7 @@ describe('professor utilities', () => {
     display_name: 'Professora',
     whatsapp_number: '+5531999990000',
     is_active: true,
+    course_ids: [],
   }
 
   it('prepares the account status update payload', () => {

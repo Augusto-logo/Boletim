@@ -21,6 +21,7 @@ describe('professors services', () => {
         role: 'professor',
         phone_number: '+5531999990000',
         is_deleted: false,
+        course_ids: [2],
       },
       {
         id: 2,
@@ -29,6 +30,7 @@ describe('professors services', () => {
         role: 'professor',
         phone_number: null,
         is_deleted: true,
+        course_ids: [],
       },
       {
         id: 3,
@@ -37,6 +39,7 @@ describe('professors services', () => {
         role: 'administrator',
         phone_number: null,
         is_deleted: false,
+        course_ids: [],
       },
     ]
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: accounts })
@@ -48,6 +51,7 @@ describe('professors services', () => {
         display_name: 'Professora',
         whatsapp_number: '(31) 9 9999-0000',
         is_active: true,
+        course_ids: [2],
       },
       {
         id: 2,
@@ -55,6 +59,7 @@ describe('professors services', () => {
         display_name: '',
         whatsapp_number: '',
         is_active: false,
+        course_ids: [],
       },
     ] satisfies Professor[])
     expect(get).toHaveBeenCalledWith('/accounts/users?include_deleted=true')

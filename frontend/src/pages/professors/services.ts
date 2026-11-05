@@ -1,6 +1,12 @@
 import { api } from '@api/client'
 import { formatBrazilPhone, nationalPhoneDigits } from '@utils/phoneUtils'
-import type { Professor, ProfessorDraft, ProfessorUpdatePayload } from './types'
+import type {
+  Professor,
+  ProfessorCourse,
+  ProfessorDraft,
+  ProfessorEditPayload,
+  ProfessorUpdatePayload,
+} from './types'
 
 type AccountResponse = {
   id: number
@@ -9,6 +15,7 @@ type AccountResponse = {
   role: string
   phone_number: string | null
   is_deleted: boolean
+  course_ids: number[]
 }
 
 export async function getProfessors(): Promise<Professor[]> {
@@ -23,7 +30,13 @@ export async function getProfessors(): Promise<Professor[]> {
       display_name: account.name ?? '',
       whatsapp_number: formatBrazilPhone(account.phone_number ?? ''),
       is_active: !account.is_deleted,
+      course_ids: account.course_ids,
     }))
+}
+
+export async function getCourses(): Promise<ProfessorCourse[]> {
+  const { data } = await api.get<ProfessorCourse[]>('/courses')
+  return data
 }
 
 export async function createProfessor(draft: ProfessorDraft): Promise<void> {
@@ -47,6 +60,23 @@ export async function updateProfessor(
   } else {
     await api.delete(`/accounts/users/${professorId}`)
   }
+}
+
+export async function updateProfessorDetails(
+  professorId: number,
+  payload: ProfessorEditPayload,
+): Promise<void> {
+  await api.patch(`/accounts/users/${professorId}`, {
+    name: payload.display_name.trim(),
+    username: payload.username.trim(),
+    course_ids: payload.course_ids,
+  })
+}
+
+export async function permanentlyDeleteProfessor(
+  professorId: number,
+): Promise<void> {
+  await api.delete(`/accounts/users/${professorId}/permanent`)
 }
 
 export async function resetProfessorPassword(

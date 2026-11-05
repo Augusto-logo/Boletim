@@ -46,11 +46,12 @@ from accounts.services import (
     clear_login_throttle,
     create_auth_session,
     create_user,
-    delete_user,
+    deactivate_user,
     get_user,
     list_users,
     login_throttle_key,
     login_throttle_remaining_seconds,
+    permanently_delete_user,
     reactivate_user,
     record_failed_login,
     revoke_auth_session,
@@ -320,15 +321,36 @@ async def update_account(
 
 
 @users_router.delete("/{user_id}", response_model=UserResponse)
-async def delete_account(
+async def deactivate_account(
     user_id: int,
     session: SessionDependency,
     administrator: Annotated[User, Depends(require_administrator)],
 ) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        user = await delete_user(session, user, administrator)
+        user = await deactivate_user(session, user, administrator)
         return await user_response(session, user)
+    except UserNotFound as error:
+        raise HTTPException(
+            status_code=404, detail="Usuário não encontrado."
+        ) from error
+    except UserDeletionForbidden as error:
+        raise HTTPException(
+            status_code=409,
+            detail="O Superusuário e o Administrador atual não podem ser desativados.",
+        ) from error
+
+
+@users_router.delete("/{user_id}/permanent", status_code=status.HTTP_204_NO_CONTENT)
+async def permanently_delete_account(
+    user_id: int,
+    session: SessionDependency,
+    administrator: Annotated[User, Depends(require_administrator)],
+) -> Response:
+    try:
+        user = await get_user(session, user_id)
+        await permanently_delete_user(session, user, administrator)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except UserNotFound as error:
         raise HTTPException(
             status_code=404, detail="Usuário não encontrado."
