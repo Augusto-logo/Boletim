@@ -20,7 +20,9 @@ make up
 make health
 ```
 
-`make generate_env` copia `.env.example` para `.env` e não sobrescreve um `.env` existente. Gere uma chave JWT aleatória, por exemplo com `openssl rand -hex 32`, e coloque o resultado em `JWT_SECRET_KEY` no `.env`. O Compose recusa iniciar sem esse valor; não use uma chave previsível ou compartilhada.
+`make generate_env` copia `.env.example` para `.env` e não sobrescreve um `.env` existente.
+Gere uma chave JWT aleatória, por exemplo com `openssl rand -hex 32`, e coloque o resultado em `JWT_SECRET_KEY` no `.env`.
+O Compose recusa iniciar sem esse valor; não use uma chave previsível ou compartilhada.
 
 `make test` executa os testes de fumaça do backend e os testes do frontend. `make check` executa as verificações disponíveis.
 

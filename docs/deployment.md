@@ -10,4 +10,4 @@ O Compose de desenvolvimento executa PostgreSQL, backend FastAPI, frontend React
 
 Para iniciar o ambiente, configurar o `.env` e usar os comandos descritos em [development-environment.md](development-environment.md). Migrações e criação da conta Superusuária são operações manuais descritas em [database-migrations.md](database-migrations.md).
 
-O ambiente de desenvolvimento usa HTTP. Não encaminhe sua porta para a Internet nem use esse ambiente para dados reais ou sensíveis.
+O ambiente de desenvolvimento usa HTTP.

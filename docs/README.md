@@ -1,8 +1,6 @@
 # Documentação do sistema de boletins
 
-## Estado atual
-
-O backend contém a aplicação FastAPI, persistência PostgreSQL, contas e perfil, catálogo e atribuições de cursos, processamento de boletins em lote, autorização por curso e integração WhatsApp via Neonize. Exclusão de curso remove dependências e arquivos com resumo de resultados.
+Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Professores, importação de boletins em lote e envio individual de PDFs aos Responsáveis por WhatsApp. O backend é FastAPI com persistência PostgreSQL; o frontend é React/Vite.
 
 ## Documentos
 

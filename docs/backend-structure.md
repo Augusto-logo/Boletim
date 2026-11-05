@@ -57,7 +57,7 @@ HTTP -> endpoint -> service -> ORM / integration
 4. Operações bloqueantes não devem executar no event loop.
 5. Transações devem ficar no service que coordena a operação atômica.
 
-## Aplicação inicial
+## Aplicação
 
 - FastAPI é servida como aplicação ASGI por um único processo/worker.
 - Swagger UI fica em `/api/docs`; o documento OpenAPI fica em `/api/openapi`.

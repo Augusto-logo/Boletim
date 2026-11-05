@@ -2,9 +2,7 @@
 
 ## Biblioteca
 
-Usar **pypdf** no MVP para ler metadados/texto, contar páginas e separar páginas em PDFs individuais. Não usar OCR inicialmente. Se um PDF tiver apenas imagens e não oferecer camada de texto suficiente, rejeitar a importação com indicação de que OCR não faz parte da primeira versão.
-
-O grifo das notas nos PDFs será implementado. A implementação precisa definir as regras acadêmicas, identificar as áreas/notas no documento e validar a aparência nos leitores de PDF usados pela instituição.
+O projeto usa `pypdf` para processar PDFs, ler metadados, extrair texto, contar páginas e separar páginas em PDFs individuais. A biblioteca não faz OCR; PDFs sem camada de texto suficiente são rejeitados na importação.
 
 Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), [merge/split e append de páginas](https://pypdf.readthedocs.io/en/stable/user/merging-pdfs.html), [anotações](https://pypdf.readthedocs.io/en/stable/user/adding-pdf-annotations.html).
 
@@ -14,15 +12,13 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 - Duas páginas consecutivas por aluno.
 - Um único curso, turma e período por arquivo de entrada.
 - Dados acadêmicos são extraídos da primeira dupla e da última dupla para comparação.
-- A primeira página da última dupla corresponde ao índice `page_count - 2` quando se usa indexação iniciada em zero; a página final é complementar.
-- Nome de cada aluno é extraído de cada dupla enquanto ela é separada.
-- Período anual tem um ano e um de três períodos (1, 2, 3).
-- Matrícula é ignorada no domínio e nos nomes de arquivos.
+- Nome de cada aluno é extraído de cada dupla de página enquanto ela é separada.
+- É extraido o período anual no formato `YYYY` e um de três períodos (1, 2, 3).
 
 ## Algoritmo conceitual
 
 1. Validar formato, limites configuráveis e contagem de páginas par.
-2. Abrir o documento com pypdf e extrair texto necessário da primeira e da penúltima páginas, além de conferir a segunda/última como parte das duplas.
+2. Abrir o documento com pypdf e extrair texto necessário da primeira e da penúltima página para identificar curso, turma e período do lote.
 3. Extrair curso/turma/período e comparar as referências de início e fim.
 4. Em caso de divergência: informar administrador de que o PDF contém dados de alunos/turmas incompatíveis; não persistir metadados nem PDFs individuais.
 5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
@@ -60,7 +56,7 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 - Professores autenticados podem listar boletins somente dos cursos atribuídos.
 - A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
-## Implementação mantida: grifo de notas
+## Implementação futura: grifo de notas
 
 O grifo será implementado após definir as regras acadêmicas e como localizar as notas no layout. pypdf suporta highlight annotation e rectangle annotation, mas ambas dependem de coordenadas conhecidas; localizar uma célula de tabela automaticamente exige entender o layout e pode demandar outra ferramenta. A implementação deve:
 

@@ -4,7 +4,7 @@
 
 O projeto é executado manualmente no ambiente de desenvolvimento documentado em [development-environment.md](development-environment.md). Implantação e operação de produção não serão implementadas neste momento.
 
-O ambiente atual usa HTTP e não deve ser exposto à Internet nem usado com dados reais ou sensíveis. O healthcheck `/api/v1/health` confirma somente que a aplicação responde; não atesta disponibilidade do banco ou do WhatsApp.
+O ambiente atual usa HTTP e não deve ser exposto à Internet nem usado com dados reais ou sensíveis.
 
 ## Autenticação
 

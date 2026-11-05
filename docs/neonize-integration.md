@@ -4,9 +4,9 @@
 
 Neonize é usado pelo backend para parear e enviar mensagens da conta institucional. O protocolo é não oficial e pode mudar ou sofrer restrições do WhatsApp.
 
-## Proposta
+## Intregração
 
-A integração fica encapsulada em `backend/src/integrations/neonize/`; `backend/src/whatsapp/services.py` coordena o uso e endpoints não conhecem detalhes do cliente. A sessão SQLite e os metadados de telefone ficam no diretório persistente `WHATSAPP_SESSION_DIR` (padrão `/data/whatsapp`). Execute uma única instância de backend para esta conta.
+A integração fica encapsulada em `backend/src/integrations/neonize/`; `backend/src/whatsapp/services.py` coordena o uso e endpoints não conhecem detalhes do cliente. A sessão SQLite e os metadados de telefone ficam no diretório persistente `WHATSAPP_SESSION_DIR` (padrão `/data/whatsapp`). Além disso, o Neonize execute uma única instância por conta institucional.
 
 Fontes para avaliação: [repositório Neonize](https://github.com/krypton-byte/neonize), documentação de [autenticação](https://github.com/krypton-byte/neonize/blob/master/docs/getting-started/authentication.md), [sessões](https://github.com/krypton-byte/neonize/blob/master/docs/core-concepts/sessions-and-storage.md), [mensagens](https://github.com/krypton-byte/neonize/blob/master/docs/guides/sending-messages.md) e [mídia](https://github.com/krypton-byte/neonize/blob/master/docs/guides/media-handling.md).
 
