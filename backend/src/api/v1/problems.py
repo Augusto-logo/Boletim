@@ -128,6 +128,7 @@ async def http_exception_handler(
         413: "Conteúdo muito grande",
         415: "Formato não suportado",
         422: "Dados inválidos",
+        429: "Tentativas limitadas",
         500: "Erro interno",
         502: "Falha em serviço externo",
         503: "Serviço indisponível",

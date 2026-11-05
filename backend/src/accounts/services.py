@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
+from math import ceil
 from typing import Any, cast
 
 from sqlalchemy import and_, delete, func, or_, select, text, update
@@ -360,10 +361,10 @@ def login_throttle_key(username: str, client_ip: str) -> str:
     ).hexdigest()
 
 
-async def login_is_throttled(
+async def login_throttle_remaining_seconds(
     session: AsyncSession, key_hash: str, now: datetime | None = None
-) -> bool:
-    """Check and clean the temporary block for one username/IP pair."""
+) -> int:
+    """Return the remaining lockout time for one username/IP pair."""
     current = now or datetime.now(UTC)
     expired_window = and_(
         AuthLoginThrottle.blocked_until.is_(None),
@@ -383,11 +384,10 @@ async def login_is_throttled(
         .where(AuthLoginThrottle.key_hash == key_hash)
         .with_for_update()
     )
-    return bool(
-        throttle is not None
-        and throttle.blocked_until is not None
-        and _as_utc(throttle.blocked_until) > current
-    )
+    if throttle is None or throttle.blocked_until is None:
+        return 0
+    remaining = (_as_utc(throttle.blocked_until) - current).total_seconds()
+    return max(0, ceil(remaining))
 
 
 async def record_failed_login(

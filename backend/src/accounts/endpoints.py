@@ -49,8 +49,8 @@ from accounts.services import (
     delete_user,
     get_user,
     list_users,
-    login_is_throttled,
     login_throttle_key,
+    login_throttle_remaining_seconds,
     reactivate_user,
     record_failed_login,
     revoke_auth_session,
@@ -146,16 +146,16 @@ async def login(
 ) -> TokenResponse:
     require_same_origin(request)
     key_hash = login_throttle_key(form_data.username, _client_ip(request))
-    if await login_is_throttled(session, key_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuário ou senha inválidos.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    remaining_seconds = await login_throttle_remaining_seconds(session, key_hash)
+    if remaining_seconds:
+        raise _login_throttled_exception(remaining_seconds)
     try:
         user = await authenticate(session, form_data.username, form_data.password)
     except InvalidCredentials as error:
         await record_failed_login(session, key_hash)
+        remaining_seconds = await login_throttle_remaining_seconds(session, key_hash)
+        if remaining_seconds:
+            raise _login_throttled_exception(remaining_seconds) from error
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário ou senha inválidos.",
@@ -176,6 +176,19 @@ async def login(
     )
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(access_token=create_access_token(user.id, auth_session.id))
+
+
+def _login_throttled_exception(remaining_seconds: int) -> HTTPException:
+    remaining_minutes = max(1, (remaining_seconds + 59) // 60)
+    minute_label = "minuto" if remaining_minutes == 1 else "minutos"
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=(
+            "Limite de tentativas atingido. Aguarde "
+            f"{remaining_minutes} {minute_label} antes de tentar novamente."
+        ),
+        headers={"Retry-After": str(remaining_seconds)},
+    )
 
 
 def _client_ip(request: Request) -> str:
