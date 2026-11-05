@@ -24,7 +24,8 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Usa somente as funções necessárias à própria conta e ao fluxo de consulta/envio.
 - Consulta e solicita operações somente sobre boletins disponibilizados e não arquivados dos cursos atribuídos.
 - Pode existir sem cursos atribuídos, caso em que não tem boletins para consultar ou enviar.
-- Não cria contas, não altera dados de perfil definidos pela administração e não altera sua credencial após a troca inicial.
+- Depois de definir a senha inicial, pode editar o próprio nome, username e telefone e trocar a própria senha pela tela “Meu perfil”.
+- Não cria contas nem altera configurações institucionais, como o período letivo corrente.
 
 ## Identidade e perfis
 
@@ -32,7 +33,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas.
 - O modelo contém `id`, `name` opcional, `username`, hash de senha, tipo (`administrator` ou `professor`), telefone WhatsApp opcional, indicador `is_super_user` e estado de exclusão lógica `is_deleted`.
 - O telefone de perfil é aceito em formato brasileiro E.164 e armazenado com `+`. Usuário edita o próprio telefone; Administrador também pode editar telefone de outras contas. O telefone não é único. No perfil próprio, a API aceita os dígitos brasileiros locais (DDD + número) ou o formato E.164 em dígitos.
-- Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Usuários atualizam seus próprios campos; Administradores também podem atualizar esses campos em outras contas. O username do Superusuário permanece imutável.
+- Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Administradores e Professores atualizam os próprios campos; Administradores também podem atualizar esses campos em outras contas. O username do Superusuário permanece imutável.
 - A senha nunca é retornada pela API. A definição da senha inicial permanece disponível para contas pendentes; a troca da senha própria exige senha atual, exceto na definição inicial, e exige ao menos 9 caracteres. A troca não revoga as sessões existentes.
 - Atribuições Professor–Curso pertencem ao módulo `accounts` e usam IDs de Curso; o catálogo canônico pertence ao módulo `courses`.
 
@@ -40,7 +41,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 
 - Senhas nunca são armazenadas em texto claro; são armazenadas com hash Argon2.
 - O login usa formulário OAuth2 Password e emite JWT Bearer com validade de 15 minutos. Não há sessões persistidas, refresh token, logout ou revogação antecipada nesta etapa.
-- As rotas de gerenciamento de usuários exigem token válido de Administrador; o perfil próprio requer autenticação.
+- As rotas de gerenciamento de usuários exigem token válido de Administrador; consulta e edição do perfil próprio requerem autenticação. A edição de perfil e a troca de senha ficam disponíveis na interface depois da definição da senha inicial.
 - A API oferece criação, listagem, consulta por ID, atualização parcial, exclusão lógica e reativação de usuários. A listagem contém somente contas ativas; a consulta por ID também retorna contas desativadas.
 - Exclusão e reativação são operações administrativas idempotentes. O Superusuário e a própria conta do administrador autenticado não podem ser excluídos; a conta excluída não libera o username para reutilização.
 - Respostas públicas de usuário contêm `id`, `name`, `username`, tipo, telefone, atribuições de curso, `is_super_user` e `is_deleted`; nunca incluem senha ou hash.

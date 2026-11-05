@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { errorMessage } from '@utils/errors'
+import { CourseManagementDialog } from './CourseManagementDialog'
 import { ReportCardBatchesTable } from './reportCardBatchesTable'
 import { ReportCardBatchUpload } from './reportCardBatchUpload'
-import { CourseManagementDialog } from './CourseManagementDialog'
 import { deleteReportCardBatch, getReportCardBatches } from './services'
 import type { ReportCardBatch } from './types'
 
@@ -18,6 +18,18 @@ export function ReportCardsPage() {
   const [actionError, setActionError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [showCourseManager, setShowCourseManager] = useState(false)
+  const [batchToDelete, setBatchToDelete] = useState<ReportCardBatch | null>(
+    null,
+  )
+  const [deletingBatch, setDeletingBatch] = useState(false)
+  const deleteBatchDialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = deleteBatchDialogRef.current
+    if (!dialog) return
+    if (batchToDelete && !dialog.open) dialog.showModal()
+    else if (!batchToDelete && dialog.open) dialog.close()
+  }, [batchToDelete])
 
   const loadBatches = useCallback(async () => {
     setBatchSummaryReady(false)
@@ -50,17 +62,10 @@ export function ReportCardsPage() {
     void loadBatches()
   }
 
-  async function batchDeleted(batch: ReportCardBatch) {
-    const confirmed = window.confirm(
-      `Excluir o lote de boletins?\n\n` +
-        `Curso: ${batch.course}\n` +
-        `Turma: ${batch.class_name}\n` +
-        `Período letivo: ${batch.academic_year} / ${batch.academic_term}\n` +
-        `Boletins: ${batch.report_count}\n\n` +
-        'Todos os boletins individuais e PDFs associados serão excluídos permanentemente.',
-    )
-    if (!confirmed) return
-
+  async function confirmBatchDeletion() {
+    const batch = batchToDelete
+    if (!batch || deletingBatch) return
+    setDeletingBatch(true)
     setActionError('')
     setSuccessMessage('')
     try {
@@ -90,6 +95,9 @@ export function ReportCardsPage() {
       setActionError(
         errorMessage(failure, 'Não foi possível excluir o lote de boletins.'),
       )
+    } finally {
+      setDeletingBatch(false)
+      setBatchToDelete(null)
     }
   }
 
@@ -150,8 +158,78 @@ export function ReportCardsPage() {
         batches={batches}
         loading={loading}
         loadFailed={Boolean(loadError)}
-        onDeleteBatch={(batch) => void batchDeleted(batch)}
+        onDeleteBatch={setBatchToDelete}
       />
+      <dialog
+        ref={deleteBatchDialogRef}
+        aria-labelledby="delete-batch-title"
+        aria-describedby="delete-batch-description"
+        onCancel={(event) => {
+          event.preventDefault()
+          if (!deletingBatch) setBatchToDelete(null)
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !deletingBatch) {
+            setBatchToDelete(null)
+          }
+        }}
+        className="border-boletim-border bg-boletim-surface backdrop:bg-boletim-text/45 m-auto w-[min(440px,calc(100vw-2rem))] rounded-[11px] border p-0 shadow-xl"
+      >
+        <section className="p-[25px] max-[620px]:p-[18px]">
+          <h2 id="delete-batch-title" className="mt-0">
+            Excluir lote de boletins?
+          </h2>
+          {batchToDelete && (
+            <p
+              id="delete-batch-description"
+              className="text-boletim-muted text-sm"
+            >
+              Curso:{' '}
+              <strong className="text-boletim-text">
+                {batchToDelete.course}
+              </strong>
+              <br />
+              Turma:{' '}
+              <strong className="text-boletim-text">
+                {batchToDelete.class_name}
+              </strong>
+              <br />
+              Período letivo:{' '}
+              <strong className="text-boletim-text">
+                {batchToDelete.academic_year} / {batchToDelete.academic_term}
+              </strong>
+              <br />
+              Boletins individuais:{' '}
+              <strong className="text-boletim-text">
+                {batchToDelete.report_count}
+              </strong>
+              <br />
+              <br />
+              Todos os boletins individuais e PDFs associados serão excluídos
+              permanentemente.
+            </p>
+          )}
+          <div className="mt-6 flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={deletingBatch}
+              onClick={() => setBatchToDelete(null)}
+              className="hover:bg-boletim-background hover:text-boletim-navy transition-colors"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={deletingBatch}
+              onClick={() => void confirmBatchDeletion()}
+              className="bg-boletim-error hover:bg-[#9f2f2f]"
+            >
+              {deletingBatch ? 'Excluindo…' : 'Excluir lote'}
+            </Button>
+          </div>
+        </section>
+      </dialog>
     </div>
   )
 }

@@ -248,7 +248,7 @@ export function CourseManagementDialog({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="transition-colors hover:bg-boletim-background hover:text-boletim-navy"
+            className="hover:bg-boletim-background hover:text-boletim-navy transition-colors"
           >
             Fechar
           </Button>
@@ -289,7 +289,10 @@ export function CourseManagementDialog({
               </span>
             )}
           </label>
-          <Button disabled={busy}>
+          <Button
+            disabled={busy}
+            className="hover:bg-boletim-navy-dark cursor-pointer transition-colors"
+          >
             <Plus size={16} /> Cadastrar
           </Button>
         </form>
@@ -410,31 +413,57 @@ export function CourseManagementDialog({
         className="border-boletim-border bg-boletim-surface backdrop:bg-boletim-text/45 m-auto w-[min(440px,calc(100vw-2rem))] rounded-[11px] border p-0 shadow-xl"
       >
         <section className="p-[25px] max-[620px]:p-[18px]">
-          <h2 id="delete-course-title" className="mt-0">Excluir Curso?</h2>
-          {courseToDelete && (() => {
-            const relatedBatches = batches.filter(
-              (batch) => batch.course === courseToDelete.name,
-            )
-            const reportCount = relatedBatches.reduce(
-              (total, batch) => total + batch.report_count,
-              0,
-            )
-            const impact = batchSummaryReady
-              ? `Esta ação também excluirá ${relatedBatches.length} lotes, ${reportCount} boletins individuais, os PDFs associados e os vínculos com Professores.`
-              : 'Esta ação também excluirá todos os lotes, boletins individuais, PDFs associados e vínculos com Professores. Não foi possível carregar a contagem atual.'
-            return (
-              <p id="delete-course-description" className="text-boletim-muted text-sm">
-                Tem certeza de que deseja excluir o Curso <strong className="text-boletim-text">{courseToDelete.name}</strong>? {impact} Esta ação é permanente.
-              </p>
-            )
-          })()}
+          <h2 id="delete-course-title" className="mt-0">
+            Excluir Curso?
+          </h2>
+          {courseToDelete &&
+            (() => {
+              const relatedBatches = batches.filter(
+                (batch) => batch.course === courseToDelete.name,
+              )
+              const reportCount = relatedBatches.reduce(
+                (total, batch) => total + batch.report_count,
+                0,
+              )
+              return (
+                <p
+                  id="delete-course-description"
+                  className="text-boletim-muted text-sm"
+                >
+                  Tem certeza de que deseja excluir o Curso{' '}
+                  <strong className="text-boletim-text">
+                    {courseToDelete.name}
+                  </strong>
+                  ? Esta ação também excluirá{' '}
+                  {batchSummaryReady ? (
+                    <>
+                      <strong className="text-boletim-text">
+                        {quantity(relatedBatches.length, 'lote', 'lotes')}
+                      </strong>{' '}
+                      e{' '}
+                      <strong className="text-boletim-text">
+                        {quantity(
+                          reportCount,
+                          'boletim individual',
+                          'boletins individuais',
+                        )}
+                      </strong>
+                    </>
+                  ) : (
+                    'todos os lotes e boletins individuais; não foi possível carregar a contagem atual'
+                  )}
+                  , os PDFs associados e os vínculos com Professores. Esta ação
+                  é permanente.
+                </p>
+              )
+            })()}
           <div className="mt-6 flex justify-end gap-2">
             <Button
               variant="secondary"
               type="button"
               disabled={busy}
               onClick={() => setCourseToDelete(null)}
-              className="transition-colors hover:bg-boletim-background hover:text-boletim-navy"
+              className="hover:bg-boletim-background hover:text-boletim-navy cursor-pointer transition-colors"
             >
               Cancelar
             </Button>
@@ -442,7 +471,7 @@ export function CourseManagementDialog({
               type="button"
               disabled={busy}
               onClick={() => void confirmRemove()}
-              className="bg-boletim-error hover:bg-boletim-error"
+              className="bg-boletim-error cursor-pointer transition-colors hover:bg-[#9f2f2f]"
             >
               {busy ? 'Excluindo…' : 'Excluir Curso'}
             </Button>

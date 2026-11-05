@@ -17,8 +17,9 @@ Este documento registra os fluxos arquiteturais em alto nível. Contratos comple
 
 ### Professor
 
-- Autentica com conta criada pelo Administrador. A troca obrigatória da senha inicial está adiada.
-- Não acessa operações administrativas; pode editar os campos permitidos do próprio perfil. Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
+- Autentica com conta criada pelo Administrador e define a senha inicial antes de acessar as demais páginas.
+- Não acessa operações administrativas; depois da senha inicial, pode editar nome, username, telefone e senha próprios em “Meu perfil”. O perfil não exibe a configuração do período letivo corrente.
+- Seu fluxo principal de envio fica numa página própria; tarefas rápidas podem usar modais.
 - Consulta somente boletins dos cursos atribuídos ao seu perfil; essa autorização também é verificada no envio.
 - Abre o formulário pelo cartão no painel e seleciona curso, turma e aluno nos controles dependentes do período corrente.
 - Pode enviar para o número de WhatsApp do próprio perfil ou informar o DDD e o número local do Responsável.

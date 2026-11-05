@@ -57,7 +57,7 @@ export default function App() {
         <Route
           path="/profile"
           element={
-            user?.role === 'administrator' && !user.must_change_password ? (
+            user && !user.must_change_password ? (
               <ProfilePage />
             ) : user?.must_change_password ? (
               <Navigate to="/set-password" replace />

@@ -1,7 +1,18 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
-import { CheckCircle2, LoaderCircle, Save, ShieldCheck } from 'lucide-react'
+import {
+  CalendarDays,
+  CheckCircle2,
+  LoaderCircle,
+  Save,
+  ShieldCheck,
+} from 'lucide-react'
 
 import { useAuth } from '@/auth/AuthContext'
+import {
+  getCurrentAcademicPeriod,
+  updateCurrentAcademicPeriod,
+  type AcademicPeriod,
+} from '@api/academicPeriod'
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { FieldError } from '@components/FieldError'
@@ -58,6 +69,16 @@ export function ProfilePage() {
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [profileSubmitted, setProfileSubmitted] = useState(false)
   const [passwordSubmitted, setPasswordSubmitted] = useState(false)
+  const [currentPeriod, setCurrentPeriod] = useState<AcademicPeriod | null>(
+    null,
+  )
+  const [periodYear, setPeriodYear] = useState('')
+  const [periodTerm, setPeriodTerm] = useState('1')
+  const [periodLoading, setPeriodLoading] = useState(true)
+  const [periodBusy, setPeriodBusy] = useState(false)
+  const [periodMessage, setPeriodMessage] = useState('')
+  const [periodError, setPeriodError] = useState('')
+  const [periodLoadError, setPeriodLoadError] = useState('')
 
   useEffect(() => {
     getProfile()
@@ -71,6 +92,24 @@ export function ProfilePage() {
       )
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    if (user?.role !== 'administrator') {
+      setPeriodLoading(false)
+      return
+    }
+
+    getCurrentAcademicPeriod()
+      .then((period) => {
+        setCurrentPeriod(period)
+        setPeriodYear(period ? String(period.academic_year) : '')
+        setPeriodTerm(period ? String(period.academic_term) : '1')
+      })
+      .catch(() =>
+        setPeriodLoadError('Não foi possível carregar o período letivo.'),
+      )
+      .finally(() => setPeriodLoading(false))
+  }, [user?.role])
 
   const phoneError = validateBrazilPhone(profile.phone_number)
   const usernameReadOnly = Boolean(user?.is_super_user)
@@ -221,6 +260,37 @@ export function ProfilePage() {
     }
   }
 
+  async function submitCurrentPeriod(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (periodBusy) return
+    const year = Number(periodYear)
+    const term = Number(periodTerm)
+    if (!Number.isInteger(year) || year <= 0 || ![1, 2, 3].includes(term)) {
+      setPeriodError('Informe um ano válido e um período entre 1 e 3.')
+      setPeriodMessage('')
+      return
+    }
+    setPeriodBusy(true)
+    setPeriodError('')
+    setPeriodMessage('')
+    try {
+      const saved = await updateCurrentAcademicPeriod({
+        academic_year: year,
+        academic_term: term,
+      })
+      setCurrentPeriod(saved)
+      setPeriodYear(String(saved.academic_year))
+      setPeriodTerm(String(saved.academic_term))
+      setPeriodMessage('Período letivo corrente atualizado com sucesso.')
+    } catch (failure) {
+      setPeriodError(
+        errorMessage(failure, 'Não foi possível salvar o período letivo.'),
+      )
+    } finally {
+      setPeriodBusy(false)
+    }
+  }
+
   function fieldClass(field: ProfileField | string) {
     const errorField = field === 'display_name' ? 'name' : field
     const hasError =
@@ -237,7 +307,7 @@ export function ProfilePage() {
             CONFIGURAÇÕES
           </span>
           <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
-            Perfil institucional
+            Meu perfil
           </h1>
           <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
             Informações da conta e do número associado ao usuário.
@@ -359,6 +429,86 @@ export function ProfilePage() {
           </form>
         )}
       </section>
+
+      {user?.role === 'administrator' && (
+        <section className="border-boletim-border mt-5 rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
+          <div className="mb-2 flex items-center gap-2">
+            <CalendarDays className="text-boletim-teal" size={18} />
+            <h2 className="text-boletim-navy m-0 text-sm font-bold">
+              Período letivo corrente
+            </h2>
+          </div>
+          <p className="text-boletim-muted mb-5 text-xs/5">
+            Esta configuração global define o ano e o período usados como padrão
+            nas consultas.
+            {currentPeriod &&
+              ` Atual: ${currentPeriod.academic_year} / ${currentPeriod.academic_term}.`}
+          </p>
+          {periodLoadError && (
+            <FeedbackMessage className="mb-4" variant="error">
+              {periodLoadError}
+            </FeedbackMessage>
+          )}
+          {periodMessage && (
+            <FeedbackMessage className="mb-4" variant="success">
+              {periodMessage}
+            </FeedbackMessage>
+          )}
+          {periodError && (
+            <FeedbackMessage className="mb-4" variant="error">
+              {periodError}
+            </FeedbackMessage>
+          )}
+          {periodLoading ? (
+            <div
+              className="text-boletim-muted flex items-center gap-2 py-3 text-sm"
+              role="status"
+            >
+              <LoaderCircle className="animate-spin" size={17} /> Carregando
+              período…
+            </div>
+          ) : (
+            <form
+              className="flex flex-wrap items-end gap-4"
+              onSubmit={submitCurrentPeriod}
+            >
+              <label className="flex min-w-36 flex-col gap-[7px] text-xs font-semibold text-[#465768]">
+                Ano letivo
+                <TextInput
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={periodYear}
+                  onChange={(event) => setPeriodYear(event.target.value)}
+                  disabled={periodBusy || Boolean(periodLoadError)}
+                  required
+                />
+              </label>
+              <label className="flex min-w-36 flex-col gap-[7px] text-xs font-semibold text-[#465768]">
+                Período
+                <select
+                  className="border-boletim-border bg-boletim-surface text-boletim-text h-10 rounded-md border px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+                  value={periodTerm}
+                  onChange={(event) => setPeriodTerm(event.target.value)}
+                  disabled={periodBusy || Boolean(periodLoadError)}
+                >
+                  <option value="1">1º período</option>
+                  <option value="2">2º período</option>
+                  <option value="3">3º período</option>
+                </select>
+              </label>
+              <Button disabled={periodBusy || Boolean(periodLoadError)}>
+                {periodBusy ? (
+                  <LoaderCircle className="animate-spin" size={16} />
+                ) : (
+                  <Save size={16} />
+                )}
+                {periodBusy ? 'Salvando…' : 'Salvar período'}
+              </Button>
+            </form>
+          )}
+        </section>
+      )}
 
       <section className="border-boletim-border mt-5 rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
         <div className="mb-5 flex items-center gap-2">

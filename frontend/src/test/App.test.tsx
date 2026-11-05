@@ -51,7 +51,6 @@ describe('App access routes', () => {
     expect(
       screen.getByText(/Sua senha inicial ainda não foi alterada/),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Conta de Administrador')).toBeInTheDocument()
   })
 
   it('keeps administrative pages behind the initial-password change', () => {

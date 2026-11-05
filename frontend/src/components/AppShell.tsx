@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/auth/AuthContext'
+import { AcademicPeriodIndicator } from './AcademicPeriodIndicator'
 
 function sideLinkClass(isActive: boolean) {
   return `flex items-center gap-[11px] rounded-[7px] px-[13px] py-[11px] text-[13px] font-medium text-[#5e6b79] hover:bg-[#edf3f6] hover:text-[#18354c] max-[620px]:h-10 max-[620px]:w-10 max-[620px]:justify-center max-[620px]:p-0 max-[620px]:text-[0px] ${isActive ? 'bg-[#edf3f6] text-[#18354c]' : ''}`
@@ -27,7 +28,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-boletim-border sticky top-0 z-5 flex h-17 items-center justify-between border-b bg-white px-[34px] max-[620px]:h-15 max-[620px]:px-[17px]">
+      <header className="border-boletim-border sticky top-0 z-5 flex h-17 items-center justify-between border-b bg-white px-[34px] max-[620px]:h-15 max-[620px]:px-[17px] max-[380px]:px-[10px]">
         <NavLink
           className="text-boletim-navy flex items-center gap-[10px] text-lg font-bold tracking-[-0.4px]"
           to="/dashboard"
@@ -38,19 +39,11 @@ export function AppShell() {
           </span>
           <span>Boletim</span>
         </NavLink>
-        <div className="flex items-center gap-3 max-[620px]:gap-2">
-          <span className="text-[13px] font-semibold text-[#475768] max-[620px]:text-[11px]">
+        <div className="flex min-w-0 items-center gap-3 max-[620px]:gap-2">
+          <AcademicPeriodIndicator />
+          <span className="max-w-[22vw] truncate text-[13px] font-semibold text-[#475768] max-[620px]:max-w-[24vw] max-[620px]:text-[11px]">
             {user?.display_name || user?.username}
           </span>
-          {user?.role === 'administrator' && (
-            <span
-              aria-label="Conta de Administrador"
-              className="border-boletim-border flex items-center gap-2 rounded-[30px] border bg-white px-3 py-2 text-[11px] whitespace-nowrap text-[#536272] max-[620px]:gap-1.5 max-[620px]:px-2 max-[620px]:py-1.5 max-[620px]:text-[9px]"
-            >
-              <span className="size-[7px] rounded-full bg-[#39a778]" />
-              Conta Administrador
-            </span>
-          )}
           <button
             className="hover:text-boletim-navy cursor-pointer rounded-lg border-0 bg-transparent p-2 text-[#6e7b88] hover:bg-[#f0f4f6]"
             onClick={signOut}
@@ -88,12 +81,12 @@ export function AppShell() {
               <Files size={17} /> Boletins
             </NavLink>
           )}
-          {user?.role === 'administrator' && !user.must_change_password && (
+          {user && !user.must_change_password && (
             <NavLink
               to="/profile"
               className={({ isActive }) => sideLinkClass(isActive)}
             >
-              <UserRound size={17} /> Perfil institucional
+              <UserRound size={17} /> Meu perfil
             </NavLink>
           )}
         </aside>

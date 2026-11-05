@@ -10,7 +10,7 @@
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.
 - **Nome normalizado de curso**: forma usada para comparar nomes de curso, ignorando diferenças de caixa e espaços excedentes, sem inferir equivalência entre grafias diferentes.
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
-- **Período corrente**: ano e período letivo que o sistema considera padrão para consultas em que o usuário não especifica o período.
+- **Período corrente**: configuração global de ano e período letivo (1, 2 ou 3) usada como padrão em consultas sem período explícito; Administradores podem alterá-la, e todos os usuários autenticados podem consultá-la.
 - **Boletim em lote**: PDF padronizado que reúne os boletins de vários alunos de um curso, turma e período letivo.
 - **Boletim individual**: boletim de um aluno, correspondente a duas páginas do documento institucional, associado ao curso, turma e período letivo.
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
@@ -28,7 +28,7 @@
 - **Enviar para mim**: modalidade de Envio que usa o Número do usuário associado ao perfil autenticado como destinatário.
 - **Enviar para responsável**: modalidade de Envio que usa o telefone informado para aquela solicitação; o Responsável não precisa ter conta no sistema.
 - **DDD**: código brasileiro de área telefônica, informado separadamente do número local ao endereçar um Envio para responsável.
-- **Perfil da conta**: conjunto de nome de exibição, username e número do usuário associado à identidade autenticada; o nome e o username são obrigatórios e o número do usuário é opcional.
+- **Perfil da conta**: dados de nome de exibição e username obrigatórios e número do usuário opcional, associados à identidade autenticada; Administradores e Professores podem alterar os próprios dados, e Administradores podem alterar perfis de outros usuários.
 - **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
 - **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Pode durar até 24 horas; ao encerrar a sessão do navegador, uma sessão sem persistência não deve ser retomada. O encerramento explícito revoga apenas a sessão daquele navegador.
 - **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) a um único número WhatsApp escolhido para aquela solicitação.
