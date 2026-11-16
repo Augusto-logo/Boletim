@@ -24,7 +24,7 @@ export function LoginPage() {
     setBusy(true)
     try {
       const user = await login(username, password, rememberMe)
-      navigate(user.must_change_password ? '/set-password' : '/dashboard')
+      navigate(user.must_change_password ? '/definir-senha' : '/painel')
     } catch (failure) {
       setError(
         errorMessage(failure, 'Não foi possível entrar. Verifique seus dados.'),

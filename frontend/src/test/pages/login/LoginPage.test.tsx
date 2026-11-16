@@ -53,7 +53,7 @@ describe('LoginPage', () => {
     await waitFor(() =>
       expect(login).toHaveBeenCalledWith('admin', 'secret', false),
     )
-    expect(navigate).toHaveBeenCalledWith('/dashboard')
+    expect(navigate).toHaveBeenCalledWith('/painel')
   })
 
   it('requires the initial password before entering the application', async () => {
@@ -68,7 +68,7 @@ describe('LoginPage', () => {
     })
     fireEvent.click(fields.getByRole('button', { name: /entrar/i }))
 
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/set-password'))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/definir-senha'))
   })
 
   it('supports session duration and password visibility controls', async () => {

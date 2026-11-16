@@ -35,7 +35,7 @@ export function ProfessorDashboardPage() {
           <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
             Envie boletins individuais aos responsáveis.
           </p>
-          <Link className={cardLinkClass} to="/send-report-card">
+          <Link className={cardLinkClass} to="/enviar-boletins">
             Abrir formulário <ArrowUpRight size={15} />
           </Link>
         </article>

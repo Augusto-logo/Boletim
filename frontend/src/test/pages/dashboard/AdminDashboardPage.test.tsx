@@ -62,13 +62,13 @@ describe('AdminDashboardPage', () => {
     await waitFor(() => expect(screen.getByText('4')).toBeInTheDocument())
     expect(
       screen.getByRole('link', { name: /Acessar boletins/ }),
-    ).toHaveAttribute('href', '/report-cards')
+    ).toHaveAttribute('href', '/boletins')
     expect(
       screen.getByRole('link', { name: /Ver professores/ }),
-    ).toHaveAttribute('href', '/professors')
+    ).toHaveAttribute('href', '/professores')
     expect(
       screen.getByRole('link', { name: /Abrir formulário/ }),
-    ).toHaveAttribute('href', '/send-report-card')
+    ).toHaveAttribute('href', '/enviar-boletins')
   })
 
   it('shows the initial-password notice with a direct link', () => {
@@ -80,6 +80,6 @@ describe('AdminDashboardPage', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Trocar senha inicial' }),
-    ).toHaveAttribute('href', '/set-password')
+    ).toHaveAttribute('href', '/definir-senha')
   })
 })

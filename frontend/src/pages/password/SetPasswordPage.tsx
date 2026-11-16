@@ -61,7 +61,7 @@ export function SetPasswordPage() {
       } catch {
         // A senha foi definida; a atualização apenas sincroniza o estado local.
       }
-      navigate('/dashboard')
+      navigate('/painel')
     } catch (failure) {
       const apiErrors = getFieldErrors(failure)
       setErrors(apiErrors)

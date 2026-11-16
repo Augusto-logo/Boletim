@@ -31,7 +31,7 @@ export function AppShell() {
       <header className="border-boletim-border sticky top-0 z-5 flex h-17 items-center justify-between border-b bg-white px-[34px] max-[620px]:h-15 max-[620px]:px-[17px] max-[380px]:px-[10px]">
         <NavLink
           className="text-boletim-navy flex items-center gap-[10px] text-lg font-bold tracking-[-0.4px]"
-          to="/dashboard"
+          to="/painel"
           aria-label="Boletim início"
         >
           <span className="bg-boletim-navy inline-grid size-[34px] place-items-center rounded-[9px] text-white">
@@ -60,14 +60,14 @@ export function AppShell() {
             MENU
           </span>
           <NavLink
-            to="/dashboard"
+            to="/painel"
             className={({ isActive }) => sideLinkClass(isActive)}
           >
             <LayoutDashboard size={17} /> Visão geral
           </NavLink>
           {user?.role === 'administrator' && !user.must_change_password && (
             <NavLink
-              to="/professors"
+              to="/professores"
               className={({ isActive }) => sideLinkClass(isActive)}
             >
               <UsersRound size={17} /> Professores
@@ -75,7 +75,7 @@ export function AppShell() {
           )}
           {user?.role === 'administrator' && !user.must_change_password && (
             <NavLink
-              to="/report-cards"
+              to="/boletins"
               className={({ isActive }) => sideLinkClass(isActive)}
             >
               <Files size={17} /> Boletins
@@ -83,7 +83,7 @@ export function AppShell() {
           )}
           {user && !user.must_change_password && (
             <NavLink
-              to="/profile"
+              to="/perfil"
               className={({ isActive }) => sideLinkClass(isActive)}
             >
               <UserRound size={17} /> Meu perfil

@@ -43,7 +43,7 @@ describe('App access routes', () => {
   afterEach(cleanup)
 
   it('allows a temporary-password user to see the dashboard notice', () => {
-    renderApp('/dashboard')
+    renderApp('/painel')
 
     expect(
       screen.getByRole('heading', { name: 'Olá, Admin Exemplo' }),
@@ -54,7 +54,7 @@ describe('App access routes', () => {
   })
 
   it('keeps administrative pages behind the initial-password change', () => {
-    renderApp('/professors')
+    renderApp('/professores')
 
     expect(
       screen.getByRole('heading', { name: 'Defina sua senha' }),
@@ -62,7 +62,7 @@ describe('App access routes', () => {
   })
 
   it('requires an initial-password change before opening the sending form', () => {
-    renderApp('/send-report-card')
+    renderApp('/enviar-boletins')
 
     expect(
       screen.getByRole('heading', { name: 'Defina sua senha' }),

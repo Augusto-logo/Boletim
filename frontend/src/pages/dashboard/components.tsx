@@ -26,7 +26,7 @@ export function InitialPasswordNotice() {
       </span>
       <Link
         className="font-semibold text-[#765918] underline underline-offset-2"
-        to="/set-password"
+        to="/definir-senha"
       >
         Trocar senha inicial
       </Link>

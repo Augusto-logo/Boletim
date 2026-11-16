@@ -62,7 +62,7 @@ export function AdminDashboardPage() {
           <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
             Envie lotes em PDF e consulte boletins individuais.
           </p>
-          <Link className={cardLinkClass} to="/report-cards">
+          <Link className={cardLinkClass} to="/boletins">
             Acessar boletins <ArrowUpRight size={15} />
           </Link>
         </article>
@@ -79,7 +79,7 @@ export function AdminDashboardPage() {
           <span className="text-boletim-muted mt-1 text-xs">
             professores cadastrados
           </span>
-          <Link className={cardLinkClass} to="/professors">
+          <Link className={cardLinkClass} to="/professores">
             Ver professores <ArrowUpRight size={15} />
           </Link>
         </article>
@@ -93,7 +93,7 @@ export function AdminDashboardPage() {
           <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
             Envie boletins individuais aos responsáveis.
           </p>
-          <Link className={cardLinkClass} to="/send-report-card">
+          <Link className={cardLinkClass} to="/enviar-boletins">
             Abrir formulário <ArrowUpRight size={15} />
           </Link>
         </article>

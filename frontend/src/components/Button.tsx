@@ -13,8 +13,8 @@ export function Button({
 }: ButtonProps) {
   const variantClasses =
     variant === 'primary'
-      ? 'border-transparent bg-boletim-teal text-white hover:bg-boletim-navy-dark disabled:cursor-not-allowed disabled:opacity-60'
-      : 'border-boletim-border bg-boletim-surface text-boletim-muted'
+      ? 'cursor-pointer border-transparent bg-boletim-teal text-white hover:bg-boletim-navy-dark disabled:cursor-not-allowed disabled:opacity-60'
+      : 'cursor-pointer border-boletim-border bg-boletim-surface text-boletim-muted hover:bg-boletim-border hover:text-boletim-navy disabled:cursor-not-allowed disabled:opacity-60'
 
   return (
     <button

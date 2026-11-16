@@ -38,9 +38,9 @@ describe('ProfessorDashboardPage', () => {
     expect(screen.getAllByRole('link')).toHaveLength(2)
     expect(
       screen.getByRole('link', { name: /Abrir formulário/ }),
-    ).toHaveAttribute('href', '/send-report-card')
+    ).toHaveAttribute('href', '/enviar-boletins')
     expect(
       screen.getByRole('link', { name: 'Trocar senha inicial' }),
-    ).toHaveAttribute('href', '/set-password')
+    ).toHaveAttribute('href', '/definir-senha')
   })
 })
