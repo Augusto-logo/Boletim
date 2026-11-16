@@ -51,7 +51,7 @@ Gerenciar identidades locais e os papéis de Administrador e Professor. O módul
 - O token de acesso expira após 15 minutos. A sessão também expira após 30 minutos sem chamada autenticada bem-sucedida a uma operação do produto, com limite absoluto de 24 horas. Digitação local, refresh automático e chamadas em segundo plano não contam como atividade.
 - A atribuição só aceita cursos existentes e contas do tipo Professor; atribuições de Administrador são rejeitadas.
 - A autorização de Professores sobre consultas e envios de boletins verifica as atribuições no servidor.
-- O login limita cada par username normalizado e IP recebido pelo Nginx a 5 falhas em 15 minutos, seguidas de bloqueio fixo por 15 minutos; ao atingir o limite, a resposta informa a espera, e novas tentativas retornam HTTP 429 com o tempo restante sem prolongar o bloqueio. Um login bem-sucedido limpa a contagem. Os parâmetros são configuráveis. Não há histórico persistente de autenticação.
+- O login limita cada par username normalizado e IP recebido pelo Nginx a 5 falhas em 15 minutos, seguidas de bloqueio fixo por 15 minutos; ao atingir o limite, a resposta informa a espera, e novas tentativas retornam HTTP 429 com o tempo restante sem prolongar o bloqueio. Um login bem-sucedido limpa a contagem. A redefinição de senha por Administrador também descarta o bloqueio daquele username. Os parâmetros são configuráveis. Não há histórico persistente de autenticação.
 - A redefinição de senha feita por Administrador revoga todas as sessões da conta afetada. Logout revoga a sessão atual; não há revogação administrativa manual geral ou por conta.
 
 ## Fora do escopo inicial

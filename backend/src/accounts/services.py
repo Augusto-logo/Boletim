@@ -261,6 +261,7 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
                 )
                 .values(revoked_at=datetime.now(UTC))
             )
+            await clear_login_throttles_for_username(session, user.username)
         if resulting_role != "professor" and previous_role == "professor":
             await session.execute(
                 delete(assignment_model).where(assignment_model.user_id == user.id)
@@ -329,6 +330,7 @@ async def set_initial_password(
         raise InitialPasswordAlreadySet
     user.password_hash = hash_password(password)
     user.is_first_password_changed = True
+    await clear_login_throttles_for_username(session, user.username)
     await session.commit()
     await session.refresh(user)
     return user
@@ -343,6 +345,7 @@ async def change_password(
     if not verify_password(current_password, user.password_hash):
         raise CurrentPasswordInvalid
     user.password_hash = hash_password(new_password)
+    await clear_login_throttles_for_username(session, user.username)
     await session.commit()
     await session.refresh(user)
     return user
@@ -366,6 +369,16 @@ def login_throttle_key(username: str, client_ip: str) -> str:
     return hmac.new(
         get_token_secret().encode(),
         f"{normalized}\0{client_ip}".encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def login_throttle_username_hash(username: str) -> str:
+    """Hash a normalized username so throttles can be discarded by account."""
+    normalized = normalize_login_username(username)
+    return hmac.new(
+        get_token_secret().encode(),
+        normalized.encode(),
         hashlib.sha256,
     ).hexdigest()
 
@@ -400,7 +413,10 @@ async def login_throttle_remaining_seconds(
 
 
 async def record_failed_login(
-    session: AsyncSession, key_hash: str, now: datetime | None = None
+    session: AsyncSession,
+    key_hash: str,
+    username_hash: str,
+    now: datetime | None = None,
 ) -> None:
     """Count a failed login and start a fixed cooldown at the configured limit."""
     current = now or datetime.now(UTC)
@@ -419,6 +435,7 @@ async def record_failed_login(
     if throttle is None:
         throttle = AuthLoginThrottle(
             key_hash=key_hash,
+            username_hash=username_hash,
             failed_attempts=0,
             window_started_at=current,
         )
@@ -452,6 +469,18 @@ async def clear_login_throttle(session: AsyncSession, key_hash: str) -> None:
         delete(AuthLoginThrottle).where(AuthLoginThrottle.key_hash == key_hash)
     )
     await session.commit()
+
+
+async def clear_login_throttles_for_username(
+    session: AsyncSession, username: str
+) -> None:
+    """Discard failed-login state on every IP once the credential is replaced."""
+    throttle = cast(Any, AuthLoginThrottle)
+    await session.execute(
+        delete(throttle).where(
+            throttle.username_hash == login_throttle_username_hash(username)
+        )
+    )
 
 
 async def authenticate(session: AsyncSession, username: str, password: str) -> User:

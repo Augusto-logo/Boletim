@@ -1,5 +1,8 @@
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -8,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlmodel import SQLModel
 
 from accounts.cli import DEMO_PROFESSOR_PASSWORD, create_super_user, seed_professors
-from accounts.models import AccountRole, User
+from accounts.models import AccountRole, AuthLoginThrottle, User
 from accounts.security import hash_password, verify_password
+from accounts.services import login_throttle_key, login_throttle_username_hash
 from api.v1.application import create_application
 from core.database import get_session
 
@@ -691,3 +695,229 @@ async def test_seed_professors_is_repeatable_and_preserves_existing_accounts(
         assert existing.name == "Keep this existing name"
         assert existing.is_deleted is True
     await engine.dispose()
+
+
+@asynccontextmanager
+async def _account_test_app(
+    monkeypatch: pytest.MonkeyPatch, users: list[User]
+) -> AsyncIterator[tuple[async_sessionmaker[AsyncSession], httpx.AsyncClient]]:
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    async with session_factory() as session:
+        session.add_all(users)
+        await session.commit()
+    application = create_application()
+
+    async def override_session() -> AsyncIterator[AsyncSession]:
+        async with session_factory() as session:
+            yield session
+
+    application.dependency_overrides[get_session] = override_session
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://test"
+    ) as client:
+        yield session_factory, client
+    await engine.dispose()
+
+
+async def _seed_login_throttle(
+    session_factory: async_sessionmaker[AsyncSession], username: str, client_ip: str
+) -> None:
+    now = datetime.now(UTC)
+    async with session_factory() as session:
+        session.add(
+            AuthLoginThrottle(
+                key_hash=login_throttle_key(username, client_ip),
+                username_hash=login_throttle_username_hash(username),
+                failed_attempts=5,
+                window_started_at=now,
+                blocked_until=now + timedelta(minutes=15),
+            )
+        )
+        await session.commit()
+
+
+async def _throttled_username_hashes(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> set[str]:
+    throttle = cast(Any, AuthLoginThrottle)
+    async with session_factory() as session:
+        return set(await session.scalars(select(throttle.username_hash)))
+
+
+async def test_password_reset_discards_login_lockout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    admin = User(
+        username="admin",
+        password_hash=hash_password("admin-password"),
+        role=AccountRole.ADMINISTRATOR.value,
+        is_super_user=True,
+    )
+    teacher = User(
+        username="teacher",
+        password_hash=hash_password("teacher-password"),
+        role=AccountRole.PROFESSOR.value,
+        is_first_password_changed=True,
+    )
+    other_teacher = User(
+        username="other-teacher",
+        password_hash=hash_password("other-password"),
+        role=AccountRole.PROFESSOR.value,
+        is_first_password_changed=True,
+    )
+
+    async with _account_test_app(monkeypatch, [admin, teacher, other_teacher]) as (
+        session_factory,
+        client,
+    ):
+        admin_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "admin", "password": "admin-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert admin_login.status_code == 200
+        admin_headers = {
+            "Authorization": f"Bearer {admin_login.json()['access_token']}"
+        }
+
+        teacher_attempts = []
+        for _ in range(5):
+            teacher_attempts.append(
+                await client.post(
+                    "/api/v1/auth/token",
+                    data={"username": "teacher", "password": "wrong-password"},
+                    headers={"Origin": "http://test"},
+                )
+            )
+        assert teacher_attempts[-1].status_code == 429
+
+        other_attempts = []
+        for _ in range(5):
+            other_attempts.append(
+                await client.post(
+                    "/api/v1/auth/token",
+                    data={"username": "other-teacher", "password": "wrong-password"},
+                    headers={"Origin": "http://test"},
+                )
+            )
+        assert other_attempts[-1].status_code == 429
+
+        still_blocked = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher", "password": "teacher-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert still_blocked.status_code == 429
+
+        reset = await client.patch(
+            f"/api/v1/accounts/users/{teacher.id}",
+            json={"password": "teacher-password-2"},
+            headers=admin_headers,
+        )
+        assert reset.status_code == 200
+
+        throttled = await _throttled_username_hashes(session_factory)
+        assert login_throttle_username_hash("teacher") not in throttled
+        assert login_throttle_username_hash("other-teacher") in throttled
+
+        unlocked_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher", "password": "teacher-password-2"},
+            headers={"Origin": "http://test"},
+        )
+        assert unlocked_login.status_code == 200
+
+        other_still_blocked = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "other-teacher", "password": "other-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert other_still_blocked.status_code == 429
+
+
+async def test_self_service_password_changes_discard_login_lockouts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    teacher = User(
+        username="teacher",
+        password_hash=hash_password("teacher-password"),
+        role=AccountRole.PROFESSOR.value,
+        is_first_password_changed=True,
+    )
+    initial_password_user = User(
+        username="initial-password-user",
+        password_hash=hash_password("other-password"),
+        role=AccountRole.PROFESSOR.value,
+        is_first_password_changed=False,
+    )
+    bystander = User(
+        username="bystander",
+        password_hash=hash_password("bystander-password"),
+        role=AccountRole.PROFESSOR.value,
+        is_first_password_changed=True,
+    )
+
+    async with _account_test_app(
+        monkeypatch, [teacher, initial_password_user, bystander]
+    ) as (session_factory, client):
+        teacher_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "teacher", "password": "teacher-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert teacher_login.status_code == 200
+        teacher_headers = {
+            "Authorization": f"Bearer {teacher_login.json()['access_token']}"
+        }
+        initial_login = await client.post(
+            "/api/v1/auth/token",
+            data={"username": "initial-password-user", "password": "other-password"},
+            headers={"Origin": "http://test"},
+        )
+        assert initial_login.status_code == 200
+        initial_headers = {
+            "Authorization": f"Bearer {initial_login.json()['access_token']}"
+        }
+
+        for client_ip in ("203.0.113.10", "203.0.113.11"):
+            await _seed_login_throttle(session_factory, "teacher", client_ip)
+        await _seed_login_throttle(
+            session_factory, "initial-password-user", "203.0.113.20"
+        )
+        await _seed_login_throttle(session_factory, "bystander", "203.0.113.30")
+
+        changed = await client.post(
+            "/api/v1/accounts/profile/change-password",
+            json={
+                "current_password": "teacher-password",
+                "new_password": "teacher-password-2",
+                "confirmation": "teacher-password-2",
+            },
+            headers=teacher_headers,
+        )
+        assert changed.status_code == 200
+
+        throttled = await _throttled_username_hashes(session_factory)
+        assert login_throttle_username_hash("teacher") not in throttled
+        assert login_throttle_username_hash("initial-password-user") in throttled
+        assert login_throttle_username_hash("bystander") in throttled
+
+        initial_password_set = await client.post(
+            "/api/v1/accounts/profile/set-password",
+            json={
+                "password": "other-password-2",
+                "confirmation": "other-password-2",
+            },
+            headers=initial_headers,
+        )
+        assert initial_password_set.status_code == 200
+
+        throttled = await _throttled_username_hashes(session_factory)
+        assert login_throttle_username_hash("initial-password-user") not in throttled
+        assert login_throttle_username_hash("bystander") in throttled

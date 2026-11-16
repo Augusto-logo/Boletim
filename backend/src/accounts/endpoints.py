@@ -51,6 +51,7 @@ from accounts.services import (
     list_users,
     login_throttle_key,
     login_throttle_remaining_seconds,
+    login_throttle_username_hash,
     permanently_delete_user,
     reactivate_user,
     record_failed_login,
@@ -147,13 +148,14 @@ async def login(
 ) -> TokenResponse:
     require_same_origin(request)
     key_hash = login_throttle_key(form_data.username, _client_ip(request))
+    username_hash = login_throttle_username_hash(form_data.username)
     remaining_seconds = await login_throttle_remaining_seconds(session, key_hash)
     if remaining_seconds:
         raise _login_throttled_exception(remaining_seconds)
     try:
         user = await authenticate(session, form_data.username, form_data.password)
     except InvalidCredentials as error:
-        await record_failed_login(session, key_hash)
+        await record_failed_login(session, key_hash, username_hash)
         remaining_seconds = await login_throttle_remaining_seconds(session, key_hash)
         if remaining_seconds:
             raise _login_throttled_exception(remaining_seconds) from error

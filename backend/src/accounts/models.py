@@ -85,11 +85,13 @@ class AuthLoginThrottle(SQLModel, table=True):
 
     __tablename__ = "auth_login_throttles"
     __table_args__ = (
+        Index("ix_auth_login_throttles_username_hash", "username_hash"),
         Index("ix_auth_login_throttles_window_started_at", "window_started_at"),
         Index("ix_auth_login_throttles_blocked_until", "blocked_until"),
     )
 
     key_hash: str = Field(primary_key=True, max_length=64)
+    username_hash: str = Field(max_length=64)
     failed_attempts: int = Field(nullable=False)
     window_started_at: datetime = Field(sa_type=DateTime(timezone=True), nullable=False)
     blocked_until: datetime | None = Field(
