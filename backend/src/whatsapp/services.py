@@ -45,6 +45,12 @@ class WhatsAppClient(Protocol):
     async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
         """Envia um documento PDF."""
 
+    async def logout(self) -> None:
+        """Invalida as credenciais da conta vinculada."""
+
+    async def delete_session(self) -> None:
+        """Fecha o cliente e remove os arquivos locais da sessão."""
+
     async def close(self) -> None:
         """Encerra a conexão."""
 
@@ -64,6 +70,10 @@ class PairingConflict(Exception):
 
 class WhatsAppNotConnected(Exception):
     """Indica que a operação requer uma conexão ativa."""
+
+
+class WhatsAppUnlinkFailed(Exception):
+    """Indica que não foi possível remover a conta institucional."""
 
 
 class WhatsAppService:
@@ -100,6 +110,11 @@ class WhatsAppService:
     def client_is_logged_in(self) -> bool:
         """Consulta se o cliente Neonize já tem dispositivo vinculado."""
         return self._client.account_exists
+
+    @property
+    def phone_number(self) -> str | None:
+        """Expõe o número vinculado ou o número em pareamento."""
+        return self._phone_number or self._pending_phone_number
 
     async def restore(self) -> None:
         """Lê os metadados locais e restaura somente uma sessão vinculada."""
@@ -200,6 +215,52 @@ class WhatsAppService:
         ):
             raise WhatsAppNotConnected
         await self._client.send_message(self._phone_number[1:], "ping")
+
+    async def remove_registration(self) -> None:
+        """Desvincula a conta institucional e apaga a sessão local."""
+        async with self._lock:
+            await self._expire_pairing_if_needed()
+            if self._phone_number is None and self._pending_phone_number is not None:
+                self._state = WhatsAppConnectionState.NOT_CONFIGURED
+                self._pending_phone_number = None
+                self._pairing_deadline = None
+                try:
+                    await self._client.delete_session()
+                except Exception as error:
+                    raise WhatsAppUnlinkFailed from error
+                finally:
+                    self._client_started = False
+                self._state_path.unlink(missing_ok=True)
+                return
+
+            if self._phone_number is None and not self._account_exists:
+                try:
+                    await self._client.delete_session()
+                except Exception as error:
+                    raise WhatsAppUnlinkFailed from error
+                finally:
+                    self._client_started = False
+                self._state_path.unlink(missing_ok=True)
+                self._state = WhatsAppConnectionState.NOT_CONFIGURED
+                return
+
+            try:
+                if self._client.is_connected:
+                    await self._client.logout()
+                await self._client.delete_session()
+            except Exception as error:
+                raise WhatsAppUnlinkFailed from error
+            finally:
+                self._client_started = False
+            self._phone_number = None
+            self._pending_phone_number = None
+            self._account_exists = False
+            self._state = WhatsAppConnectionState.NOT_CONFIGURED
+            self._pairing_deadline = None
+            try:
+                self._state_path.unlink(missing_ok=True)
+            except OSError as error:
+                raise WhatsAppUnlinkFailed from error
 
     async def send_pdf(
         self, session: AsyncSession, user: User, report_card_id: int, phone: str

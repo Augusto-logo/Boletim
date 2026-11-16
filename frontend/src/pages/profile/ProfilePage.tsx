@@ -17,6 +17,7 @@ import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { FieldError } from '@components/FieldError'
 import { TextInput } from '@components/TextInput'
+import { InstitutionalWhatsAppCard } from '@pages/profile/components'
 import {
   changePassword,
   getProfile,
@@ -429,6 +430,8 @@ export function ProfilePage() {
           </form>
         )}
       </section>
+
+      {user?.role === 'administrator' && <InstitutionalWhatsAppCard />}
 
       {user?.role === 'administrator' && (
         <section className="border-boletim-border mt-5 rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">

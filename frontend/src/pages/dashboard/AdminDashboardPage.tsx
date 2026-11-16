@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, BookOpen, Send, UsersRound } from 'lucide-react'
 
 import { useAuth } from '@/auth/AuthContext'
-import { DashboardLoadError, InitialPasswordNotice } from './components'
+import {
+  DashboardLoadError,
+  InitialPasswordNotice,
+  InstitutionalWhatsAppNotice,
+} from './components'
 import { getDashboardSummary } from './services'
 
 const cardClass =
@@ -34,6 +38,7 @@ export function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-295">
       <InitialPasswordNotice />
+      <InstitutionalWhatsAppNotice />
       <div className="mb-7 flex items-end justify-between gap-6 max-[620px]:mb-5 max-[620px]:flex-col max-[620px]:items-start max-[620px]:gap-3.25">
         <div>
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">

@@ -21,7 +21,9 @@
 - **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o administrador é notificado e nenhum lote ou boletim individual é persistido.
 - **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados após o cadastro completo.
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
-- **Número remetente institucional**: número E.164 associado ao perfil do Administrador, pareado com o sistema e usado para enviar boletins aos destinatários.
+- **Número remetente institucional**: número E.164 configurado globalmente para o sistema, pareado com o WhatsApp institucional e usado para enviar boletins aos destinatários; não pertence ao perfil pessoal de um Administrador.
+- **Pareamento institucional**: vinculação do Número remetente institucional à sessão do WhatsApp do sistema, iniciada por um Administrador e confirmada por código no aparelho.
+- **Desvinculação do número institucional**: remoção do Número remetente institucional, que invalida a sessão pareada e impede envios até um novo pareamento.
 - **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.
 - **Enviar para mim**: modalidade de Envio que usa o Número do usuário associado ao perfil autenticado como destinatário.
 - **Enviar para responsável**: modalidade de Envio que usa o telefone informado para aquela solicitação; o Responsável não precisa ter conta no sistema.

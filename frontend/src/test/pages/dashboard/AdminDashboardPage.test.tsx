@@ -1,14 +1,19 @@
 import { MemoryRouter } from 'react-router-dom'
-import { render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '@/auth/AuthContext'
 import type { User } from '@/auth/types'
+import { getWhatsAppStatus } from '@api/whatsapp'
 import { AdminDashboardPage } from '@pages/dashboard/AdminDashboardPage'
 import { getDashboardSummary } from '@pages/dashboard/services'
 
 vi.mock('@pages/dashboard/services', () => ({
   getDashboardSummary: vi.fn(),
+}))
+
+vi.mock('@api/whatsapp', () => ({
+  getWhatsAppStatus: vi.fn(),
 }))
 
 const admin: User = {
@@ -41,7 +46,17 @@ function renderDashboard(user: User = admin) {
 }
 
 describe('AdminDashboardPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  beforeEach(() => {
+    vi.mocked(getWhatsAppStatus).mockResolvedValue({
+      status: 'connected',
+      phone_number: '+5533998605771',
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
 
   it('shows the three administrative cards and the professor count', async () => {
     vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 4 })
@@ -81,5 +96,31 @@ describe('AdminDashboardPage', () => {
     expect(
       screen.getByRole('link', { name: 'Trocar senha inicial' }),
     ).toHaveAttribute('href', '/definir-senha')
+  })
+
+  it('shows the institutional WhatsApp notice when no number is registered', async () => {
+    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 0 })
+    vi.mocked(getWhatsAppStatus).mockResolvedValue({
+      status: 'not_configured',
+      phone_number: null,
+    })
+    renderDashboard()
+
+    expect(
+      await screen.findByText(/Nenhum telefone institucional está registrado/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Cadastrar número' }),
+    ).toHaveAttribute('href', '/perfil')
+  })
+
+  it('hides the institutional WhatsApp notice while the number is registered', async () => {
+    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 0 })
+    renderDashboard()
+
+    await waitFor(() => expect(getWhatsAppStatus).toHaveBeenCalled())
+    expect(
+      screen.queryByText(/Nenhum telefone institucional está registrado/),
+    ).toBeNull()
   })
 })

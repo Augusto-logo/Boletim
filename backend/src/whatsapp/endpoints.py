@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from accounts.dependencies import (
     SessionDependency,
@@ -19,7 +19,12 @@ from whatsapp.schemas import (
     WhatsAppPingResponse,
     WhatsAppStatusResponse,
 )
-from whatsapp.services import PairingConflict, WhatsAppNotConnected, WhatsAppService
+from whatsapp.services import (
+    PairingConflict,
+    WhatsAppNotConnected,
+    WhatsAppService,
+    WhatsAppUnlinkFailed,
+)
 
 router = APIRouter(
     prefix="/whatsapp",
@@ -71,9 +76,28 @@ async def request_pairing(
     dependencies=[Depends(require_administrator)],
 )
 async def pairing_status(service: WhatsAppServiceDependency) -> WhatsAppStatusResponse:
-    """Consulta o estado sem iniciar envio de mensagens."""
+    """Consulta o estado e o número institucional sem enviar mensagens."""
     current_state = await service.get_status()
-    return WhatsAppStatusResponse(status=current_state.value)
+    return WhatsAppStatusResponse(
+        status=current_state.value, phone_number=service.phone_number
+    )
+
+
+@router.delete(
+    "/registration",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_administrator)],
+)
+async def remove_registration(service: WhatsAppServiceDependency) -> Response:
+    """Desvincula o número institucional e apaga a sessão local."""
+    try:
+        await service.remove_registration()
+    except WhatsAppUnlinkFailed as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Não foi possível desvincular o número institucional.",
+        ) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

@@ -83,6 +83,20 @@ class NeonizeClient:
         """Informa se a sessão Neonize está conectada neste momento."""
         return self._client is not None and self._client.is_connected
 
+    async def logout(self) -> None:
+        """Invalida as credenciais da conta vinculada antes de removê-la."""
+        client = self._client
+        if client is None:
+            raise RuntimeError("Neonize client is not initialized")
+        await client.logout()
+
+    async def delete_session(self) -> None:
+        """Fecha o cliente e remove os arquivos locais da sessão Neonize."""
+        await self.close()
+        prefix = self._session_path.with_suffix("").name
+        for path in self._session_path.parent.glob(f"{prefix}.db*"):
+            path.unlink(missing_ok=True)
+
     async def close(self) -> None:
         """Encerra a conexão Neonize e aguarda sua tarefa de longa duração."""
         client = self._client

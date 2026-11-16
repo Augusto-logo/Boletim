@@ -31,6 +31,7 @@ class WhatsAppStatusResponse(BaseModel):
     """Estado atual do pareamento ou da conexao WhatsApp."""
 
     status: Literal["not_configured", "pairing", "connected", "disconnected"]
+    phone_number: str | None = None
 
 
 class WhatsAppPingResponse(BaseModel):

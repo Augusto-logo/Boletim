@@ -43,6 +43,8 @@ class FakeWhatsAppClient:
         self.documents: list[tuple[str, bytes, str]] = []
         self.pairing_requests: list[str] = []
         self.start_calls = 0
+        self.logout_calls = 0
+        self.session_deleted = False
         self.closed = False
         self.callbacks: dict[str, Any] = {}
         self.code = "AB12CD34"
@@ -78,6 +80,17 @@ class FakeWhatsAppClient:
     def account_exists(self) -> bool:
         """Indica se a sessão simulada já possui conta."""
         return self.is_logged_in
+
+    async def logout(self) -> None:
+        """Registra o logout e invalida a conta simulada."""
+        self.logout_calls += 1
+        self.is_connected = False
+        self.is_logged_in = False
+
+    async def delete_session(self) -> None:
+        """Registra a remoção da sessão simulada."""
+        self.session_deleted = True
+        await self.close()
 
     async def close(self) -> None:
         """Registra o encerramento do fake."""
@@ -133,6 +146,44 @@ async def test_ping_when_disconnected_does_not_send(tmp_path: Path) -> None:
         await service.send_ping()
 
     assert client.messages == []
+
+
+async def test_remove_registration_logs_out_and_clears_local_state(
+    tmp_path: Path,
+) -> None:
+    """Desvincula a conta conectada e apaga metadados e sessão locais."""
+    client = FakeWhatsAppClient()
+    state_path = tmp_path / "account.json"
+    state_path.write_text(json.dumps({"phone_number": "+14155552671"}))
+    service = WhatsAppService(client, state_path)
+    client.is_logged_in = True
+    client.is_connected = True
+    service._phone_number = "+14155552671"
+    service._account_exists = True
+    service._state = WhatsAppConnectionState.CONNECTED
+
+    await service.remove_registration()
+
+    assert client.logout_calls == 1
+    assert client.session_deleted is True
+    assert state_path.exists() is False
+    assert service.phone_number is None
+    assert await service.get_status() == WhatsAppConnectionState.NOT_CONFIGURED
+
+
+async def test_remove_registration_cancels_pending_pairing(tmp_path: Path) -> None:
+    """Cancela uma tentativa pendente sem exigir logout."""
+    client = FakeWhatsAppClient()
+    state_path = tmp_path / "account.json"
+    service = WhatsAppService(client, state_path)
+
+    await service.request_pairing("+14155552671")
+    await service.remove_registration()
+
+    assert client.logout_calls == 0
+    assert client.session_deleted is True
+    assert service.phone_number is None
+    assert await service.get_status() == WhatsAppConnectionState.NOT_CONFIGURED
 
 
 async def test_restore_reconnects_and_refuses_repairing_existing_account(
@@ -238,8 +289,12 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
             json={"phone_number": "+14155552671"},
             headers=teacher_headers,
         )
+        denied_delete = await client.delete(
+            "/api/v1/whatsapp/registration", headers=teacher_headers
+        )
         assert unauthorized.status_code == 401
         assert denied.status_code == 403
+        assert denied_delete.status_code == 403
 
         invalid_phone = await client.post(
             "/api/v1/whatsapp/pairing",
@@ -251,7 +306,10 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         initial_status = await client.get(
             "/api/v1/whatsapp/status", headers=admin_headers
         )
-        assert initial_status.json() == {"status": "not_configured"}
+        assert initial_status.json() == {
+            "status": "not_configured",
+            "phone_number": None,
+        }
 
         disconnected_ping = await client.post(
             "/api/v1/whatsapp/ping", headers=admin_headers
@@ -267,6 +325,14 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         assert pairing.status_code == 200
         assert pairing.json() == {"code": "AB12CD34", "status": "pairing"}
         assert "AB12CD34" not in caplog.text
+
+        pending_status = await client.get(
+            "/api/v1/whatsapp/status", headers=admin_headers
+        )
+        assert pending_status.json() == {
+            "status": "pairing",
+            "phone_number": "+14155552671",
+        }
 
         conflict = await client.post(
             "/api/v1/whatsapp/pairing",
@@ -284,6 +350,14 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         assert connected_ping.status_code == 200
         assert connected_ping.json() == {"status": "sent", "message": "ping"}
         assert fake_client.messages == [("14155552671", "ping")]
+
+        connected_status = await client.get(
+            "/api/v1/whatsapp/status", headers=admin_headers
+        )
+        assert connected_status.json() == {
+            "status": "connected",
+            "phone_number": "+14155552671",
+        }
 
         professor_send = await client.post(
             "/api/v1/whatsapp/send-pdf",
@@ -326,7 +400,7 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
         assert sent_pdf.status_code == 200
         assert sent_pdf.json() == {"status": "sent"}
         assert fake_client.documents[-1:] == [
-            ("5511999999999", b"%PDF-test", "boletim-1.pdf")
+            ("5511999999999", b"%PDF-test", "Aluno.pdf")
         ]
 
         missing_pdf = await client.post(
@@ -335,5 +409,20 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
             headers=admin_headers,
         )
         assert missing_pdf.status_code == 404
+
+        removed = await client.delete(
+            "/api/v1/whatsapp/registration", headers=admin_headers
+        )
+        assert removed.status_code == 204
+        assert fake_client.logout_calls == 1
+        assert fake_client.session_deleted is True
+        assert (tmp_path / "account.json").exists() is False
+        removed_status = await client.get(
+            "/api/v1/whatsapp/status", headers=admin_headers
+        )
+        assert removed_status.json() == {
+            "status": "not_configured",
+            "phone_number": None,
+        }
 
     await engine.dispose()

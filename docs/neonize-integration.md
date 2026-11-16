@@ -13,8 +13,9 @@ Fontes para avaliação: [repositório Neonize](https://github.com/krypton-byte/
 ## Endpoints
 
 - `POST /api/v1/whatsapp/pairing`: recebe telefone E.164 e retorna o código temporário de pareamento.
-- `GET /api/v1/whatsapp/status`: consulta `not_configured`, `pairing`, `connected` ou `disconnected`, sem enviar mensagens.
+- `GET /api/v1/whatsapp/status`: consulta `not_configured`, `pairing`, `connected` ou `disconnected` e o número vinculado (ou em pareamento) em `phone_number`, sem enviar mensagens.
+- `DELETE /api/v1/whatsapp/registration`: desvincula o número institucional. Com a sessão conectada, invalida as credenciais via logout e apaga os arquivos locais; desconectada, apaga os arquivos locais e informa que o dispositivo pode continuar listado no WhatsApp. Retorna `204`.
 - `POST /api/v1/whatsapp/ping`: envia exatamente `ping` ao telefone vinculado somente quando conectado.
 - `POST /api/v1/whatsapp/send-pdf`: envia o PDF associado ao ID inteiro de um boletim individual a um único telefone brasileiro informado como dígitos E.164. O anexo usa o nome de exibição sanitizado do aluno mais `.pdf`; o arquivo armazenado continua sendo `<ID_do_boletim>.pdf`. A rota recebe ID e telefone, nunca caminho de arquivo. Administradores podem enviar qualquer boletim; Professores só podem enviar boletins dos cursos atribuídos.
 
-Pareamento, estado e ping exigem Administrador. O código só é retornado na resposta do pareamento e os callbacks não o registram em logs. Testes automatizados usam doubles, sem conta real. O envio de documento recebe bytes através da abstração da integração; resposta positiva confirma aceitação, não entrega ou leitura. Falha/timeout não deve provocar repetição automática.
+Pareamento, estado, desvinculação e ping exigem Administrador. O código só é retornado na resposta do pareamento e os callbacks não o registram em logs. Testes automatizados usam doubles, sem conta real. O envio de documento recebe bytes através da abstração da integração; resposta positiva confirma aceitação, não entrega ou leitura. Falha/timeout não deve provocar repetição automática.
