@@ -4,9 +4,17 @@ O ambiente Compose executa PostgreSQL, backend FastAPI, frontend React/Vite e Ng
 
 ## Requisitos
 
-- Docker Engine/Desktop com Docker Compose v2.
-- GNU Make.
-- `uv`, Node.js e pnpm para desenvolvimento local e verificações.
+- [Docker Desktop](https://docs.docker.com/get-docker/) (ou Docker Engine) com [Docker Compose v2](https://docs.docker.com/compose/install/).
+- [Git](https://git-scm.com/downloads).
+- [GNU Make](https://www.gnu.org/software/make/).
+- [Python](https://www.python.org/downloads/) 3.12+ (o backend exige `>= 3.12`; o `uv` pode gerenciar interpreters).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/).
+- [Node.js](https://nodejs.org/) LTS (Vite 7 exige Node 20.19+ ou 22.12+).
+- [pnpm](https://pnpm.io/installation/).
+
+No Windows, use o Docker Desktop com backend WSL2 e execute os comandos `make`
+dentro de uma distro WSL2 (por exemplo, Ubuntu): o Makefile depende de GNU Make
+e de um shell POSIX.
 
 ## Preparação
 
