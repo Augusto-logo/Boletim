@@ -16,12 +16,9 @@ describe('authentication services', () => {
       id: 1,
       username: 'admin',
       name: 'Admin',
-      role: 'administrator' as const,
-      phone_number: null,
       is_super_user: true,
       is_deleted: false,
       must_change_password: true,
-      course_ids: [],
     }
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: user })
     const post = vi

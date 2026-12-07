@@ -18,7 +18,6 @@ export function mapApiUserToUser(user: ApiUser): User {
     display_name: user.name || user.username,
     must_change_password: user.must_change_password,
     is_active: !user.is_deleted,
-    phone_number: user.phone_number,
     is_super_user: user.is_super_user,
   }
 }
