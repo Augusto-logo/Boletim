@@ -43,7 +43,7 @@ function deletionMessage(result: CourseDeletionResult): Feedback {
     }
   }
 
-  const remaining = `${quantity(result.remaining_batch_count, 'lote', 'lotes')}, ${quantity(result.remaining_report_card_count, 'boletim', 'boletins')} e ${quantity(result.remaining_assignment_count, 'vínculo', 'vínculos')} com Professores permanecem.`
+  const remaining = `${quantity(result.remaining_batch_count, 'lote', 'lotes')} e ${quantity(result.remaining_report_card_count, 'boletim', 'boletins')} permanecem.`
   const errors = result.errors.length ? ` ${result.errors.join(' ')}` : ''
   const missingNotice = result.missing_file_count
     ? ` ${result.missing_file_count} PDFs já não estavam presentes.`
@@ -452,8 +452,7 @@ export function CourseManagementDialog({
                   ) : (
                     'todos os lotes e boletins individuais; não foi possível carregar a contagem atual'
                   )}
-                  , os PDFs associados e os vínculos com Professores. Esta ação
-                  é permanente.
+                  e os PDFs associados. Esta ação é permanente.
                 </p>
               )
             })()}

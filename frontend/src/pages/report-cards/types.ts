@@ -20,15 +20,12 @@ export type CourseDeletionResult = {
   deleted: boolean
   initial_batch_count: number
   initial_report_card_count: number
-  initial_assignment_count: number
   deleted_batch_count: number
   deleted_report_card_count: number
-  deleted_assignment_count: number
   deleted_file_count: number
   missing_file_count: number
   remaining_batch_count: number
   remaining_report_card_count: number
-  remaining_assignment_count: number
   errors: string[]
   error_count: number
 }
