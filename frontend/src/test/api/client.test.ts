@@ -19,14 +19,14 @@ describe('development HTTP diagnostics', () => {
 
   it('logs GET response bodies with the API route', async () => {
     api.defaults.adapter = (async (config) => ({
-      data: { professor_count: 3 },
+      data: { user_count: 3 },
       status: 200,
       statusText: 'OK',
       headers: {},
       config,
     })) as AxiosAdapter
 
-    await api.get('/admin/dashboard')
+    await api.get('/dashboard')
 
     await vi.waitFor(() => {
       expect(relay).toHaveBeenCalledWith(
@@ -36,7 +36,7 @@ describe('development HTTP diagnostics', () => {
           body: JSON.stringify({
             type: 'request',
             method: 'GET',
-            route: '/api/v1/admin/dashboard',
+            route: '/api/v1/dashboard',
           }),
         }),
       )
@@ -47,9 +47,9 @@ describe('development HTTP diagnostics', () => {
           body: JSON.stringify({
             type: 'response',
             method: 'GET',
-            route: '/api/v1/admin/dashboard',
+            route: '/api/v1/dashboard',
             status: 200,
-            body: { professor_count: 3 },
+            body: { user_count: 3 },
           }),
         }),
       )
@@ -68,7 +68,7 @@ describe('development HTTP diagnostics', () => {
       config,
     })) as AxiosAdapter
 
-    await api.post('/admin/professors', { username: 'teacher' })
+    await api.post('/accounts/users', { username: 'servidor' })
 
     await vi.waitFor(() =>
       expect(relay).toHaveBeenCalledWith(
@@ -77,8 +77,8 @@ describe('development HTTP diagnostics', () => {
           body: JSON.stringify({
             type: 'request',
             method: 'POST',
-            route: '/api/v1/admin/professors',
-            body: { username: 'teacher' },
+            route: '/api/v1/accounts/users',
+            body: { username: 'servidor' },
           }),
         }),
       ),
@@ -100,7 +100,7 @@ describe('development HTTP diagnostics', () => {
       })
     }) as AxiosAdapter
 
-    await expect(api.get('/admin/dashboard')).rejects.toThrow('Request failed')
+    await expect(api.get('/dashboard')).rejects.toThrow('Request failed')
     await vi.waitFor(() =>
       expect(relay).toHaveBeenCalledWith(
         '/__dev/http-log',
@@ -108,7 +108,7 @@ describe('development HTTP diagnostics', () => {
           body: JSON.stringify({
             type: 'error',
             method: 'GET',
-            route: '/api/v1/admin/dashboard',
+            route: '/api/v1/dashboard',
             status: 403,
             body: { detail: 'Forbidden' },
           }),

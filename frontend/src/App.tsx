@@ -2,8 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthContext'
 import { AppShell } from '@components/AppShell'
-import { AdminDashboardPage } from '@pages/dashboard/AdminDashboardPage'
-import { ProfessorDashboardPage } from '@pages/dashboard/ProfessorDashboardPage'
+import { SuperUserDashboardPage } from '@pages/dashboard/SuperUserDashboardPage'
+import { UserDashboardPage } from '@pages/dashboard/UserDashboardPage'
 import { LoginPage } from '@pages/login/LoginPage'
 import { SetPasswordPage } from '@pages/password/SetPasswordPage'
 import { ProfilePage } from '@pages/profile/ProfilePage'
@@ -81,7 +81,7 @@ export default function App() {
         <Route
           path="/boletins"
           element={
-            user?.role === 'administrator' && !user.must_change_password ? (
+            user?.is_super_user && !user.must_change_password ? (
               <ReportCardsPage />
             ) : user?.must_change_password ? (
               <Navigate to="/definir-senha" replace />
@@ -98,9 +98,9 @@ export default function App() {
 
 function RoleDashboard() {
   const { user } = useAuth()
-  return user?.role === 'administrator' ? (
-    <AdminDashboardPage />
+  return user?.is_super_user ? (
+    <SuperUserDashboardPage />
   ) : (
-    <ProfessorDashboardPage />
+    <UserDashboardPage />
   )
 }

@@ -8,7 +8,7 @@ import { FeedbackMessage } from '@components/FeedbackMessage'
 export function DashboardLoadError() {
   return (
     <FeedbackMessage variant="error" className="mb-5">
-      Não foi possível carregar o total de Professores.
+      Não foi possível carregar o total de Usuários.
     </FeedbackMessage>
   )
 }
@@ -41,7 +41,7 @@ export function InstitutionalWhatsAppNotice() {
   const [missing, setMissing] = useState(false)
 
   useEffect(() => {
-    if (user?.role !== 'administrator' || user.must_change_password) return
+    if (!user?.is_super_user || user.must_change_password) return
     let active = true
     getWhatsAppStatus()
       .then((data) => {
@@ -53,7 +53,7 @@ export function InstitutionalWhatsAppNotice() {
     return () => {
       active = false
     }
-  }, [user?.role, user?.must_change_password])
+  }, [user?.is_super_user, user?.must_change_password])
 
   if (!missing) return null
 

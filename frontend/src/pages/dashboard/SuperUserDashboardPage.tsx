@@ -19,18 +19,18 @@ const iconClass =
 const cardLinkClass =
   'mt-auto inline-flex items-center gap-1 pt-5 text-[11px] font-semibold text-[#287a87]'
 
-export function AdminDashboardPage() {
+export function SuperUserDashboardPage() {
   const { user } = useAuth()
-  const [professorCount, setProfessorCount] = useState<number | null>(null)
+  const [userCount, setUserCount] = useState<number | null>(null)
   const [loadError, setLoadError] = useState(false)
   useEffect(() => {
     getDashboardSummary()
-      .then(({ professor_count }) => {
-        setProfessorCount(professor_count)
+      .then(({ user_count }) => {
+        setUserCount(user_count)
         setLoadError(false)
       })
       .catch(() => {
-        setProfessorCount(null)
+        setUserCount(null)
         setLoadError(true)
       })
   }, [])
@@ -42,19 +42,19 @@ export function AdminDashboardPage() {
       <div className="mb-7 flex items-end justify-between gap-6 max-[620px]:mb-5 max-[620px]:flex-col max-[620px]:items-start max-[620px]:gap-3.25">
         <div>
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
-            ÁREA ADMINISTRATIVA
+            ÁREA DO SUPERUSUÁRIO
           </span>
           <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
             Olá, {user?.display_name || user?.username}
           </h1>
           <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
-            Gerenciamento de professores e boletins.
+            Gerenciamento de Usuários e boletins.
           </p>
         </div>
       </div>
       {loadError && <DashboardLoadError />}
       <section
-        aria-label="Gerenciamento administrativo"
+        aria-label="Gerenciamento do Superusuário"
         className="grid grid-cols-3 gap-4 max-[850px]:grid-cols-2 max-[620px]:grid-cols-1 max-[620px]:gap-[9px]"
       >
         <article className={cardClass}>
@@ -76,16 +76,16 @@ export function AdminDashboardPage() {
             <UsersRound size={20} />
           </span>
           <h2 className="text-boletim-navy m-0 text-[15px] font-semibold">
-            Gerenciar professores
+            Gerenciar Usuários
           </h2>
           <strong className="text-boletim-navy mt-3 text-[27px] leading-[1.2] max-[620px]:text-[23px]">
-            {professorCount ?? '—'}
+            {userCount ?? '—'}
           </strong>
           <span className="text-boletim-muted mt-1 text-xs">
-            professores cadastrados
+            usuários cadastrados
           </span>
-          <Link className={cardLinkClass} to="/professores">
-            Ver professores <ArrowUpRight size={15} />
+          <Link className={cardLinkClass} to="/usuarios">
+            Ver Usuários <ArrowUpRight size={15} />
           </Link>
         </article>
         <article className={cardClass}>

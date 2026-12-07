@@ -1,3 +1,3 @@
 export type DashboardSummary = {
-  professor_count: number
+  user_count: number
 }

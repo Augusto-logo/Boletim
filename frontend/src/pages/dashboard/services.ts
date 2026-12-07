@@ -4,11 +4,11 @@ import type { DashboardSummary } from './types'
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   try {
-    const { data } = await api.get<DashboardSummary>('/admin/dashboard')
+    const { data } = await api.get<DashboardSummary>('/dashboard')
     return data
   } catch (error) {
     throw new Error(
-      errorMessage(error, 'Não foi possível carregar o total de Professores.'),
+      errorMessage(error, 'Não foi possível carregar o total de Usuários.'),
     )
   }
 }

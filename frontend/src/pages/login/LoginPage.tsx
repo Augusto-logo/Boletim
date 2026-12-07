@@ -118,7 +118,7 @@ export function LoginPage() {
             </Button>
           </form>
           <p className="mt-6 text-center text-xs/relaxed text-[#596354]">
-            Problemas para acessar? Procure o Administrador do sistema.
+            Problemas para acessar? Procure o Superusuário do sistema.
           </p>
         </div>
       </section>

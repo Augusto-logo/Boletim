@@ -7,7 +7,7 @@ import { InitialPasswordNotice } from './components'
 const cardLinkClass =
   'mt-auto inline-flex items-center gap-1 pt-5 text-[11px] font-semibold text-[#287a87]'
 
-export function ProfessorDashboardPage() {
+export function UserDashboardPage() {
   const { user } = useAuth()
   return (
     <div className="mx-auto max-w-295">
@@ -15,7 +15,7 @@ export function ProfessorDashboardPage() {
       <div className="mb-7 flex items-end justify-between gap-6 max-[620px]:mb-5 max-[620px]:flex-col max-[620px]:items-start">
         <div>
           <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
-            ÁREA DO PROFESSOR
+            ÁREA DO USUÁRIO
           </span>
           <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
             Olá, {user?.display_name || user?.username}
@@ -31,7 +31,7 @@ export function ProfessorDashboardPage() {
             Formulário de envio de boletins
           </h2>
           <p className="text-boletim-muted mt-2 mb-0 text-xs/5">
-            Envie boletins individuais aos responsáveis.
+            Envie qualquer boletim disponível aos responsáveis.
           </p>
           <Link className={cardLinkClass} to="/enviar-boletins">
             Abrir formulário <ArrowUpRight size={15} />

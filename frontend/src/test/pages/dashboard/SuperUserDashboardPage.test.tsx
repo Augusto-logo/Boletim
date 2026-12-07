@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthContext'
 import type { User } from '@/auth/types'
 import { getWhatsAppStatus } from '@api/whatsapp'
-import { AdminDashboardPage } from '@pages/dashboard/AdminDashboardPage'
 import { getDashboardSummary } from '@pages/dashboard/services'
+import { SuperUserDashboardPage } from '@pages/dashboard/SuperUserDashboardPage'
 
 vi.mock('@pages/dashboard/services', () => ({
   getDashboardSummary: vi.fn(),
@@ -19,12 +19,10 @@ vi.mock('@api/whatsapp', () => ({
 const admin: User = {
   id: 1,
   username: 'admin',
-  display_name: 'Admin Example',
-  role: 'administrator',
+  display_name: 'Superusuário',
   must_change_password: false,
   is_active: true,
-  phone_number: null,
-  is_super_user: false,
+  is_super_user: true,
 }
 
 function renderDashboard(user: User = admin) {
@@ -39,13 +37,13 @@ function renderDashboard(user: User = admin) {
           logout: vi.fn(),
         }}
       >
-        <AdminDashboardPage />
+        <SuperUserDashboardPage />
       </AuthContext.Provider>
     </MemoryRouter>,
   )
 }
 
-describe('AdminDashboardPage', () => {
+describe('SuperUserDashboardPage', () => {
   beforeEach(() => {
     vi.mocked(getWhatsAppStatus).mockResolvedValue({
       status: 'connected',
@@ -58,18 +56,18 @@ describe('AdminDashboardPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the three administrative cards and the professor count', async () => {
-    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 4 })
+  it('shows the three Superusuário cards and the user count', async () => {
+    vi.mocked(getDashboardSummary).mockResolvedValue({ user_count: 4 })
     renderDashboard()
 
     expect(
-      screen.getByText('Gerenciamento de professores e boletins.'),
+      screen.getByText('Gerenciamento de Usuários e boletins.'),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Gerenciar boletins' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Gerenciar professores' }),
+      screen.getByRole('heading', { name: 'Gerenciar Usuários' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Formulário de envio de boletins' }),
@@ -78,16 +76,17 @@ describe('AdminDashboardPage', () => {
     expect(
       screen.getByRole('link', { name: /Acessar boletins/ }),
     ).toHaveAttribute('href', '/boletins')
-    expect(
-      screen.getByRole('link', { name: /Ver professores/ }),
-    ).toHaveAttribute('href', '/professores')
+    expect(screen.getByRole('link', { name: /Ver Usuários/ })).toHaveAttribute(
+      'href',
+      '/usuarios',
+    )
     expect(
       screen.getByRole('link', { name: /Abrir formulário/ }),
     ).toHaveAttribute('href', '/enviar-boletins')
   })
 
   it('shows the initial-password notice with a direct link', () => {
-    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 0 })
+    vi.mocked(getDashboardSummary).mockResolvedValue({ user_count: 0 })
     renderDashboard({ ...admin, must_change_password: true })
 
     expect(
@@ -99,7 +98,7 @@ describe('AdminDashboardPage', () => {
   })
 
   it('shows the institutional WhatsApp notice when no number is registered', async () => {
-    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 0 })
+    vi.mocked(getDashboardSummary).mockResolvedValue({ user_count: 0 })
     vi.mocked(getWhatsAppStatus).mockResolvedValue({
       status: 'not_configured',
       phone_number: null,
@@ -115,7 +114,7 @@ describe('AdminDashboardPage', () => {
   })
 
   it('hides the institutional WhatsApp notice while the number is registered', async () => {
-    vi.mocked(getDashboardSummary).mockResolvedValue({ professor_count: 0 })
+    vi.mocked(getDashboardSummary).mockResolvedValue({ user_count: 0 })
     renderDashboard()
 
     await waitFor(() => expect(getWhatsAppStatus).toHaveBeenCalled())

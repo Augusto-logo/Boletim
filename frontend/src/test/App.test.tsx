@@ -7,26 +7,45 @@ import { AuthContext } from '@/auth/AuthContext'
 import type { User } from '@/auth/types'
 
 vi.mock('@pages/dashboard/services', () => ({
-  getDashboardSummary: vi.fn().mockResolvedValue({ professor_count: 2 }),
+  getDashboardSummary: vi.fn().mockResolvedValue({ user_count: 2 }),
 }))
 
-const temporaryAdmin: User = {
+vi.mock('@api/whatsapp', () => ({
+  getWhatsAppStatus: vi.fn().mockResolvedValue({
+    status: 'connected',
+    phone_number: '+5533998605771',
+  }),
+}))
+
+const temporarySuperUser: User = {
   id: 5,
   username: 'admin',
   display_name: 'Admin Exemplo',
-  role: 'administrator',
   must_change_password: true,
   is_active: true,
-  phone_number: null,
+  is_super_user: true,
+}
+
+const superUser: User = {
+  ...temporarySuperUser,
+  must_change_password: false,
+}
+
+const user: User = {
+  id: 6,
+  username: 'servidor',
+  display_name: 'Usuário Exemplo',
+  must_change_password: false,
+  is_active: true,
   is_super_user: false,
 }
 
-function renderApp(path: string) {
+function renderApp(path: string, currentUser: User = temporarySuperUser) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthContext.Provider
         value={{
-          user: temporaryAdmin,
+          user: currentUser,
           loading: false,
           refresh: vi.fn(),
           login: vi.fn(),
@@ -53,8 +72,8 @@ describe('App access routes', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps administrative pages behind the initial-password change', () => {
-    renderApp('/professores')
+  it('keeps Superusuário pages behind the initial-password change', () => {
+    renderApp('/usuarios')
 
     expect(
       screen.getByRole('heading', { name: 'Defina sua senha' }),
@@ -66,6 +85,43 @@ describe('App access routes', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Defina sua senha' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the Superusuário dashboard and menu entries', () => {
+    renderApp('/painel', superUser)
+
+    expect(
+      screen.getByRole('heading', { name: 'Olá, Admin Exemplo' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Usuários' })).toHaveAttribute(
+      'href',
+      '/usuarios',
+    )
+    expect(screen.getByRole('link', { name: 'Boletins' })).toHaveAttribute(
+      'href',
+      '/boletins',
+    )
+  })
+
+  it('shows only the sending card to a Usuário', () => {
+    renderApp('/painel', user)
+
+    expect(
+      screen.getByRole('heading', { name: 'Olá, Usuário Exemplo' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Formulário de envio de boletins' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Usuários' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Boletins' })).toBeNull()
+  })
+
+  it('redirects a Usuário away from Superusuário-only routes', () => {
+    renderApp('/usuarios', user)
+
+    expect(
+      screen.getByRole('heading', { name: 'Olá, Usuário Exemplo' }),
     ).toBeInTheDocument()
   })
 })

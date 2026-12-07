@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '@/auth/AuthContext'
-import { ProfessorDashboardPage } from '@pages/dashboard/ProfessorDashboardPage'
+import { UserDashboardPage } from '@pages/dashboard/UserDashboardPage'
 
-describe('ProfessorDashboardPage', () => {
+describe('UserDashboardPage', () => {
   it('shows only the report-card sending form card and the password notice', () => {
     render(
       <MemoryRouter>
@@ -13,12 +13,10 @@ describe('ProfessorDashboardPage', () => {
           value={{
             user: {
               id: 3,
-              username: 'teacher',
-              display_name: 'Teacher Example',
-              role: 'professor',
+              username: 'servidor',
+              display_name: 'Usuário Exemplo',
               must_change_password: true,
               is_active: true,
-              phone_number: null,
               is_super_user: false,
             },
             loading: false,
@@ -27,7 +25,7 @@ describe('ProfessorDashboardPage', () => {
             logout: vi.fn(),
           }}
         >
-          <ProfessorDashboardPage />
+          <UserDashboardPage />
         </AuthContext.Provider>
       </MemoryRouter>,
     )
