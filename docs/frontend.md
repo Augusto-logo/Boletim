@@ -16,7 +16,7 @@ O frontend React implementa os fluxos de autenticação, contas, cursos, boletin
 
 - Todo estilo de componente deve ser declarado com utilitários Tailwind diretamente em `className`; não criar classes CSS nomeadas para componentes. CSS global fica restrito à importação do Tailwind, tema/cores e estilos-base globais.
 - Quando um padrão de interface precisar ser reutilizado, extrair um componente React reutilizável em `src/components/`.
-- Cada página tem seu próprio diretório em `src/pages/<pagina>/`, com o componente principal nomeado `<PageName>.tsx`. As variantes que representam a mesma página/rota ficam juntas; por exemplo, os dashboards de Administrador e Professor ficam em `src/pages/dashboard/`.
+- Cada página tem seu próprio diretório em `src/pages/<pagina>/`, com o componente principal nomeado `<PageName>.tsx`. As variantes que representam a mesma página/rota ficam juntas; por exemplo, os painéis do Superusuário e do Usuário ficam em `src/pages/dashboard/`.
 - Imports internos devem usar `@/` para a raiz `src/` ou aliases por área: `@pages/`, `@components/`, `@api/`, `@utils/` e `@test/` (por exemplo, `@pages/dashboard/services` e `@components/Button`). Os aliases são configurados tanto no TypeScript quanto no Vite/Vitest.
 - Prettier usa o plugin oficial de Tailwind para ordenar classes dentro de `className` e um plugin para ordenar imports.
 - O diretório da página contém `hooks.tsx`, `services.ts` e `components.tsx`, mesmo que algum desses arquivos esteja vazio. `context/` e `utils.ts` são opcionais, mas devem ser criados quando houver contexto ou utilitários específicos da página.
@@ -37,15 +37,21 @@ O cliente usa caminhos relativos, por exemplo `/api/v1/...`, para compartilhar o
 
 O cliente Axios compartilhado usa URL-base relativa e integra autenticação JWT Bearer com renovação por cookie HttpOnly. O backend é a fonte de verdade para autenticação, validação e permissão. Consulte [autenticação e autorização](authentication-authorization.md) para os contratos atuais e os controles adicionais mantidos para implementação.
 
-## Fluxo do Professor
+## Fluxo do Usuário
 
-0. O Professor acessa a interface com conta criada pelo Administrador e define a senha inicial antes de acessar as demais páginas.
+0. O Usuário acessa a interface com conta criada pelo Superusuário e define a senha inicial antes de acessar as demais páginas.
 1. Abrir o formulário pelo cartão do painel.
-2. Carregar uma vez as opções autenticadas de Curso, Turma e aluno/boletim no período corrente. O backend limita as opções aos cursos atribuídos ao Professor.
-3. Selecionar o aluno/boletim. O usuário pode enviar para o número do próprio perfil ou informar DDD e número local do Responsável.
-4. Enviar diretamente ao clicar, sem confirmação intermediária, chamando a API FastAPI com o ID do boletim e o telefone; o backend resolve e autoriza o PDF.
+2. Carregar uma vez as opções autenticadas de Curso, Turma e aluno/boletim no período corrente; todos os boletins disponíveis são oferecidos.
+3. Selecionar o aluno/boletim e informar DDD e número local do Responsável.
+4. Enviar diretamente ao clicar, sem confirmação intermediária, chamando a API FastAPI com o ID do boletim e o telefone; o backend resolve o PDF.
 5. Exibir o resultado retornado pela operação Neonize.
 6. Em timeout ou resultado incerto, apresenta mensagem clara e não reenvia automaticamente. O formulário mantém os dados para a decisão manual do usuário.
+
+## Navegação por tipo de conta
+
+- O menu lateral exibe “Boletins” e “Usuários” somente para o Superusuário; “Enviar boletins”, “Meu perfil” e “Sair” ficam disponíveis para todos.
+- Rotas `/boletins` e `/usuarios` redirecionam o Usuário para o painel; o backend também recusa essas operações com `403`.
+- O painel do Superusuário tem três cartões (gerenciar boletins, gerenciar Usuários com contagem e formulário de envio); o painel do Usuário tem apenas o cartão do formulário.
 
 ## Acessibilidade e estados de interface
 

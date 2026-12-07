@@ -6,11 +6,11 @@ O backend possui aplicação FastAPI, Swagger UI, persistência PostgreSQL.
 
 Módulos: Contas (accounts) , cursos (courses), autorização (authorization), processamento de boletins (report-card) e integração com WhatsApp via Neonize.
 
-O frontnend possui aplicação React, Vite e pnpm, com interface de login, cadastro de Professores, importação de boletins em lote e envio de boletins individuais.
+O frontend possui aplicação React, Vite e pnpm, com interface de login, cadastro de Usuários, importação de boletins em lote e envio de boletins individuais.
 
 ## Objetivo do sistema
 
-O sistema permite o cadastro de Professores, importação de boletins em lote e envio de documentos individuais aos Responsáveis por WhatsApp. Os lotes ficam disponíveis após o processamento integral e podem ser excluídos pelo Administrador.
+O sistema permite o cadastro de Usuários pelo Superusuário, importação de boletins em lote e envio de documentos individuais aos Responsáveis por WhatsApp. Os lotes ficam disponíveis após o processamento integral e podem ser excluídos pelo Superusuário.
 
 ## Tecnologias e responsabilidades
 

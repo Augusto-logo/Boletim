@@ -8,7 +8,7 @@ O ambiente atual usa HTTP e não deve ser exposto à Internet nem usado com dado
 
 ## Autenticação
 
-A autenticação local, autorização, sessões e renovação estão implementadas conforme [authentication-authorization.md](authentication-authorization.md), incluindo expiração por inatividade, limitação de tentativas e revogação das sessões da conta quando um Administrador redefine sua senha. Não há revogação administrativa manual geral.
+A autenticação local, autorização, sessões e renovação estão implementadas conforme [authentication-authorization.md](authentication-authorization.md), incluindo expiração por inatividade, limitação de tentativas e revogação das sessões da conta quando o Superusuário redefine sua senha. Não há revogação administrativa manual geral.
 
 ## Dados e operação
 

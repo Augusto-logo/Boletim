@@ -2,25 +2,25 @@
 
 Este documento registra os fluxos arquiteturais em alto nível. Envios são síncronos e não mantêm histórico nem estado de entrega; em falhas incertas não há repetição automática.
 
-## Papéis
+## Tipos de conta
 
-### Administrador
+### Superusuário
 
-- Existem várias contas Administradoras possíveis, incluindo uma conta Superusuária provisionada por procedimento controlado. Administradores cadastram Professores, definem credenciais iniciais e administram cursos atribuídos.
-- Pode criar professor sem curso atribuído; essa conta pode autenticar, mas não encontra boletins para enviar.
-- Edita dados e atribuições de Curso de Professores, desativa ou reativa contas e pode excluir permanentemente contas elegíveis. A exclusão remove sessões e vínculos da conta, mas preserva Cursos e registros acadêmicos.
-- Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; Administradores podem excluir lotes de boletins.
+- Conta única, provisionada por procedimento controlado (`make create_super_user`). Não há várias contas administradoras.
+- Cadastra, edita, desativa, reativa e exclui permanentemente contas de Usuários e redefine senhas temporárias. A conta do Superusuário não pode ser desativada nem excluída.
+- Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; o Superusuário pode excluir lotes de boletins.
 - Configura o ano e o período letivo corrente.
 - Configura e verifica a sessão institucional Neonize.
-- Pode solicitar envio de um boletim a um único telefone por solicitação, independentemente do curso/turma.
-- A área operacional do Administrador apresenta seções de gerenciamento de Professores e de boletins.
+- Envia qualquer boletim disponível a um único telefone por solicitação, informando DDD e número local.
+- O painel apresenta o formulário de envio, o gerenciamento de boletins e o gerenciamento de Usuários com a contagem de usuários.
 
-### Professor
+### Usuário
 
-- Autentica com conta criada pelo Administrador e define a senha inicial antes de acessar as demais páginas.
-- Não acessa operações administrativas; depois da senha inicial, pode editar nome, username, telefone e senha próprios em “Meu perfil”. O perfil não exibe a configuração do período letivo corrente.
-- Consulta e envia somente boletins dos cursos atribuídos ao seu perfil.
-- Pode enviar para o número de WhatsApp do próprio perfil ou informar o DDD e o número do Responsável.
+- Autentica com conta criada pelo Superusuário e define a senha inicial antes de acessar as demais páginas.
+- Não acessa operações de gestão; depois da senha inicial, pode editar nome, username e senha próprios em “Meu perfil”.
+- Consulta e envia qualquer boletim disponível no período corrente, sem restrição por Curso ou turma.
+- Envia somente para o DDD e o número do Responsável informados no formulário.
+- O painel apresenta o formulário de envio e o aviso de senha inicial.
 
 ### Responsável
 
@@ -46,16 +46,15 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 - A identidade do conjunto de boletins é curso, turma, ano letivo e período (1, 2 ou 3); uma segunda carga para a mesma combinação é rejeitada como duplicada, sem substituir dados ou arquivos.
 - A combinação deve ser única também no banco, protegendo contra uploads concorrentes.
 - A configuração persistida de período corrente fornece o ano/período padrão para listagens que omitam ambos. Upload sempre usa ano e período extraídos do PDF; mudar o período corrente não altera registros existentes.
-- Listagens do formulário de envio exigem curso e turma, além de Ano e período. Caso o Administrador não tenha definido período corrente, o formulário não exibe boletins.
+- Listagens do formulário de envio exigem curso e turma, além de Ano e período. Caso o Superusuário não tenha definido período corrente, o formulário não exibe boletins.
 
 ## Fluxo de envio implementado
 
-1. O formulário carrega as opções autenticadas do período corrente; Administradores recebem cursos com boletins disponíveis e Professores recebem somente cursos atribuídos.
+1. O formulário carrega as opções autenticadas do período corrente; qualquer conta autenticada recebe todos os cursos com boletins disponíveis.
 2. O usuário escolhe curso, turma e aluno. O formulário guarda o ID inteiro do boletim individual, pois nome de exibição pode se repetir.
-3. Administradores podem solicitar envio para qualquer boletim disponível. Professores só podem enviar boletins de cursos atribuídos; pareamento, status e ping(teste de conectividade para o WhatsApp) permanecem exclusivos de Administradores.
-4. Cada solicitação tem um único PDF e um único destinatário. “Enviar para mim” usa o telefone do perfil; “Enviar para responsável” usa DDD e número local. Ambas chamam o mesmo endpoint de envio.
-5. O telefone do perfil é opcional e armazenado em E.164 com `+`. Para chamadas de envio, o frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone. A validação de interface do telefone do Responsável exige DDD de dois dígitos e número local de oito ou nove dígitos.
-   - A API autenticada oferece consulta do próprio perfil para obter o telefone opcional.
+3. Qualquer conta autenticada pode solicitar envio para qualquer boletim disponível; não há restrição por Curso ou turma. Pareamento, status e ping (teste de conectividade para o WhatsApp) permanecem exclusivos do Superusuário.
+4. Cada solicitação tem um único PDF e um único destinatário. O formulário usa apenas o DDD e o número local do Responsável; não existe envio para o próprio usuário.
+5. O frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone. A validação de interface exige DDD de dois dígitos e número local de oito ou nove dígitos.
 6. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor.
 7. O `service` coordena o envio dos bytes do PDF a um único destino pela integração Neonize.
 8. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma apenas a aceitação do envio, não a entrega nem  a leitura do arquivo.
@@ -66,8 +65,8 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 
 | Registro | Responsabilidade |
 |---|---|
-| Usuário | Nome opcional, credenciais, papel, estado ativo e telefone WhatsApp opcional. |
-| Curso | Unidade canônica cadastrada pelo Administrador, associada aos lotes e usada para limitar a autorização dos Professores. |
+| Usuário | Nome opcional, credenciais, indicador de Superusuário e estado ativo. |
+| Curso | Unidade canônica cadastrada pelo Superusuário e associada aos lotes. |
 | Turma | Agrupamento de alunos dentro de curso e período letivo. |
 | Período corrente | Ano e período usados como padrão em consultas sem período explícito. |
 | Lote | Agrupamento de boletins individuais de um curso, turma e ano/período, criado por uma carga única. |

@@ -1,35 +1,37 @@
 # Vocabulário do domínio
 
-- **Curso**: unidade acadêmica cadastrada pelo Administrador, que organiza os boletins e delimita quais boletins um Professor pode acessar. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
-- **Exclusão de Curso**: remoção permanente de um Curso e dos lotes, boletins individuais e vínculos com Professores associados a ele.
-- **Administrador**: usuário com acesso administrativo ao sistema e permissão para enviar qualquer boletim cadastrado, independentemente do curso ou turma. Podem existir várias contas Administradoras.
-- **Superusuário**: conta Administradora especial criada para o provisionamento inicial do sistema; é a autoridade administrativa que não pode ser removida nem ter seu tipo ou identificador especial alterado.
+- **Curso**: unidade acadêmica cadastrada pelo Superusuário, que organiza os boletins. Não limita o acesso de nenhum usuário a boletins. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
+- **Exclusão de Curso**: remoção permanente de um Curso e dos lotes e boletins individuais associados a ele.
+- **Usuário**: conta de servidor que acessa o sistema para consultar e enviar qualquer boletim disponível e editar o próprio perfil. _Evitar_: Professor, Administrador, operador.
+- **Superusuário**: conta especial e única, criada no provisionamento inicial, com todas as capacidades de Usuário e as operações exclusivas do sistema: gerenciar Usuários, Cursos, lotes de boletins, período corrente e a sessão institucional do WhatsApp. Não pode ser removido nem ter seu username alterado. _Evitar_: Administrador, Superadministrador.
+- **Tipo de conta**: condição única de Superusuário, indicada por `is_super_user`; toda conta que não é Superusuário é Usuário. Não existe outro papel.
+- **Gestão de Usuários**: operação exclusiva do Superusuário para cadastrar, editar, desativar, reativar e excluir permanentemente contas de Usuário.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.
 - **Exclusão de Conta**: remoção permanente da identidade de usuário do sistema, sem possibilidade de reativação e liberando seu username para reutilização. _Evitar_: desativação de conta.
-- **Área operacional do Administrador**: interface de trabalho cotidiano para gerenciar Professores, atribuições de Curso, boletins e configurações administrativas do sistema.
-- **Professor**: usuário do sistema com permissão de solicitar envios de boletins cadastrados nos cursos atribuídos ao seu perfil. Pode existir sem cursos atribuídos, caso em que ainda não tem boletins disponíveis para enviar.
+- **Área operacional do Superusuário**: interface de trabalho cotidiano para gerenciar Usuários, Cursos, boletins e configurações do sistema.
 - **Turma**: agrupamento de alunos dentro de um curso, extraído do PDF de boletim em lote.
 - **Nome normalizado de curso**: forma usada para comparar nomes de curso, ignorando diferenças de caixa e espaços excedentes, sem inferir equivalência entre grafias diferentes.
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
-- **Período corrente**: configuração global de ano e período letivo (1, 2 ou 3) usada como padrão em consultas sem período explícito; Administradores podem alterá-la, e todos os usuários autenticados podem consultá-la.
+- **Período corrente**: configuração global de ano e período letivo (1, 2 ou 3) usada como padrão em consultas sem período explícito; o Superusuário pode alterá-la, e todos os usuários autenticados podem consultá-la.
 - **Boletim em lote**: PDF padronizado que reúne os boletins de vários alunos de um curso, turma e período letivo.
 - **Boletim individual**: boletim de um aluno, correspondente a duas páginas do documento institucional, associado ao curso, turma e período letivo.
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
 - **Exclusão de lote de boletins**: remoção permanente do lote e de seus boletins individuais associados; o Curso permanece cadastrado.
 - **Nome de exibição do aluno**: nome usado para identificar o aluno nas listagens; nomes iguais sem distinção entre maiúsculas e minúsculas dentro do mesmo lote recebem sufixos numéricos, sem alterar o nome extraído do documento.
-- **Lote disponibilizado**: lote cujos boletins individuais ficam disponíveis para consulta pelos usuários autorizados após o processamento e cadastro integral.
-- **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o administrador é notificado e nenhum lote ou boletim individual é persistido.
-- **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados pelos usuários autorizados após o cadastro completo.
+- **Lote disponibilizado**: lote cujos boletins individuais ficam disponíveis para consulta e envio pelos usuários autenticados após o processamento e cadastro integral.
+- **Lote com divergência acadêmica**: PDF em que curso, turma ou período extraídos da primeira e da última dupla de páginas não coincidem; o Superusuário é notificado e nenhum lote ou boletim individual é persistido.
+- **Disponibilização**: condição em que os boletins individuais de um lote podem ser consultados e enviados pelos usuários autenticados após o cadastro completo.
 - **Responsável**: destinatário do boletim pelo WhatsApp; não possui conta no sistema na primeira versão.
-- **Número remetente institucional**: número E.164 configurado globalmente para o sistema, pareado com o WhatsApp institucional e usado para enviar boletins aos destinatários; não pertence ao perfil pessoal de um Administrador.
-- **Pareamento institucional**: vinculação do Número remetente institucional à sessão do WhatsApp do sistema, iniciada por um Administrador e confirmada por código no aparelho.
+- **Número remetente institucional**: número E.164 configurado globalmente para o sistema, pareado com o WhatsApp institucional e usado para enviar boletins aos destinatários; não pertence ao perfil pessoal de um Usuário.
+- **Pareamento institucional**: vinculação do Número remetente institucional à sessão do WhatsApp do sistema, iniciada pelo Superusuário e confirmada por código no aparelho.
 - **Desvinculação do número institucional**: remoção do Número remetente institucional, que invalida a sessão pareada e impede envios até um novo pareamento.
-- **Número do usuário**: número WhatsApp associado ao perfil de um usuário e que pode ser escolhido como destinatário de um boletim.
-- **Enviar para mim**: modalidade de Envio que usa o Número do usuário associado ao perfil autenticado como destinatário.
-- **Enviar para responsável**: modalidade de Envio que usa o telefone informado para aquela solicitação; o Responsável não precisa ter conta no sistema.
-- **DDD**: código brasileiro de área telefônica, informado separadamente do número local ao endereçar um Envio para responsável.
-- **Perfil da conta**: dados de nome de exibição e username obrigatórios e número do usuário opcional, associados à identidade autenticada; Administradores e Professores podem alterar os próprios dados, e Administradores podem alterar perfis de outros usuários.
+- **Destinatário do Envio**: telefone brasileiro informado a cada solicitação, composto por DDD e número local; não precisa ter conta no sistema e não é lido do perfil de nenhum usuário.
+- **DDD**: código brasileiro de área telefônica, informado separadamente do número local ao endereçar um Envio.
+- **Perfil da conta**: dados de nome de exibição e username obrigatórios associados à identidade autenticada; o próprio usuário pode alterar seus dados, e o Superusuário pode alterar perfis de outras contas. Não armazena telefone.
+- **Perfil do Superusuário**: perfil da conta Superusuária, que também concentra a configuração do período corrente. Não difere do perfil de um Usuário em dados armazenados.
 - **Bloqueio de login**: impedimento temporário de novas tentativas de login para um username a partir de um IP, iniciado após falhas repetidas de credencial. Não é histórico de autenticação e é descartado ao expirar o prazo ou quando a credencial daquele username é substituída.
 - **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
-- **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Expira após 30 minutos sem uma interação bem-sucedida com uma função do produto ou ao completar 24 horas desde o login, o que ocorrer primeiro, igualmente com “manter conectado”. O logout encerra a sessão do navegador atual; a redefinição de senha por Administrador encerra todas as sessões da conta afetada, inclusive do Superusuário. Não há revogação administrativa manual geral.
-- **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um usuário autorizado (Professor ou Administrador) a um único número WhatsApp escolhido para aquela solicitação.
+- **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Expira após 30 minutos sem uma interação bem-sucedida com uma função do produto ou ao completar 24 horas desde o login, o que ocorrer primeiro, igualmente com “manter conectado”. O logout encerra a sessão do navegador atual; a redefinição de senha pelo Superusuário encerra todas as sessões da conta afetada, inclusive do Superusuário. Não há revogação administrativa manual geral.
+- **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um Usuário ou pelo Superusuário a um único telefone informado na própria solicitação.
+- **Bloqueio de PDF por senha**: proteção do PDF individual enviado por uma senha que o destinatário precisa informar para abri-lo. É requisito do sistema, ainda sem implementação.
+- **Coloração de notas**: destaque visual das notas de etapa no PDF individual segundo as regras acadêmicas da instituição. É requisito do sistema, ainda sem implementação.

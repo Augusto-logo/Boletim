@@ -47,13 +47,13 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 
 - Não há revisão visual nem confirmação explícita de disponibilização; o lote válido fica disponível após persistência integral.
 - Uma segunda carga para curso/turma/ano/período já existente é rejeitada com conflito; não há versionamento ou substituição nesta etapa.
-- Administradores podem excluir lotes individualmente. Não há arquivamento de lotes; excluir um curso também remove seus lotes, boletins, vínculos e PDFs, e a resposta informa contagens e falhas parciais.
+- O Superusuário pode excluir lotes individualmente. Não há arquivamento de lotes; excluir um curso também remove seus lotes, boletins e PDFs, e a resposta informa contagens e falhas parciais.
 
 ## Listagem e período corrente
 
 - A listagem exige curso e turma. Ano e período são aceitos em conjunto; se omitidos, o período corrente persistido é usado.
 - A configuração do período corrente é administrada por endpoint protegido. Uma consulta sem ano/período falha se a configuração inicial ainda não tiver sido definida.
-- Professores autenticados podem listar boletins somente dos cursos atribuídos.
+- Qualquer conta autenticada pode listar boletins de qualquer Curso.
 - A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
 ## Implementação futura: grifo de notas
