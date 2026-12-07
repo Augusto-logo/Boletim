@@ -6,10 +6,10 @@ import { AdminDashboardPage } from '@pages/dashboard/AdminDashboardPage'
 import { ProfessorDashboardPage } from '@pages/dashboard/ProfessorDashboardPage'
 import { LoginPage } from '@pages/login/LoginPage'
 import { SetPasswordPage } from '@pages/password/SetPasswordPage'
-import { ProfessorsPage } from '@pages/professors/ProfessorsPage'
 import { ProfilePage } from '@pages/profile/ProfilePage'
 import { ReportCardsPage } from '@pages/report-cards/ReportCardsPage'
 import { SendReportCardPage } from '@pages/send-report-card/SendReportCardPage'
+import { UsersPage } from '@pages/users/UsersPage'
 
 function HomeRedirect() {
   const { user } = useAuth()
@@ -67,10 +67,10 @@ export default function App() {
           }
         />
         <Route
-          path="/professores"
+          path="/usuarios"
           element={
-            user?.role === 'administrator' && !user.must_change_password ? (
-              <ProfessorsPage />
+            user?.is_super_user && !user.must_change_password ? (
+              <UsersPage />
             ) : user?.must_change_password ? (
               <Navigate to="/definir-senha" replace />
             ) : (

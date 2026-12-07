@@ -12,25 +12,19 @@ import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { FieldError } from '@components/FieldError'
 import { TextInput } from '@components/TextInput'
-import type {
-  Professor,
-  ProfessorCourse,
-  ProfessorDraft,
-  ProfessorEditDraft,
-} from '@pages/professors/types'
-import { formatBrazilPhone } from '@utils/phoneUtils'
+import type { UserAccount, UserDraft, UserEditDraft } from '@pages/users/types'
 
-type ProfessorFormProps = {
-  draft: ProfessorDraft
+type UserFormProps = {
+  draft: UserDraft
   fieldErrors: Record<string, string>
   error: string
   busy: boolean
-  onDraftChange: (draft: ProfessorDraft) => void
+  onDraftChange: (draft: UserDraft) => void
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void
   onCancel: () => void
 }
 
-export function ProfessorForm({
+export function UserForm({
   draft,
   fieldErrors,
   error,
@@ -38,7 +32,7 @@ export function ProfessorForm({
   onDraftChange,
   onSubmit,
   onCancel,
-}: ProfessorFormProps) {
+}: UserFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -51,8 +45,8 @@ export function ProfessorForm({
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="professor-form-title"
-      aria-describedby="professor-form-description"
+      aria-labelledby="user-form-title"
+      aria-describedby="user-form-description"
       onCancel={(event) => {
         event.preventDefault()
         onCancel()
@@ -68,9 +62,9 @@ export function ProfessorForm({
             <UserRoundPen size={19} />
           </span>
           <div>
-            <h2 id="professor-form-title">Novo Professor</h2>
+            <h2 id="user-form-title">Novo Usuário</h2>
             <p
-              id="professor-form-description"
+              id="user-form-description"
               className="text-boletim-muted m-0 text-[11px]"
             >
               A senha inicial deverá ser alterada no primeiro acesso.
@@ -89,13 +83,13 @@ export function ProfessorForm({
                 }
                 aria-invalid={Boolean(fieldErrors.display_name)}
                 aria-describedby={
-                  fieldErrors.display_name ? 'professor-name-error' : undefined
+                  fieldErrors.display_name ? 'user-name-error' : undefined
                 }
                 maxLength={255}
                 required
               />
               {fieldErrors.display_name && (
-                <FieldError id="professor-name-error">
+                <FieldError id="user-name-error">
                   {fieldErrors.display_name}
                 </FieldError>
               )}
@@ -109,50 +103,15 @@ export function ProfessorForm({
                 }
                 aria-invalid={Boolean(fieldErrors.username)}
                 aria-describedby={
-                  fieldErrors.username ? 'professor-username-error' : undefined
+                  fieldErrors.username ? 'user-username-error' : undefined
                 }
                 maxLength={100}
                 required
               />
               {fieldErrors.username && (
-                <FieldError id="professor-username-error">
+                <FieldError id="user-username-error">
                   {fieldErrors.username}
                 </FieldError>
-              )}
-            </label>
-            <label className="text-boletim-text flex flex-col gap-[7px] text-[11px] font-semibold">
-              WhatsApp (DDD + número)
-              <TextInput
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                placeholder="(31) 9 9999-0000"
-                value={draft.whatsapp_number}
-                onChange={(event) =>
-                  onDraftChange({
-                    ...draft,
-                    whatsapp_number: formatBrazilPhone(event.target.value),
-                  })
-                }
-                aria-invalid={Boolean(fieldErrors.whatsapp_number)}
-                aria-describedby={
-                  fieldErrors.whatsapp_number
-                    ? 'professor-phone-error'
-                    : 'professor-phone-help'
-                }
-                maxLength={17}
-              />
-              {fieldErrors.whatsapp_number ? (
-                <FieldError id="professor-phone-error">
-                  {fieldErrors.whatsapp_number}
-                </FieldError>
-              ) : (
-                <small
-                  id="professor-phone-help"
-                  className="text-boletim-muted text-[10px] font-normal"
-                >
-                  Opcional. Digite DDD e número.
-                </small>
               )}
             </label>
             <label className="text-boletim-text flex flex-col gap-[7px] text-[11px] font-semibold">
@@ -166,12 +125,12 @@ export function ProfessorForm({
                 }
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={
-                  fieldErrors.password ? 'professor-password-error' : undefined
+                  fieldErrors.password ? 'user-password-error' : undefined
                 }
                 required
               />
               {fieldErrors.password && (
-                <FieldError id="professor-password-error">
+                <FieldError id="user-password-error">
                   {fieldErrors.password}
                 </FieldError>
               )}
@@ -183,7 +142,7 @@ export function ProfessorForm({
               Cancelar
             </Button>
             <Button disabled={busy}>
-              {busy ? 'Salvando…' : 'Cadastrar Professor'}
+              {busy ? 'Salvando…' : 'Cadastrar Usuário'}
             </Button>
           </div>
         </form>
@@ -192,21 +151,19 @@ export function ProfessorForm({
   )
 }
 
-type ProfessorEditFormProps = {
-  professor: Professor
-  courses: ProfessorCourse[]
-  draft: ProfessorEditDraft
+type UserEditFormProps = {
+  user: UserAccount
+  draft: UserEditDraft
   fieldErrors: Record<string, string>
   error: string
   busy: boolean
-  onDraftChange: (draft: ProfessorEditDraft) => void
+  onDraftChange: (draft: UserEditDraft) => void
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void
   onCancel: () => void
 }
 
-export function ProfessorEditForm({
-  professor,
-  courses,
+export function UserEditForm({
+  user,
   draft,
   fieldErrors,
   error,
@@ -214,7 +171,7 @@ export function ProfessorEditForm({
   onDraftChange,
   onSubmit,
   onCancel,
-}: ProfessorEditFormProps) {
+}: UserEditFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -227,8 +184,8 @@ export function ProfessorEditForm({
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="professor-edit-title"
-      aria-describedby="professor-edit-description"
+      aria-labelledby="user-edit-title"
+      aria-describedby="user-edit-description"
       onCancel={(event) => {
         event.preventDefault()
         onCancel()
@@ -244,12 +201,14 @@ export function ProfessorEditForm({
             <NotebookPen size={19} />
           </span>
           <div>
-            <h2 id="professor-edit-title">Editar Professor</h2>
+            <h2 id="user-edit-title">Editar Usuário</h2>
             <p
-              id="professor-edit-description"
+              id="user-edit-description"
               className="text-boletim-muted m-0 text-[11px]"
             >
-              Atualize os dados e os cursos atribuídos a {professor.username}.
+              {user.is_super_user
+                ? 'O username do Superusuário não pode ser alterado.'
+                : `Atualize os dados de ${user.username}.`}
             </p>
           </div>
         </div>
@@ -264,15 +223,13 @@ export function ProfessorEditForm({
               }
               aria-invalid={Boolean(fieldErrors.display_name)}
               aria-describedby={
-                fieldErrors.display_name
-                  ? 'professor-edit-name-error'
-                  : undefined
+                fieldErrors.display_name ? 'user-edit-name-error' : undefined
               }
               maxLength={255}
               required
             />
             {fieldErrors.display_name && (
-              <FieldError id="professor-edit-name-error">
+              <FieldError id="user-edit-name-error">
                 {fieldErrors.display_name}
               </FieldError>
             )}
@@ -286,65 +243,19 @@ export function ProfessorEditForm({
               }
               aria-invalid={Boolean(fieldErrors.username)}
               aria-describedby={
-                fieldErrors.username
-                  ? 'professor-edit-username-error'
-                  : undefined
+                fieldErrors.username ? 'user-edit-username-error' : undefined
               }
               maxLength={100}
               required
+              readOnly={user.is_super_user}
+              aria-readonly={user.is_super_user}
             />
             {fieldErrors.username && (
-              <FieldError id="professor-edit-username-error">
+              <FieldError id="user-edit-username-error">
                 {fieldErrors.username}
               </FieldError>
             )}
           </label>
-          <fieldset
-            className="border-boletim-border rounded-md border p-3"
-            aria-describedby={
-              fieldErrors.course_ids ? 'professor-edit-course-error' : undefined
-            }
-          >
-            <legend className="text-boletim-text px-1 text-[11px] font-semibold">
-              Cursos atribuídos
-            </legend>
-            {courses.length ? (
-              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
-                {courses.map((course) => (
-                  <label
-                    key={course.id}
-                    className="text-boletim-text flex items-center gap-2 text-xs font-normal"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={draft.course_ids.includes(course.id)}
-                      onChange={() => {
-                        const nextCourseIds = draft.course_ids.includes(
-                          course.id,
-                        )
-                          ? draft.course_ids.filter((id) => id !== course.id)
-                          : [...draft.course_ids, course.id]
-                        onDraftChange({ ...draft, course_ids: nextCourseIds })
-                      }}
-                    />
-                    {course.name}
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <p className="text-boletim-muted m-0 text-[11px]">
-                Nenhum curso cadastrado.
-              </p>
-            )}
-            <small className="text-boletim-muted mt-2 block text-[10px] font-normal">
-              Um Professor pode ficar sem cursos atribuídos.
-            </small>
-            {fieldErrors.course_ids && (
-              <FieldError id="professor-edit-course-error">
-                {fieldErrors.course_ids}
-              </FieldError>
-            )}
-          </fieldset>
           {error && <FeedbackMessage variant="error">{error}</FeedbackMessage>}
           <div className="flex justify-end gap-[9px] pt-1.5">
             <Button variant="secondary" type="button" onClick={onCancel}>
@@ -360,23 +271,21 @@ export function ProfessorEditForm({
   )
 }
 
-type ProfessorDeleteConfirmationProps = {
-  professor: Professor
-  courseNames: string[]
+type UserDeleteConfirmationProps = {
+  user: UserAccount
   error: string
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
-export function ProfessorDeleteConfirmation({
-  professor,
-  courseNames,
+export function UserDeleteConfirmation({
+  user,
   error,
   busy,
   onConfirm,
   onCancel,
-}: ProfessorDeleteConfirmationProps) {
+}: UserDeleteConfirmationProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -389,8 +298,8 @@ export function ProfessorDeleteConfirmation({
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="professor-delete-title"
-      aria-describedby="professor-delete-description"
+      aria-labelledby="user-delete-title"
+      aria-describedby="user-delete-description"
       onCancel={(event) => {
         event.preventDefault()
         onCancel()
@@ -406,44 +315,30 @@ export function ProfessorDeleteConfirmation({
             <Trash2 size={18} />
           </span>
           <div>
-            <h2 id="professor-delete-title">Excluir conta permanentemente?</h2>
+            <h2 id="user-delete-title">Excluir conta permanentemente?</h2>
             <p
-              id="professor-delete-description"
+              id="user-delete-description"
               className="text-boletim-muted m-0 text-[11px]"
             >
               Esta ação não pode ser desfeita. O username ficará disponível para
-              outra conta. Cursos e boletins permanecem cadastrados.
+              outra conta. Boletins permanecem cadastrados.
             </p>
           </div>
         </div>
         <dl className="bg-boletim-background mb-4 grid gap-3 rounded-md p-4 text-xs">
           <div>
             <dt className="text-boletim-muted text-[10px] font-semibold">
-              Professor
+              Usuário
             </dt>
             <dd className="text-boletim-text m-0 mt-1 font-semibold">
-              {professor.display_name || '—'}
+              {user.display_name || '—'}
             </dd>
           </div>
           <div>
             <dt className="text-boletim-muted text-[10px] font-semibold">
-              Usuário
+              Login
             </dt>
-            <dd className="text-boletim-text m-0 mt-1">{professor.username}</dd>
-          </div>
-          <div>
-            <dt className="text-boletim-muted text-[10px] font-semibold">
-              Cursos atribuídos
-            </dt>
-            {courseNames.length ? (
-              <dd className="text-boletim-text m-0 mt-1">
-                {courseNames.join(', ')}
-              </dd>
-            ) : (
-              <dd className="text-boletim-muted m-0 mt-1">
-                Nenhum curso atribuído.
-              </dd>
-            )}
+            <dd className="text-boletim-text m-0 mt-1">{user.username}</dd>
           </div>
         </dl>
         {error && <FeedbackMessage variant="error">{error}</FeedbackMessage>}
@@ -465,62 +360,59 @@ export function ProfessorDeleteConfirmation({
   )
 }
 
-type ProfessorsTableProps = {
-  professors: Professor[]
-  visibleProfessors: Professor[]
+type UsersTableProps = {
+  users: UserAccount[]
+  visibleUsers: UserAccount[]
   search: string
   onSearchChange: (search: string) => void
-  onResetPassword: (professor: Professor) => void
-  onToggleStatus: (professor: Professor) => void
-  onEdit: (professor: Professor) => void
-  onDelete: (professor: Professor) => void
+  onResetPassword: (user: UserAccount) => void
+  onToggleStatus: (user: UserAccount) => void
+  onEdit: (user: UserAccount) => void
+  onDelete: (user: UserAccount) => void
 }
 
-export function ProfessorsTable({
-  professors,
-  visibleProfessors,
+export function UsersTable({
+  users,
+  visibleUsers,
   search,
   onSearchChange,
   onResetPassword,
   onToggleStatus,
   onEdit,
   onDelete,
-}: ProfessorsTableProps) {
+}: UsersTableProps) {
   return (
     <section className="border-boletim-border bg-boletim-surface overflow-hidden rounded-[11px] border shadow-sm">
       <div className="border-boletim-border flex items-center justify-between gap-[15px] border-b px-[22px] py-5 max-[620px]:flex-col max-[620px]:items-start">
         <div className="flex items-center gap-[10px]">
           <h2 className="text-boletim-navy m-0 text-[15px]">
-            Professores cadastrados
+            Usuários cadastrados
           </h2>
           <span className="bg-boletim-background text-boletim-muted rounded-[20px] px-2 py-[3px] text-[10px] font-bold">
-            {professors.length}
+            {users.length}
           </span>
         </div>
         <label className="border-boletim-border text-boletim-muted flex h-9 min-w-[min(290px,50%)] items-center gap-2 rounded-md border px-[10px] max-[620px]:w-full">
           <Search size={16} />
           <input
             className="text-boletim-text w-full min-w-0 border-0 text-[11px] outline-none"
-            aria-label="Buscar Professor"
+            aria-label="Buscar Usuário"
             placeholder="Buscar por nome ou usuário"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </label>
       </div>
-      {visibleProfessors.length ? (
+      {visibleUsers.length ? (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left whitespace-nowrap">
             <thead>
               <tr>
                 <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px] first:pl-[22px]">
-                  PROFESSOR
-                </th>
-                <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px]">
                   USUÁRIO
                 </th>
                 <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px]">
-                  WHATSAPP
+                  LOGIN
                 </th>
                 <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px]">
                   STATUS
@@ -532,72 +424,97 @@ export function ProfessorsTable({
               </tr>
             </thead>
             <tbody>
-              {visibleProfessors.map((professor) => (
-                <tr key={professor.id}>
+              {visibleUsers.map((user) => (
+                <tr key={user.id}>
                   <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px] first:pl-[22px]">
                     <span className="text-boletim-text flex items-center gap-[9px] font-semibold">
                       <span className="bg-boletim-background text-boletim-navy grid size-7 place-items-center rounded-full text-[11px]">
-                        {(professor.display_name || professor.username)
+                        {(user.display_name || user.username)
                           .slice(0, 1)
                           .toUpperCase()}
                       </span>
-                      {professor.display_name || '—'}
+                      {user.display_name || '—'}
+                      {user.is_super_user && (
+                        <span className="bg-boletim-teal/10 text-boletim-teal rounded-[20px] px-2 py-[2px] text-[9px] font-bold tracking-[0.5px]">
+                          SUPERUSUÁRIO
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px]">
-                    {professor.username}
-                  </td>
-                  <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px]">
-                    {professor.whatsapp_number || '—'}
+                    {user.username}
                   </td>
                   <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px]">
                     <span
                       className={`rounded-[20px] px-2 py-1 text-[10px] ${
-                        professor.is_active
+                        user.is_active
                           ? `bg-boletim-teal/10 text-boletim-teal`
                           : `bg-boletim-background text-boletim-muted`
                       }`}
                     >
-                      {professor.is_active ? 'Ativo' : 'Inativo'}
+                      {user.is_active ? 'Ativo' : 'Inativo'}
                     </span>
                   </td>
                   <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px]">
-                    <div className="flex items-center justify-end gap-[5px]">
-                      <button
-                        type="button"
-                        className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
-                        title="Editar Professor"
-                        aria-label={`Editar Professor ${professor.username}`}
-                        onClick={() => onEdit(professor)}
-                      >
-                        <NotebookPen size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="text-boletim-muted cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] hover:bg-red-50 hover:text-red-700"
-                        title="Excluir conta permanentemente"
-                        aria-label={`Excluir Professor ${professor.username}`}
-                        onClick={() => onDelete(professor)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
-                        title="Redefinir senha temporária"
-                        aria-label={`Redefinir senha de ${professor.username}`}
-                        onClick={() => onResetPassword(professor)}
-                      >
-                        <KeyRound size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
-                        onClick={() => onToggleStatus(professor)}
-                      >
-                        {professor.is_active ? 'Desativar' : 'Reativar'}
-                      </button>
-                    </div>
+                    {user.is_super_user ? (
+                      <div className="flex items-center justify-end gap-[5px]">
+                        <button
+                          type="button"
+                          className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
+                          title="Editar Usuário"
+                          aria-label={`Editar Usuário ${user.username}`}
+                          onClick={() => onEdit(user)}
+                        >
+                          <NotebookPen size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
+                          title="Redefinir senha temporária"
+                          aria-label={`Redefinir senha de ${user.username}`}
+                          onClick={() => onResetPassword(user)}
+                        >
+                          <KeyRound size={16} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-end gap-[5px]">
+                        <button
+                          type="button"
+                          className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
+                          title="Editar Usuário"
+                          aria-label={`Editar Usuário ${user.username}`}
+                          onClick={() => onEdit(user)}
+                        >
+                          <NotebookPen size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="text-boletim-muted cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px] hover:bg-red-50 hover:text-red-700"
+                          title="Excluir conta permanentemente"
+                          aria-label={`Excluir Usuário ${user.username}`}
+                          onClick={() => onDelete(user)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
+                          title="Redefinir senha temporária"
+                          aria-label={`Redefinir senha de ${user.username}`}
+                          onClick={() => onResetPassword(user)}
+                        >
+                          <KeyRound size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[6px] text-[10px]"
+                          onClick={() => onToggleStatus(user)}
+                        >
+                          {user.is_active ? 'Desativar' : 'Reativar'}
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -609,8 +526,8 @@ export function ProfessorsTable({
           <UsersRound size={26} />
           <p className="m-0 text-xs">
             {search
-              ? 'Nenhum Professor encontrado.'
-              : 'Nenhum Professor cadastrado ainda.'}
+              ? 'Nenhum Usuário encontrado.'
+              : 'Nenhum Usuário cadastrado ainda.'}
           </p>
         </div>
       )}

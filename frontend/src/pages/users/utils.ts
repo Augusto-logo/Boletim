@@ -1,47 +1,35 @@
-import { validateBrazilPhone } from '@utils/phoneUtils'
 import type {
-  Professor,
-  ProfessorDraft,
-  ProfessorEditDraft,
-  ProfessorEditPayload,
-  ProfessorUpdatePayload,
+  UserAccount,
+  UserDraft,
+  UserEditDraft,
+  UserEditPayload,
+  UserUpdatePayload,
 } from './types'
 
-export function professorUpdatePayload(
-  professor: Professor,
-): ProfessorUpdatePayload {
+export function userUpdatePayload(user: UserAccount): UserUpdatePayload {
   return {
-    is_active: !professor.is_active,
+    is_active: !user.is_active,
   }
 }
 
-export function validateProfessorDraft(
-  draft: ProfessorDraft,
-): Record<string, string> {
+export function validateUserDraft(draft: UserDraft): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!draft.display_name.trim())
     errors.display_name = 'Informe o nome completo.'
   if (!draft.username.trim()) errors.username = 'Informe o usuário.'
-  if (draft.whatsapp_number) {
-    const phoneError = validateBrazilPhone(draft.whatsapp_number)
-    if (phoneError) errors.whatsapp_number = phoneError
-  }
   if (!draft.password) errors.password = 'Informe a senha temporária.'
   return errors
 }
 
-export function professorEditPayload(
-  draft: ProfessorEditDraft,
-): ProfessorEditPayload {
+export function userEditPayload(draft: UserEditDraft): UserEditPayload {
   return {
     display_name: draft.display_name.trim(),
     username: draft.username.trim(),
-    course_ids: [...new Set(draft.course_ids)],
   }
 }
 
-export function validateProfessorEditDraft(
-  draft: ProfessorEditDraft,
+export function validateUserEditDraft(
+  draft: UserEditDraft,
 ): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!draft.display_name.trim())
@@ -50,12 +38,11 @@ export function validateProfessorEditDraft(
   return errors
 }
 
-export function professorFieldErrors(
+export function userFieldErrors(
   errors: Record<string, string>,
 ): Record<string, string> {
   const fieldMap: Record<string, string> = {
     name: 'display_name',
-    phone_number: 'whatsapp_number',
   }
   return Object.fromEntries(
     Object.entries(errors).map(([field, message]) => [

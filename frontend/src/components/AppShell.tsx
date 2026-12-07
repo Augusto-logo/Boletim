@@ -65,15 +65,15 @@ export function AppShell() {
           >
             <LayoutDashboard size={17} /> Visão geral
           </NavLink>
-          {user?.role === 'administrator' && !user.must_change_password && (
+          {user?.is_super_user && !user.must_change_password && (
             <NavLink
-              to="/professores"
+              to="/usuarios"
               className={({ isActive }) => sideLinkClass(isActive)}
             >
-              <UsersRound size={17} /> Professores
+              <UsersRound size={17} /> Usuários
             </NavLink>
           )}
-          {user?.role === 'administrator' && !user.must_change_password && (
+          {user?.is_super_user && !user.must_change_password && (
             <NavLink
               to="/boletins"
               className={({ isActive }) => sideLinkClass(isActive)}
