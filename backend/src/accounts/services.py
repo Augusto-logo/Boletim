@@ -21,7 +21,15 @@ from accounts.config import (
 from accounts.models import (
     AccountRole,
     AuthLoginThrottle,
+    AuthLoginThrottleBlockedUntil,
+    AuthLoginThrottleKeyHash,
+    AuthLoginThrottleUsernameHash,
+    AuthLoginThrottleWindowStartedAt,
     AuthSession,
+    AuthSessionId,
+    AuthSessionRefreshTokenHash,
+    AuthSessionRevokedAt,
+    AuthSessionUserId,
     User,
     UserCourseAssignment,
 )
@@ -98,10 +106,7 @@ async def rotate_auth_session(
 ) -> tuple[AuthSession, User, str]:
     auth_session = await session.scalar(
         select(AuthSession)
-        .where(
-            cast(Any, AuthSession.refresh_token_hash)
-            == hash_refresh_token(refresh_token)
-        )
+        .where(AuthSessionRefreshTokenHash == hash_refresh_token(refresh_token))
         .with_for_update()
     )
     now = datetime.now(UTC)
@@ -132,8 +137,7 @@ async def rotate_auth_session(
 async def revoke_auth_session(session: AsyncSession, refresh_token: str) -> None:
     auth_session = await session.scalar(
         select(AuthSession).where(
-            cast(Any, AuthSession.refresh_token_hash)
-            == hash_refresh_token(refresh_token)
+            AuthSessionRefreshTokenHash == hash_refresh_token(refresh_token)
         )
     )
     if auth_session is not None and auth_session.revoked_at is None:
@@ -163,7 +167,7 @@ async def record_auth_session_activity(session: AsyncSession, session_id: str) -
     """Advance a live session's activity after a successful product request."""
     now = datetime.now(UTC)
     auth_session = await session.scalar(
-        select(AuthSession).where(AuthSession.id == session_id).with_for_update()
+        select(AuthSession).where(AuthSessionId == session_id).with_for_update()
     )
     if (
         auth_session is None
@@ -256,8 +260,8 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
             await session.execute(
                 update(AuthSession)
                 .where(
-                    AuthSession.user_id == user.id,
-                    AuthSession.revoked_at.is_(None),
+                    AuthSessionUserId == user.id,
+                    AuthSessionRevokedAt.is_(None),
                 )
                 .values(revoked_at=datetime.now(UTC))
             )
@@ -389,13 +393,13 @@ async def login_throttle_remaining_seconds(
     """Return the remaining lockout time for one username/IP pair."""
     current = now or datetime.now(UTC)
     expired_window = and_(
-        AuthLoginThrottle.blocked_until.is_(None),
-        AuthLoginThrottle.window_started_at
+        AuthLoginThrottleBlockedUntil.is_(None),
+        AuthLoginThrottleWindowStartedAt
         <= current - timedelta(seconds=LOGIN_ATTEMPT_WINDOW_SECONDS),
     )
     expired_block = and_(
-        AuthLoginThrottle.blocked_until.is_not(None),
-        AuthLoginThrottle.blocked_until <= current,
+        AuthLoginThrottleBlockedUntil.is_not(None),
+        AuthLoginThrottleBlockedUntil <= current,
     )
     await session.execute(
         delete(AuthLoginThrottle).where(or_(expired_window, expired_block))
@@ -403,7 +407,7 @@ async def login_throttle_remaining_seconds(
     await session.commit()
     throttle = await session.scalar(
         select(AuthLoginThrottle)
-        .where(AuthLoginThrottle.key_hash == key_hash)
+        .where(AuthLoginThrottleKeyHash == key_hash)
         .with_for_update()
     )
     if throttle is None or throttle.blocked_until is None:
@@ -422,7 +426,7 @@ async def record_failed_login(
     current = now or datetime.now(UTC)
     throttle = await session.scalar(
         select(AuthLoginThrottle)
-        .where(AuthLoginThrottle.key_hash == key_hash)
+        .where(AuthLoginThrottleKeyHash == key_hash)
         .with_for_update()
     )
     if throttle is not None and throttle.blocked_until is not None:
@@ -446,7 +450,7 @@ async def record_failed_login(
             await session.rollback()
             throttle = await session.scalar(
                 select(AuthLoginThrottle)
-                .where(AuthLoginThrottle.key_hash == key_hash)
+                .where(AuthLoginThrottleKeyHash == key_hash)
                 .with_for_update()
             )
             if throttle is None:
@@ -466,7 +470,7 @@ async def record_failed_login(
 async def clear_login_throttle(session: AsyncSession, key_hash: str) -> None:
     """Clear failed-login state after a valid credential pair."""
     await session.execute(
-        delete(AuthLoginThrottle).where(AuthLoginThrottle.key_hash == key_hash)
+        delete(AuthLoginThrottle).where(AuthLoginThrottleKeyHash == key_hash)
     )
     await session.commit()
 
@@ -475,10 +479,9 @@ async def clear_login_throttles_for_username(
     session: AsyncSession, username: str
 ) -> None:
     """Discard failed-login state on every IP once the credential is replaced."""
-    throttle = cast(Any, AuthLoginThrottle)
     await session.execute(
-        delete(throttle).where(
-            throttle.username_hash == login_throttle_username_hash(username)
+        delete(AuthLoginThrottle).where(
+            AuthLoginThrottleUsernameHash == login_throttle_username_hash(username)
         )
     )
 

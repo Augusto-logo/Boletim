@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, DateTime, Index, String, func, text
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, SQLModel, col
 
 
 class AccountRole(StrEnum):
@@ -97,3 +97,15 @@ class AuthLoginThrottle(SQLModel, table=True):
     blocked_until: datetime | None = Field(
         default=None, sa_type=DateTime(timezone=True)
     )
+
+
+# SQLModel widens optional columns to their full union type; `col` restores the
+# SQL expression type so query comparisons type-check under strict Mypy.
+AuthSessionId = col(AuthSession.id)
+AuthSessionRefreshTokenHash = col(AuthSession.refresh_token_hash)
+AuthSessionUserId = col(AuthSession.user_id)
+AuthSessionRevokedAt = col(AuthSession.revoked_at)
+AuthLoginThrottleBlockedUntil = col(AuthLoginThrottle.blocked_until)
+AuthLoginThrottleKeyHash = col(AuthLoginThrottle.key_hash)
+AuthLoginThrottleUsernameHash = col(AuthLoginThrottle.username_hash)
+AuthLoginThrottleWindowStartedAt = col(AuthLoginThrottle.window_started_at)

@@ -23,9 +23,7 @@ export function ProfessorDashboardPage() {
         </div>
       </div>
       <section className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">
-        <article
-          className="border-boletim-border flex min-h-[220px] max-w-[400px] flex-col items-start rounded-[11px] border bg-white p-5 shadow-[0_2px_6px_#23394a08] max-[620px]:min-h-[190px] max-[620px]:p-[14px]"
-        >
+        <article className="border-boletim-border flex min-h-[220px] max-w-[400px] flex-col items-start rounded-[11px] border bg-white p-5 shadow-[0_2px_6px_#23394a08] max-[620px]:min-h-[190px] max-[620px]:p-[14px]">
           <span className="mb-[17px] grid size-[37px] place-items-center rounded-[9px] bg-[#fbf1df] text-[#a87824] max-[620px]:mb-3">
             <Send size={19} />
           </span>

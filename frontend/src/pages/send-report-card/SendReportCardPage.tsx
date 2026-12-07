@@ -119,10 +119,10 @@ export function SendReportCardPage() {
         <span className="text-[10px] font-bold tracking-[1.05px] text-[#7b8996]">
           ENVIO POR WHATSAPP
         </span>
-        <h1 className="my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] text-boletim-navy max-[620px]:text-[25px]">
+        <h1 className="text-boletim-navy my-2 mb-1.5 text-[29px] font-bold tracking-[-0.8px] max-[620px]:text-[25px]">
           Formulário de envio de boletins
         </h1>
-        <p className="m-0 text-[13px] leading-[1.65] text-boletim-muted">
+        <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
           Selecione um boletim do período corrente e escolha para quem enviar.
         </p>
       </div>
@@ -138,14 +138,14 @@ export function SendReportCardPage() {
         </FeedbackMessage>
       )}
 
-      <section className="rounded-[11px] border border-boletim-border bg-white p-6 shadow-[0_2px_6px_#23394a08] max-[620px]:p-4">
+      <section className="border-boletim-border rounded-[11px] border bg-white p-6 shadow-[0_2px_6px_#23394a08] max-[620px]:p-4">
         {options && (
-          <p className="mt-0 mb-5 text-xs text-boletim-muted">
+          <p className="text-boletim-muted mt-0 mb-5 text-xs">
             Período corrente: {options.academic_year} / {options.academic_term}
           </p>
         )}
         <div className="grid gap-4">
-          <label className="flex flex-col gap-[7px] text-xs font-semibold text-boletim-text">
+          <label className="text-boletim-text flex flex-col gap-[7px] text-xs font-semibold">
             Curso
             <select
               aria-label="Curso"
@@ -169,7 +169,7 @@ export function SendReportCardPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-[7px] text-xs font-semibold text-boletim-text">
+          <label className="text-boletim-text flex flex-col gap-[7px] text-xs font-semibold">
             Turma
             <select
               aria-label="Turma"
@@ -195,7 +195,7 @@ export function SendReportCardPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-[7px] text-xs font-semibold text-boletim-text">
+          <label className="text-boletim-text flex flex-col gap-[7px] text-xs font-semibold">
             Aluno
             <select
               aria-label="Aluno"
@@ -223,11 +223,11 @@ export function SendReportCardPage() {
         </div>
 
         <fieldset className="mt-6 border-0 p-0">
-          <legend className="mb-2 text-xs font-semibold text-boletim-text">
+          <legend className="text-boletim-text mb-2 text-xs font-semibold">
             Telefone do responsável
           </legend>
           <div className="grid grid-cols-[110px_1fr] gap-3 max-[420px]:grid-cols-[84px_1fr]">
-            <label className="flex flex-col gap-[6px] text-[10px] text-boletim-muted">
+            <label className="text-boletim-muted flex flex-col gap-[6px] text-[10px]">
               DDD
               <input
                 aria-label="DDD"
@@ -239,7 +239,7 @@ export function SendReportCardPage() {
                 onChange={(event) => setDdd(normalizeDdd(event.target.value))}
               />
             </label>
-            <label className="flex flex-col gap-[6px] text-[10px] text-boletim-muted">
+            <label className="text-boletim-muted flex flex-col gap-[6px] text-[10px]">
               Número de telefone
               <input
                 aria-label="Número de telefone"
@@ -254,7 +254,7 @@ export function SendReportCardPage() {
               />
             </label>
           </div>
-          <p className="mt-2 mb-0 text-[10px] text-boletim-muted">
+          <p className="text-boletim-muted mt-2 mb-0 text-[10px]">
             Informe o DDD e o número local com 8 ou 9 dígitos.
           </p>
         </fieldset>

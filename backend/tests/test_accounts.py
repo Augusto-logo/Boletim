@@ -25,6 +25,17 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+async def login_as_admin(client: httpx.AsyncClient, password: str) -> dict[str, str]:
+    """Log in as the seeded administrator and return bearer headers."""
+    response = await client.post(
+        "/api/v1/auth/token",
+        data={"username": "ADMIN", "password": password},
+        headers={"Origin": "http://test"},
+    )
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
 async def test_account_authentication_and_administration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -344,6 +355,14 @@ async def test_account_authentication_and_administration(
         assert password_update.status_code == 200
         assert "password_hash" not in password_update.json()
 
+        revoked_session = await client.patch(
+            "/api/v1/accounts/users/1",
+            json={"phone_number": "5521988887777"},
+            headers=admin_headers,
+        )
+        assert revoked_session.status_code == 401
+
+        admin_headers = await login_as_admin(client, "new-super-secret")
         phone_update = await client.patch(
             "/api/v1/accounts/users/1",
             json={"phone_number": "5521988887777"},

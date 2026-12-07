@@ -1,15 +1,95 @@
+default_install_hook_types: [pre-commit]
+
+# Toda a verificação é executada no hook; os hooks recebem todos os arquivos
+# relevantes (inclusive não staged) para que o resultado não dependa do que
+# está staged no momento do commit.
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+        exclude: ^frontend/tsconfig.*\.json$
+      - id: check-toml
+      - id: check-executables-have-shebangs
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
   - repo: local
     hooks:
-      - id: ruff-check
-        name: Ruff lint (backend)
-        entry: uv run --project backend ruff check --config backend/pyproject.toml --fix
+      - id: ruff
+        name: Ruff lint + format (backend)
+        entry: bash -c 'cd backend && uv run ruff check --fix'
         language: system
         files: ^backend/.*\.pyi?$
         types_or: [python, pyi]
       - id: ruff-format
         name: Ruff format (backend)
-        entry: uv run --project backend ruff format --config backend/pyproject.toml
+        entry: bash -c 'cd backend && uv run ruff format'
         language: system
         files: ^backend/.*\.pyi?$
         types_or: [python, pyi]
+      - id: mypy
+        name: Mypy strict (backend)
+        entry: bash -c 'cd backend && uv run mypy'
+        language: system
+        files: ^backend/.*\.pyi?$
+        types_or: [python, pyi]
+        pass_filenames: false
+      - id: pytest
+        name: Pytest (backend)
+        entry: bash -c 'cd backend && uv run pytest -q'
+        language: system
+        files: ^backend/.*\.pyi?$
+        types_or: [python, pyi]
+        pass_filenames: false
+      - id: grype-backend
+        name: Grype (backend dependencies)
+        entry: scripts/grype-scan.sh backend
+        language: system
+        files: ^backend/(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+
+      - id: prettier
+        name: Prettier (frontend)
+        entry: bash -c 'cd frontend && pnpm exec prettier --check "${@#frontend/}"' --
+        language: system
+        files: ^frontend/.*\.(ts|tsx|css|json|js|html|md)$
+        exclude: ^frontend/(dist|node_modules|coverage)/
+      - id: eslint
+        name: ESLint (frontend)
+        entry: bash -c 'cd frontend && pnpm exec eslint "${@#frontend/}"' --
+        language: system
+        files: ^frontend/src/.*\.(ts|tsx)$
+      - id: tsc
+        name: TypeScript (frontend)
+        entry: pnpm --dir frontend exec tsc -b
+        language: system
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false
+      - id: vitest
+        name: Vitest (frontend)
+        entry: pnpm --dir frontend exec vitest run --passWithNoTests
+        language: system
+        files: ^frontend/src/.*\.(ts|tsx)$
+        pass_filenames: false
+      - id: grype-frontend
+        name: Grype (frontend dependencies)
+        entry: scripts/grype-scan.sh frontend
+        language: system
+        files: ^frontend/(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$
+        pass_filenames: false
+
+      - id: grype-containers
+        name: Grype (container images)
+        entry: scripts/grype-scan.sh containers
+        language: system
+        files: ^(Dockerfile|compose\.ya?ml|compose\.dev\.ya?ml|frontend/Dockerfile)$
+        pass_filenames: false

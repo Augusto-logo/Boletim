@@ -36,7 +36,7 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.flat.recommended.rules,
       // Prettier's Tailwind plugin owns class ordering and line wrapping.
-      // 'better-tailwindcss/enforce-consistent-class-order': 'off',
+      'better-tailwindcss/enforce-consistent-class-order': 'off',
       'better-tailwindcss/enforce-consistent-line-wrapping': 'off',
       'react-hooks/set-state-in-effect': 'off',
       '@typescript-eslint/no-deprecated': 'error',

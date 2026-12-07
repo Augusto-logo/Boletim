@@ -1,5 +1,9 @@
 {
   "liveServer.settings.port": 5502,
+  "tailwindCSS.validate": true,
+  "tailwindCSS.experimental.configFile": "frontend/src/styles.css",
+  "css.lint.unknownAtRules": "ignore",
+  "peacock.remoteColor": "#42b883",
   "workbench.colorCustomizations": {
     "activityBar.activeBackground": "#65c89b",
     "activityBar.activeBorder": "#15202b",
@@ -28,9 +32,5 @@
     "titleBar.activeForeground": "#15202b",
     "titleBar.inactiveBackground": "#42b88399",
     "titleBar.inactiveForeground": "#15202b99"
-  },
-  "tailwindCSS.validate": true,
-  "tailwindCSS.experimental.configFile": "frontend/src/styles.css",
-  "css.lint.unknownAtRules": "ignore",
-  "peacock.remoteColor": "#42b883"
+  }
 }

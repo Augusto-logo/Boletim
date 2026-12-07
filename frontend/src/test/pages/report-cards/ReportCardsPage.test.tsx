@@ -186,7 +186,6 @@ describe('ReportCardsPage', () => {
 
   it('confirms course deletion and explains the associated data removal', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const remove = vi
       .spyOn(reportCardServices, 'deleteCourse')
       .mockResolvedValue(deletedCourse)
@@ -204,10 +203,14 @@ describe('ReportCardsPage', () => {
     await user.click(
       within(dialog).getByRole('button', { name: 'Excluir Curso Agrimensura' }),
     )
-
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('1 lotes, 41 boletins individuais'),
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Excluir Curso?',
+    })
+    expect(confirmation).toHaveTextContent('1 lote e 41 boletins individuais')
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Excluir Curso' }),
     )
+
     await waitFor(() => expect(remove).toHaveBeenCalledWith(1))
     expect(
       await within(dialog).findByText(/Curso Agrimensura excluído/),
@@ -219,7 +222,6 @@ describe('ReportCardsPage', () => {
 
   it('confirms batch deletion and refreshes the table', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const remove = vi
       .spyOn(reportCardServices, 'deleteReportCardBatch')
       .mockResolvedValue({
@@ -251,10 +253,14 @@ describe('ReportCardsPage', () => {
         name: 'Excluir lote de Agrimensura, turma 1A',
       }),
     )
-
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('Período letivo: 2025 / 1'),
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Excluir lote de boletins?',
+    })
+    expect(confirmation).toHaveTextContent('Período letivo: 2025 / 1')
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Excluir lote' }),
     )
+
     await waitFor(() => expect(remove).toHaveBeenCalledWith(1))
     expect(
       await screen.findByText(
@@ -267,7 +273,6 @@ describe('ReportCardsPage', () => {
 
   it('shows a partial batch deletion and keeps the remaining lot visible', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.spyOn(reportCardServices, 'deleteReportCardBatch').mockResolvedValue({
       batch_id: 1,
       course: 'Agrimensura',
@@ -297,10 +302,16 @@ describe('ReportCardsPage', () => {
         name: 'Excluir lote de Agrimensura, turma 1A',
       }),
     )
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Excluir lote de boletins?',
+    })
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Excluir lote' }),
+    )
 
     expect(
       await screen.findByText(
-        /Exclusão parcial: 40 boletins e 40 PDFs removidos; 1 boletim permanece/,
+        /Exclusão parcial: 40 boletins e 40 PDFs removidos; 1 boletim permanece no lote/,
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Agrimensura')).toBeInTheDocument()

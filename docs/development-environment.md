@@ -34,6 +34,12 @@ O Compose recusa iniciar sem esse valor; não use uma chave previsível ou compa
 
 `make test` executa os testes de fumaça do backend e os testes do frontend. `make check` executa as verificações disponíveis.
 
+## Qualidade do código e vulnerabilidades
+
+- `pre-commit install` instala o hook que roda, a cada commit, as verificações de todo o repositório: arquivos gerais (YAML/JSON/TOML, segredos, espaços em branco), Ruff, Mypy, pytest e Grype no backend; Prettier, ESLint, TypeScript, Vitest e Grype no frontend.
+- `pre-commit run --all-files` executa o mesmo conjunto sem fazer commit.
+- [Grype](https://github.com/anchore/grype) precisa estar no `PATH`. `scripts/grype-scan.sh backend`, `frontend` ou `containers` verifica, respectivamente, `uv.lock`, `pnpm-lock.yaml` e as imagens `boletim-backend:local`/`boletim-frontend:local` (quando construídas localmente), falhando em vulnerabilidades corrigíveis de severidade `high` ou superior. Ajuste com `GRYPE_FAIL_ON_SEVERITY`.
+
 ## Endereços padrão
 
 | Serviço | Acesso | Observação |

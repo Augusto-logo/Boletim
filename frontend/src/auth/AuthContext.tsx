@@ -6,13 +6,13 @@ import {
   type ReactNode,
 } from 'react'
 
-import { AUTH_SESSION_EXPIRED_EVENT, setAccessToken } from '@api/client'
 import {
   getCurrentUser,
   login as loginUser,
   logout as logoutUser,
 } from '@/auth/services'
 import type { User } from '@/auth/types'
+import { AUTH_SESSION_EXPIRED_EVENT, setAccessToken } from '@api/client'
 
 type AuthContextValue = {
   user: User | null

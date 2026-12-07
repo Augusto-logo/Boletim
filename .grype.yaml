@@ -1,0 +1,5 @@
+# Configuração do Grype para o Boletim.
+# Binários embutidos em pacotes de terceiros (ex.: neonize-*.so) ficam fora do
+# escopo; o scan cobre as dependências resolvidas pelos lockfiles.
+exclude:
+  - "**/neonize/neonize-*.so"

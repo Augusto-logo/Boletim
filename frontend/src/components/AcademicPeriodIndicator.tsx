@@ -29,7 +29,7 @@ export function AcademicPeriodIndicator() {
   return (
     <span
       aria-label={`Período letivo corrente: ${periodLabel}`}
-      className="text-boletim-muted inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold tabular-nums max-[620px]:max-w-[34vw] max-[620px]:gap-1 max-[620px]:text-[10px]"
+      className="text-boletim-muted inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold whitespace-nowrap tabular-nums max-[620px]:max-w-[34vw] max-[620px]:gap-1 max-[620px]:text-[10px]"
     >
       <CalendarDays className="text-boletim-teal shrink-0" size={16} />
       <span className="truncate">{periodLabel}</span>

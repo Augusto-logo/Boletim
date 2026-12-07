@@ -61,7 +61,7 @@ Aplicação para apoiar a entrega de boletins escolares, com contas, cursos, pro
 
    Lista o estado dos containers e valida, de dentro deles, o endpoint `/api/v1/health` do backend e o roteamento do Nginx para a API e para o frontend.
 
-Para parar os containers preservando os volumes, use `make down`. Para testes e verificações de qualidade, use `make test` e `make check`.
+Para parar os containers preservando os volumes, use `make down`. Para testes e verificações de qualidade, use `make test` e `make check`; `pre-commit install` habilita as mesmas verificações a cada commit (veja [Ambiente de desenvolvimento](docs/development-environment.md)).
 
 ### O que o Compose inicia
 

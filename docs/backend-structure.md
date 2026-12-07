@@ -76,5 +76,7 @@ Antes de alterar o backend, consulte este documento. Ao adicionar um módulo, ma
 
 - **Ruff** aplica lint (`B`, `E`, `F`, `I`, `UP`) e formatação; as ferramentas de desenvolvimento são gerenciadas pelo `uv` em `backend/`.
 - **Mypy** roda em modo estrito sobre `src/` e `tests/`.
-- O pre-commit executa lint com correções automáticas e formatação Ruff nos arquivos Python alterados. A verificação completa fica em `make -C backend check`, que executa lint, conferência de formatação, Mypy e pytest.
-- Comandos individuais: `make -C backend format`, `lint`, `format-check`, `typecheck` e `test`.
+- **Grype** verifica vulnerabilidades conhecidas nas dependências do backend (`uv.lock`) e do frontend (`pnpm-lock.yaml`), além das imagens Docker locais quando existirem; a configuração fica em `.grype.yaml` e o comando em `scripts/grype-scan.sh`.
+- O pre-commit cobre todo o repositório: hooks de arquivos gerais (YAML/JSON/TOML, segredos, linhas em branco), Ruff, Mypy, pytest e Grype no backend; Prettier, ESLint, TypeScript, Vitest e Grype no frontend. Cada hook recebe todos os arquivos da sua área, não apenas os staged.
+- A verificação completa fica em `make check` (raiz), que executa lint, conferência de formatação, Mypy e pytest do backend e, em seguida, lint, Prettier, TypeScript e Vitest do frontend.
+- Comandos individuais no backend: `make -C backend format`, `lint`, `format-check`, `typecheck` e `test`. No frontend: `make -C frontend format`, `lint`, `typecheck` e `test`. Vulnerabilidades: `scripts/grype-scan.sh backend`, `frontend` ou `containers`.
