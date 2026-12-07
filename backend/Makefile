@@ -2,7 +2,7 @@
 
 COMPOSE = docker compose -f ../compose.yaml -f ../compose.dev.yaml
 
-.PHONY: help format lint format-check typecheck test check backend-ready db-revision db-upgrade db-downgrade db-current db-history create_super_user seed_professors
+.PHONY: help format lint format-check typecheck test check backend-ready db-revision db-upgrade db-downgrade db-current db-history create_super_user seed_users
 
 help:
 	@printf '%s\n' \
@@ -18,7 +18,7 @@ help:
 	  'db-current Mostra a revisão aplicada' \
 	  'db-history Mostra o histórico de revisões' \
 	  'create_super_user Cria a conta administrativa inicial' \
-	  'seed_professors Cria 10 contas de demonstração para Professores'
+	  'seed_users  Cria 10 contas de demonstração para Usuários'
 
 format:
 	uv run ruff format .
@@ -60,5 +60,5 @@ db-history: backend-ready
 create_super_user: backend-ready
 	$(COMPOSE) exec -T backend python -m accounts.cli create-super-user
 
-seed_professors: backend-ready
-	$(COMPOSE) exec -T backend python -m accounts.cli seed-professors
+seed_users: backend-ready
+	$(COMPOSE) exec -T backend python -m accounts.cli seed-users

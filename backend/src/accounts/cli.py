@@ -6,11 +6,11 @@ import asyncio
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from accounts.models import AccountRole, User
+from accounts.models import User
 from accounts.security import hash_password
 from core.database import get_database_url
 
-DEMO_PROFESSOR_PASSWORD = "Teste123!"
+DEMO_USER_PASSWORD = "Teste123!"
 
 
 async def create_super_user() -> None:
@@ -32,7 +32,6 @@ async def create_super_user() -> None:
                 User(
                     username="admin",
                     password_hash=hash_password("admin"),
-                    role=AccountRole.ADMINISTRATOR.value,
                     is_super_user=True,
                     is_first_password_changed=True,
                 )
@@ -43,12 +42,12 @@ async def create_super_user() -> None:
     print("Super-user created.")
 
 
-async def seed_professors() -> None:
+async def seed_users() -> None:
     engine = create_async_engine(get_database_url())
     session_factory = async_sessionmaker(
         engine, class_=AsyncSession, expire_on_commit=False
     )
-    usernames = [f"professor{number}" for number in range(1, 11)]
+    usernames = [f"usuario{number}" for number in range(1, 11)]
     try:
         async with session_factory() as session:
             result = await session.scalars(
@@ -65,10 +64,9 @@ async def seed_professors() -> None:
                     continue
                 session.add(
                     User(
-                        name=f"Professor {number}",
+                        name=f"Usuário {number}",
                         username=username,
-                        password_hash=hash_password(DEMO_PROFESSOR_PASSWORD),
-                        role=AccountRole.PROFESSOR.value,
+                        password_hash=hash_password(DEMO_USER_PASSWORD),
                         is_first_password_changed=number <= 5,
                     )
                 )
@@ -76,17 +74,17 @@ async def seed_professors() -> None:
             await session.commit()
     finally:
         await engine.dispose()
-    print(f"Professors seeded: {created} created, {10 - created} already existed.")
+    print(f"Users seeded: {created} created, {10 - created} already existed.")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["create-super-user", "seed-professors"])
+    parser.add_argument("command", choices=["create-super-user", "seed-users"])
     args = parser.parse_args()
     if args.command == "create-super-user":
         asyncio.run(create_super_user())
     else:
-        asyncio.run(seed_professors())
+        asyncio.run(seed_users())
 
 
 if __name__ == "__main__":

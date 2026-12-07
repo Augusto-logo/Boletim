@@ -5,11 +5,12 @@ import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 from math import ceil
-from typing import Any, cast
+from typing import Any
 
-from sqlalchemy import and_, delete, func, or_, select, text, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
 
 from accounts.config import (
     LOGIN_ATTEMPT_WINDOW_SECONDS,
@@ -19,7 +20,6 @@ from accounts.config import (
     SESSION_MAX_AGE_SECONDS,
 )
 from accounts.models import (
-    AccountRole,
     AuthLoginThrottle,
     AuthLoginThrottleBlockedUntil,
     AuthLoginThrottleKeyHash,
@@ -28,10 +28,8 @@ from accounts.models import (
     AuthSession,
     AuthSessionId,
     AuthSessionRefreshTokenHash,
-    AuthSessionRevokedAt,
     AuthSessionUserId,
     User,
-    UserCourseAssignment,
 )
 from accounts.schemas import ProfileUpdate, UserCreate, UserUpdate
 from accounts.security import (
@@ -41,7 +39,6 @@ from accounts.security import (
     hash_refresh_token,
     verify_password,
 )
-from courses.models import Course
 
 
 class UsernameAlreadyExists(Exception):
@@ -62,10 +59,6 @@ class SuperUserImmutable(Exception):
 
 class UserDeletionForbidden(Exception):
     """Raised when a user is not allowed to delete an account."""
-
-
-class InvalidCourseAssignment(Exception):
-    """Raised when assignments do not reference valid Professor courses."""
 
 
 class InvalidSession(Exception):
@@ -185,23 +178,13 @@ def _as_utc(value: datetime) -> datetime:
 
 
 async def create_user(session: AsyncSession, data: UserCreate) -> User:
-    await _validate_course_assignments(session, data.role.value, data.course_ids)
     user = User(
         name=data.name,
         username=data.username.strip(),
         password_hash=hash_password(data.password),
-        role=data.role.value,
-        phone_number=data.phone_number,
     )
     try:
         session.add(user)
-        await session.flush()
-        if user.id is None:
-            raise RuntimeError("User record was not assigned an ID")
-        session.add_all(
-            UserCourseAssignment(user_id=user.id, course_id=course_id)
-            for course_id in sorted(set(data.course_ids))
-        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -215,7 +198,7 @@ async def list_users(
 ) -> list[User]:
     query = select(User).order_by("id")
     if not include_deleted:
-        query = query.where(text("is_deleted = false"))
+        query = query.where(col(User.is_deleted).is_(False))
     result: Any = await session.scalars(query)
     return list(result)
 
@@ -228,21 +211,9 @@ async def get_user(session: AsyncSession, user_id: int) -> User:
 
 
 async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> User:
-    assignment_model = cast(Any, UserCourseAssignment)
     changes = data.model_dump(exclude_unset=True)
-    if user.is_super_user and not set(changes).issubset(
-        {"name", "password", "phone_number"}
-    ):
+    if user.is_super_user and not set(changes).issubset({"name", "password"}):
         raise SuperUserImmutable
-    requested_course_ids = changes.pop("course_ids", None)
-    previous_role = user.role
-    resulting_role = changes.get("role", user.role)
-    if isinstance(resulting_role, AccountRole):
-        resulting_role = resulting_role.value
-    if requested_course_ids is not None:
-        await _validate_course_assignments(
-            session, resulting_role, requested_course_ids
-        )
     if "username" in changes:
         user.username = changes["username"]
     if "name" in changes:
@@ -251,35 +222,17 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
         user.password_hash = hash_password(changes["password"])
         if not user.is_super_user:
             user.is_first_password_changed = False
-    if "role" in changes:
-        user.role = changes["role"].value
-    if "phone_number" in changes:
-        user.phone_number = changes["phone_number"]
     try:
         if "password" in changes and user.id is not None:
             await session.execute(
                 update(AuthSession)
                 .where(
                     AuthSessionUserId == user.id,
-                    AuthSessionRevokedAt.is_(None),
+                    col(AuthSession.revoked_at).is_(None),
                 )
                 .values(revoked_at=datetime.now(UTC))
             )
             await clear_login_throttles_for_username(session, user.username)
-        if resulting_role != "professor" and previous_role == "professor":
-            await session.execute(
-                delete(assignment_model).where(assignment_model.user_id == user.id)
-            )
-        if requested_course_ids is not None:
-            await session.execute(
-                delete(assignment_model).where(assignment_model.user_id == user.id)
-            )
-            if user.id is None:
-                raise RuntimeError("User record has no ID")
-            session.add_all(
-                UserCourseAssignment(user_id=user.id, course_id=course_id)
-                for course_id in sorted(set(requested_course_ids))
-            )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -316,8 +269,6 @@ async def update_profile(
         user.name = changes["name"]
     if "username" in changes:
         user.username = changes["username"]
-    if "phone_number" in changes:
-        user.phone_number = changes["phone_number"]
     try:
         await session.commit()
     except IntegrityError as error:
@@ -499,31 +450,3 @@ async def authenticate(session: AsyncSession, username: str, password: str) -> U
     ):
         raise InvalidCredentials
     return user
-
-
-async def list_course_ids_for_user(session: AsyncSession, user_id: int) -> list[int]:
-    assignment_model = cast(Any, UserCourseAssignment)
-    result: Any = await session.scalars(
-        select(assignment_model.course_id)
-        .where(assignment_model.user_id == user_id)
-        .order_by(assignment_model.course_id)
-    )
-    return list(result)
-
-
-async def _validate_course_assignments(
-    session: AsyncSession, role: str, course_ids: list[int]
-) -> None:
-    unique_ids = set(course_ids)
-    if role != "professor" and unique_ids:
-        raise InvalidCourseAssignment("Only Professors can be assigned courses")
-    if not unique_ids:
-        return
-    course_model = cast(Any, Course)
-    found_ids: set[int] = set(
-        await session.scalars(
-            select(course_model.id).where(course_model.id.in_(unique_ids))
-        )
-    )
-    if found_ids != unique_ids:
-        raise InvalidCourseAssignment("One or more courses do not exist")

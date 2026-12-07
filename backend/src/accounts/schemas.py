@@ -9,9 +9,6 @@ from pydantic import (
     model_validator,
 )
 
-from accounts.models import AccountRole
-from core.phone_numbers import normalize_brazilian_phone
-
 
 class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -19,16 +16,6 @@ class UserCreate(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=1, max_length=1024)
-    role: AccountRole
-    phone_number: str | None = Field(default=None, min_length=12, max_length=13)
-    course_ids: list[int] = Field(default_factory=list)
-
-    @field_validator("phone_number")
-    @classmethod
-    def validate_phone_number(cls, phone_number: str | None) -> str | None:
-        if phone_number is None:
-            return None
-        return normalize_brazilian_phone(phone_number)
 
     @field_validator("username")
     @classmethod
@@ -52,9 +39,6 @@ class UserUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     username: str | None = Field(default=None, min_length=1, max_length=100)
     password: str | None = Field(default=None, min_length=1, max_length=1024)
-    role: AccountRole | None = None
-    phone_number: str | None = Field(default=None, min_length=12, max_length=13)
-    course_ids: list[int] | None = None
 
     @field_validator("username")
     @classmethod
@@ -73,20 +57,12 @@ class UserUpdate(BaseModel):
             return None
         return name.strip() or None
 
-    @field_validator("phone_number")
-    @classmethod
-    def validate_phone_number(cls, phone_number: str | None) -> str | None:
-        if phone_number is None:
-            return None
-        return normalize_brazilian_phone(phone_number)
-
     @model_validator(mode="after")
     def require_update_field(self) -> "UserUpdate":
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided")
-        nullable_fields = {"phone_number", "name"}
         for field in self.model_fields_set:
-            if field in nullable_fields:
+            if field == "name":
                 continue
             if getattr(self, field) is None:
                 raise ValueError("Update fields cannot be null")
@@ -99,12 +75,9 @@ class UserResponse(BaseModel):
     id: int
     name: str | None
     username: str
-    role: AccountRole
-    phone_number: str | None
     is_super_user: bool
     must_change_password: bool
     is_deleted: bool
-    course_ids: list[int] = Field(default_factory=list)
 
 
 class TokenResponse(BaseModel):
@@ -134,7 +107,6 @@ class ProfileUpdate(BaseModel):
 
     name: str | None = Field(default=None, max_length=255)
     username: str | None = Field(default=None, min_length=1, max_length=100)
-    phone_number: str | None = Field(default=None, min_length=10, max_length=13)
 
     @field_validator("username")
     @classmethod
@@ -153,22 +125,12 @@ class ProfileUpdate(BaseModel):
             return None
         return name.strip() or None
 
-    @field_validator("phone_number")
-    @classmethod
-    def validate_phone_number(cls, phone_number: str | None) -> str | None:
-        if phone_number is None:
-            return None
-        digits = phone_number.removeprefix("+")
-        if len(digits) in {10, 11}:
-            digits = f"55{digits}"
-        return normalize_brazilian_phone(digits)
-
     @model_validator(mode="after")
     def require_update_field(self) -> "ProfileUpdate":
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided")
         for field in self.model_fields_set:
-            if field in {"phone_number", "name"}:
+            if field == "name":
                 continue
             if getattr(self, field) is None:
                 raise ValueError("Update fields cannot be null")

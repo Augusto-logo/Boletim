@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.models import AccountRole, User
+from accounts.models import User
 from accounts.security import decode_access_token
 from accounts.services import UserNotFound, get_active_auth_session, get_user
 from core.database import get_session
@@ -62,12 +62,12 @@ async def get_current_user(
     return user
 
 
-async def require_administrator(
+async def require_super_user(
     user: Annotated[User, Depends(get_current_user)],
 ) -> User:
-    if user.role != AccountRole.ADMINISTRATOR.value:
+    if not user.is_super_user:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso restrito ao Administrador.",
+            detail="Acesso restrito ao Superusuário.",
         )
     return user

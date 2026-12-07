@@ -22,8 +22,8 @@ class Payload(BaseModel):
     username: str = Field(min_length=1)
 
 
-class CoursePayload(BaseModel):
-    course_ids: list[int]
+class ReportCardPayload(BaseModel):
+    report_card_id: int
 
 
 def create_test_app() -> FastAPI:
@@ -41,9 +41,9 @@ def create_test_app() -> FastAPI:
     async def payload(data: Payload) -> dict[str, str]:
         return {"username": data.username}
 
-    @app.post("/courses")
-    async def courses(data: CoursePayload) -> dict[str, list[int]]:
-        return {"course_ids": data.course_ids}
+    @app.post("/report-cards")
+    async def report_cards(data: ReportCardPayload) -> dict[str, int]:
+        return {"report_card_id": data.report_card_id}
 
     @app.get("/http-error")
     async def http_error() -> None:
@@ -77,15 +77,17 @@ async def test_validation_uses_problem_details_with_field_errors() -> None:
     }
 
 
-async def test_list_validation_reports_the_direct_field_name() -> None:
+async def test_validation_reports_the_direct_field_name() -> None:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_test_app()), base_url="http://test"
     ) as client:
-        response = await client.post("/courses", json={"course_ids": ["invalid"]})
+        response = await client.post(
+            "/report-cards", json={"report_card_id": "invalid"}
+        )
 
     assert response.status_code == 422
     assert response.json()["errors"] == [
-        {"field": "course_ids", "message": "A seleção de cursos é inválida."}
+        {"field": "report_card_id", "message": "Boletim inválido."}
     ]
 
 
