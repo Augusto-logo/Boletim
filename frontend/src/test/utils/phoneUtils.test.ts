@@ -3,13 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   formatBrazilPhone,
   nationalPhoneDigits,
-  phoneDigits,
   validateBrazilPhone,
 } from '@utils/phoneUtils'
 
 describe('phone utilities', () => {
   it('extracts local digits from national and E.164 values', () => {
-    expect(phoneDigits('(33) 9 9860-5771')).toBe('33998605771')
     expect(nationalPhoneDigits('+5533998605771')).toBe('33998605771')
     expect(nationalPhoneDigits('(55) 3222-1234')).toBe('5532221234')
   })

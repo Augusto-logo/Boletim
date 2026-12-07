@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 
-import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { errorMessage, reportCardOptionsErrorMessage } from '@utils/errors'
-import { phoneDigits } from '@utils/phoneUtils'
 import { getReportCardSelectionOptions, sendReportCard } from './services'
 import type { ReportCardSelectionOptions } from './types'
 import {
@@ -20,7 +18,6 @@ const selectClass =
   'border-boletim-border bg-boletim-surface text-boletim-text h-10 w-full rounded-md border px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60'
 
 export function SendReportCardPage() {
-  const { user } = useAuth()
   const [options, setOptions] = useState<ReportCardSelectionOptions | null>(
     null,
   )
@@ -65,7 +62,7 @@ export function SendReportCardPage() {
     (classOption) => classOption.class_name === className,
   )
   const hasReportCard = Boolean(reportCardId)
-  const canSendToResponsible = validResponsiblePhone(ddd, localPhone)
+  const canSend = validResponsiblePhone(ddd, localPhone)
 
   function clearForm() {
     setCourseId('')
@@ -96,20 +93,8 @@ export function SendReportCardPage() {
     }
   }
 
-  function sendToSelf() {
-    if (!user?.phone_number) {
-      setFeedback({
-        variant: 'error',
-        message:
-          'Cadastre um número de WhatsApp no seu perfil para enviar para você.',
-      })
-      return
-    }
-    void submit(phoneDigits(user.phone_number))
-  }
-
-  function sendToResponsible() {
-    if (!canSendToResponsible) return
+  function send() {
+    if (!canSend) return
     void submit(responsiblePhone(ddd, localPhone))
   }
 
@@ -123,7 +108,8 @@ export function SendReportCardPage() {
           Formulário de envio de boletins
         </h1>
         <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
-          Selecione um boletim do período corrente e escolha para quem enviar.
+          Selecione um boletim do período corrente e informe o WhatsApp do
+          destinatário.
         </p>
       </div>
 
@@ -260,14 +246,11 @@ export function SendReportCardPage() {
         </fieldset>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Button disabled={!hasReportCard || submitting} onClick={sendToSelf}>
-            Enviar para mim
-          </Button>
           <Button
-            disabled={!hasReportCard || !canSendToResponsible || submitting}
-            onClick={sendToResponsible}
+            disabled={!hasReportCard || !canSend || submitting}
+            onClick={send}
           >
-            Enviar para responsável
+            Enviar
           </Button>
           <Button variant="secondary" onClick={clearForm} disabled={submitting}>
             Limpar

@@ -223,8 +223,8 @@ export function InstitutionalWhatsAppCard() {
         )}
       </div>
       <p className="text-boletim-muted mb-5 text-xs/5">
-        Número remetente usado para enviar os boletins pelo WhatsApp. Apenas
-        Administradores podem configurá-lo.
+        Número remetente usado para enviar os boletins pelo WhatsApp. Apenas o
+        Superusuário pode configurá-lo.
       </p>
 
       {loading ? (

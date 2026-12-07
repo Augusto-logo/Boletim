@@ -21,7 +21,7 @@ describe('API error utilities', () => {
           detail: 'Revise os campos informados.',
           errors: [
             { field: 'username', message: 'Username inválido.' },
-            { field: 'phone_number', message: 'Telefone inválido.' },
+            { field: 'name', message: 'Nome inválido.' },
           ],
         },
       },
@@ -29,7 +29,7 @@ describe('API error utilities', () => {
     expect(apiProblem(failure)?.status).toBe(422)
     expect(fieldErrors(failure)).toEqual({
       username: 'Username inválido.',
-      phone_number: 'Telefone inválido.',
+      name: 'Nome inválido.',
     })
     expect(errorMessage(failure, 'fallback')).toBe(
       'Revise os campos informados.',
@@ -68,7 +68,7 @@ describe('API error utilities', () => {
       },
     }
     expect(reportCardOptionsErrorMessage(failure)).toBe(
-      'Formulário indisponível até que um Administrador configure o período letivo corrente.',
+      'Formulário indisponível até que o Superusuário configure o período letivo corrente.',
     )
   })
 

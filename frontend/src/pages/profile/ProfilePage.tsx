@@ -36,16 +36,10 @@ import {
   fieldErrors as getFieldErrors,
   isApiProblem,
 } from '@utils/errors'
-import {
-  formatBrazilPhone,
-  phoneDigits,
-  validateBrazilPhone,
-} from '@utils/phoneUtils'
 
 const emptyProfile: Profile = {
   display_name: '',
   username: '',
-  phone_number: '',
 }
 
 const requiredMark = <span className="text-boletim-error">*</span>
@@ -95,7 +89,7 @@ export function ProfilePage() {
   }, [])
 
   useEffect(() => {
-    if (user?.role !== 'administrator') {
+    if (!user?.is_super_user) {
       setPeriodLoading(false)
       return
     }
@@ -110,19 +104,14 @@ export function ProfilePage() {
         setPeriodLoadError('Não foi possível carregar o período letivo.'),
       )
       .finally(() => setPeriodLoading(false))
-  }, [user?.role])
+  }, [user?.is_super_user])
 
-  const phoneError = validateBrazilPhone(profile.phone_number)
   const usernameReadOnly = Boolean(user?.is_super_user)
-  const clientProfileErrors = validateProfile(profile, {
-    usernameReadOnly,
-    phoneError,
-  })
+  const clientProfileErrors = validateProfile(profile, { usernameReadOnly })
   const profileValid = !hasErrors(clientProfileErrors)
   const profileDirty =
     profile.display_name !== savedProfile.display_name ||
-    (!usernameReadOnly && profile.username !== savedProfile.username) ||
-    phoneDigits(profile.phone_number) !== phoneDigits(savedProfile.phone_number)
+    (!usernameReadOnly && profile.username !== savedProfile.username)
   const clientPasswordErrors = validatePassword(
     currentPassword,
     newPassword,
@@ -134,9 +123,6 @@ export function ProfilePage() {
     : ''
   const displayedUsernameError = profileSubmitted
     ? profileErrors.username || clientProfileErrors.username
-    : ''
-  const displayedPhoneError = profileSubmitted
-    ? profileErrors.phone_number || clientProfileErrors.phone_number
     : ''
   const displayedConfirmationError = passwordSubmitted
     ? passwordErrors.confirmation || clientPasswordErrors.confirmation
@@ -182,10 +168,7 @@ export function ProfilePage() {
     event.preventDefault()
     setProfileSubmitted(true)
     if (busy) return
-    const validationErrors = validateProfile(profile, {
-      usernameReadOnly,
-      phoneError,
-    })
+    const validationErrors = validateProfile(profile, { usernameReadOnly })
     if (hasErrors(validationErrors) || !profileDirty) return
     setBusy(true)
     setError('')
@@ -311,7 +294,7 @@ export function ProfilePage() {
             Meu perfil
           </h1>
           <p className="text-boletim-muted m-0 text-[13px] leading-[1.65]">
-            Informações da conta e do número associado ao usuário.
+            Informações da conta e segurança.
           </p>
         </div>
       </div>
@@ -385,38 +368,6 @@ export function ProfilePage() {
                 </FieldError>
               ) : null}
             </label>
-            <label className="flex flex-col gap-[2px] text-xs font-semibold text-[#465768]">
-              Número do usuário (WhatsApp)
-              <TextInput
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                value={profile.phone_number}
-                onChange={(event) =>
-                  changeProfileField(
-                    'phone_number',
-                    formatBrazilPhone(event.target.value),
-                  )
-                }
-                className={fieldClass('phone_number')}
-                aria-invalid={Boolean(displayedPhoneError)}
-                aria-describedby={
-                  displayedPhoneError ? 'phone-error' : 'phone-help'
-                }
-                placeholder="(33) 9 9860-5771"
-                maxLength={17}
-              />
-              {displayedPhoneError ? (
-                <FieldError id="phone-error">{displayedPhoneError}</FieldError>
-              ) : (
-                <small
-                  id="phone-help"
-                  className="mt-1 text-[11px] font-normal text-[#81909b]"
-                >
-                  Digite DDD e número.
-                </small>
-              )}
-            </label>
             <div className="flex justify-end pt-1.5">
               <Button disabled={!profileValid || !profileDirty || busy}>
                 {busy ? (
@@ -431,9 +382,9 @@ export function ProfilePage() {
         )}
       </section>
 
-      {user?.role === 'administrator' && <InstitutionalWhatsAppCard />}
+      {user?.is_super_user && <InstitutionalWhatsAppCard />}
 
-      {user?.role === 'administrator' && (
+      {user?.is_super_user && (
         <section className="border-boletim-border mt-5 rounded-[11px] border bg-white p-[25px] shadow-[0_2px_6px_#23394a08] max-[620px]:p-[18px]">
           <div className="mb-2 flex items-center gap-2">
             <CalendarDays className="text-boletim-teal" size={18} />

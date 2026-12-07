@@ -13,44 +13,50 @@ describe('profile utilities', () => {
       toProfile({
         name: 'Admin',
         username: 'admin',
-        phone_number: '+5533998605771',
       }),
     ).toEqual({
       display_name: 'Admin',
       username: 'admin',
-      phone_number: '(33) 9 9860-5771',
     })
     expect(
       prepareProfileUpdate(
         {
           display_name: ' Admin ',
           username: ' admin ',
-          phone_number: '(33) 9 9860-5771',
         },
         true,
       ),
     ).toEqual({
       name: 'Admin',
       username: 'admin',
-      phone_number: '5533998605771',
+    })
+    expect(
+      prepareProfileUpdate(
+        {
+          display_name: 'Admin',
+          username: 'admin',
+        },
+        false,
+      ),
+    ).toEqual({
+      name: 'Admin',
     })
   })
 
-  it('validates required profile fields and the basic phone rule', () => {
+  it('validates required profile fields', () => {
     expect(
       validateProfile(
-        { display_name: ' ', username: '', phone_number: '' },
-        { usernameReadOnly: false, phoneError: 'Telefone inválido.' },
+        { display_name: ' ', username: '' },
+        { usernameReadOnly: false },
       ),
     ).toEqual({
       display_name: 'Informe o nome de exibição.',
       username: 'Informe o username.',
-      phone_number: 'Telefone inválido.',
     })
     expect(
       validateProfile(
-        { display_name: 'Admin', username: 'admin', phone_number: '' },
-        { usernameReadOnly: true, phoneError: '' },
+        { display_name: 'Admin', username: '' },
+        { usernameReadOnly: true },
       ),
     ).toEqual({})
   })

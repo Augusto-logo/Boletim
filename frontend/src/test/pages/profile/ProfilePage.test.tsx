@@ -33,7 +33,6 @@ describe('ProfilePage', () => {
     vi.mocked(getProfile).mockResolvedValue({
       name: 'Ada Lovelace',
       username: 'ada',
-      phone_number: null,
     })
     vi.mocked(changePassword).mockResolvedValue(undefined)
     refresh.mockResolvedValue(undefined)
@@ -50,6 +49,14 @@ describe('ProfilePage', () => {
       target: { value: 'new-password-123' },
     })
   }
+
+  it('does not offer a phone number on the profile', async () => {
+    render(<ProfilePage />)
+
+    await screen.findByDisplayValue('Ada Lovelace')
+    expect(screen.queryByLabelText(/telefone/i)).toBeNull()
+    expect(screen.queryByLabelText(/número do usuário/i)).toBeNull()
+  })
 
   it('shows RFC 9457 field errors next to the matching password field', async () => {
     vi.mocked(changePassword).mockRejectedValue({

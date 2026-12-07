@@ -1,4 +1,3 @@
-import { formatBrazilPhone, phoneDigits } from '@utils/phoneUtils'
 import type {
   Profile,
   ProfileApiResponse,
@@ -15,7 +14,6 @@ export function toProfile(data: ProfileApiResponse): Profile {
   return {
     display_name: data.name ?? '',
     username: data.username,
-    phone_number: formatBrazilPhone(data.phone_number ?? ''),
   }
 }
 
@@ -23,17 +21,15 @@ export function prepareProfileUpdate(
   profile: Profile,
   includeUsername: boolean,
 ): ProfileUpdatePayload {
-  const digits = phoneDigits(profile.phone_number)
   return {
     name: profile.display_name.trim(),
-    phone_number: digits ? `55${digits}` : null,
     ...(includeUsername ? { username: profile.username.trim() } : {}),
   }
 }
 
 export function validateProfile(
   profile: Profile,
-  options: { usernameReadOnly: boolean; phoneError: string },
+  options: { usernameReadOnly: boolean },
 ): ProfileErrors {
   const errors: ProfileErrors = {}
   const displayName = profile.display_name.trim()
@@ -41,7 +37,6 @@ export function validateProfile(
   if (!options.usernameReadOnly) {
     if (!profile.username.trim()) errors.username = 'Informe o username.'
   }
-  if (options.phoneError) errors.phone_number = options.phoneError
   return errors
 }
 

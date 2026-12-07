@@ -43,15 +43,13 @@ function renderPage(user: User | null = makeUser()) {
   )
 }
 
-function makeUser(phone_number: string | null = '+5533999999999'): User {
+function makeUser(): User {
   return {
     id: 3,
-    username: 'professor',
-    display_name: 'Professora Ana',
-    role: 'professor',
+    username: 'servidor',
+    display_name: 'Servidora Ana',
     must_change_password: false,
     is_active: true,
-    phone_number,
     is_super_user: false,
   }
 }
@@ -86,29 +84,20 @@ describe('SendReportCardPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('sends to the profile number when the responsible phone is empty', async () => {
-    const user = userEvent.setup()
+  it('offers a single send button, never sending to the signed-in user', async () => {
     vi.spyOn(
       reportCardServices,
       'getReportCardSelectionOptions',
     ).mockResolvedValue(options)
-    const send = vi
-      .spyOn(reportCardServices, 'sendReportCard')
-      .mockResolvedValue(undefined)
     renderPage()
 
-    await chooseStudent(user)
-    await user.click(screen.getByRole('button', { name: 'Enviar para mim' }))
-
-    expect(send).toHaveBeenCalledWith(9, '5533999999999')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'O WhatsApp aceitou o envio do boletim.',
-    )
-    expect(screen.getByLabelText('Aluno')).toHaveValue('')
-    expect(screen.getByLabelText('Número de telefone')).toHaveValue('')
+    await screen.findByRole('option', { name: 'Agrimensura' })
+    expect(screen.queryByText(/para mim/i)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Enviar' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
   })
 
-  it('sends to the responsible and keeps the DDD after clearing', async () => {
+  it('sends to the informed number and keeps the DDD after clearing', async () => {
     const user = userEvent.setup()
     vi.spyOn(
       reportCardServices,
@@ -121,16 +110,16 @@ describe('SendReportCardPage', () => {
 
     await chooseStudent(user)
     await user.type(screen.getByLabelText('DDD'), '33')
-    const sendButton = screen.getByRole('button', {
-      name: 'Enviar para responsável',
-    })
+    const sendButton = screen.getByRole('button', { name: 'Enviar' })
     expect(sendButton).toBeDisabled()
     await user.type(screen.getByLabelText('Número de telefone'), '99999999')
     expect(sendButton).toBeEnabled()
     await user.click(sendButton)
 
     expect(send).toHaveBeenCalledWith(9, '553399999999')
-    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'O WhatsApp aceitou o envio do boletim.',
+    )
     expect(screen.getByLabelText('DDD')).toHaveValue('33')
     expect(screen.getByLabelText('Número de telefone')).toHaveValue('')
     expect(screen.getByLabelText('Curso')).toHaveValue('')
@@ -140,22 +129,20 @@ describe('SendReportCardPage', () => {
     expect(screen.getByLabelText('Curso')).toHaveValue('')
   })
 
-  it('explains when the profile has no phone number', async () => {
+  it('requires both a report card and a valid number', async () => {
     const user = userEvent.setup()
     vi.spyOn(
       reportCardServices,
       'getReportCardSelectionOptions',
     ).mockResolvedValue(options)
-    const send = vi.spyOn(reportCardServices, 'sendReportCard')
-    renderPage(makeUser(null))
+    renderPage()
+
+    await user.type(screen.getByLabelText('DDD'), '33')
+    await user.type(screen.getByLabelText('Número de telefone'), '99999999')
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
 
     await chooseStudent(user)
-    await user.click(screen.getByRole('button', { name: 'Enviar para mim' }))
-
-    expect(send).not.toHaveBeenCalled()
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cadastre um número de WhatsApp no seu perfil para enviar para você.',
-    )
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled()
   })
 
   it('shows a dash when there are no selectable report cards', async () => {
@@ -186,7 +173,9 @@ describe('SendReportCardPage', () => {
     renderPage()
 
     await chooseStudent(user)
-    await user.click(screen.getByRole('button', { name: 'Enviar para mim' }))
+    await user.type(screen.getByLabelText('DDD'), '33')
+    await user.type(screen.getByLabelText('Número de telefone'), '99999999')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
     expect(await screen.findByRole('status')).toBeInTheDocument()
 
     await act(async () => {

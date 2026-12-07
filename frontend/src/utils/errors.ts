@@ -60,7 +60,7 @@ export function errorMessage(error: unknown, fallback: string): string {
 export function reportCardOptionsErrorMessage(error: unknown): string {
   const problem = apiProblem(error)
   if (problem?.detail.toLocaleLowerCase().includes('período letivo atual')) {
-    return 'Formulário indisponível até que um Administrador configure o período letivo corrente.'
+    return 'Formulário indisponível até que o Superusuário configure o período letivo corrente.'
   }
   return errorMessage(error, 'Não foi possível carregar as opções de boletim.')
 }

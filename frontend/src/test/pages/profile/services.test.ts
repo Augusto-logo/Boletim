@@ -13,7 +13,6 @@ describe('profile services', () => {
   const apiProfile = {
     name: 'Admin',
     username: 'admin',
-    phone_number: '+5533998605771',
   }
 
   it('loads the profile from the shared API client', async () => {
@@ -30,13 +29,11 @@ describe('profile services', () => {
       updateProfile({
         name: 'Admin',
         username: 'admin',
-        phone_number: '5533998605771',
       }),
     ).resolves.toEqual(apiProfile)
     expect(patch).toHaveBeenCalledWith('/accounts/profile/me', {
       name: 'Admin',
       username: 'admin',
-      phone_number: '5533998605771',
     })
   })
 
