@@ -10,9 +10,8 @@ from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.models import AccountRole, User
 from core.phone_numbers import normalize_brazilian_phone
-from report_cards.services import ensure_report_card_access, get_report_card_pdf
+from report_cards.services import get_report_card_pdf
 
 WHATSAPP_SESSION_DIR = Path("/data/whatsapp")
 
@@ -263,11 +262,9 @@ class WhatsAppService:
                 raise WhatsAppUnlinkFailed from error
 
     async def send_pdf(
-        self, session: AsyncSession, user: User, report_card_id: int, phone: str
+        self, session: AsyncSession, report_card_id: int, phone: str
     ) -> None:
         """Resolve a private PDF and sends it once to one validated destination."""
-        if user.role != AccountRole.ADMINISTRATOR.value:
-            await ensure_report_card_access(session, user, report_card_id)
         if (
             not self._client.is_connected
             or self._state != WhatsAppConnectionState.CONNECTED

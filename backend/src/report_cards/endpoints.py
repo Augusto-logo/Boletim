@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from accounts.dependencies import (
     SessionDependency,
     get_current_user,
-    require_administrator,
+    require_super_user,
 )
 from accounts.models import User
 from courses.services import CourseNotFound, get_course
@@ -30,10 +30,8 @@ from report_cards.services import (
     CurrentPeriodNotConfigured,
     DuplicateReportCardBatch,
     PdfProcessingError,
-    ReportCardAccessDenied,
     ReportCardBatchNotFound,
     delete_report_card_batch,
-    ensure_course_access,
     get_current_academic_period,
     list_report_card_batches,
     list_report_card_selection_options,
@@ -52,7 +50,7 @@ router = APIRouter(prefix="/report-cards", tags=["report-cards"])
     "/batches",
     response_model=BatchCreatedResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def upload_batch(
     session: SessionDependency,
@@ -109,7 +107,7 @@ async def upload_batch(
 @router.get(
     "/batches",
     response_model=list[ReportCardBatchListItem],
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def report_card_batches(
     session: SessionDependency,
@@ -131,10 +129,10 @@ async def report_card_batches(
 @router.get("/options", response_model=ReportCardSelectionOptions)
 async def report_card_selection_options(
     session: SessionDependency,
-    user: Annotated[User, Depends(get_current_user)],
+    _user: Annotated[User, Depends(get_current_user)],
 ) -> ReportCardSelectionOptions:
     try:
-        options = await list_report_card_selection_options(session, user)
+        options = await list_report_card_selection_options(session)
     except CurrentPeriodNotConfigured as error:
         raise HTTPException(
             status_code=409,
@@ -169,7 +167,7 @@ async def report_card_selection_options(
 @router.delete(
     "/batches/{batch_id}",
     response_model=ReportCardBatchDeletionResponse,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def delete_report_card_batch_endpoint(
     batch_id: int,
@@ -222,13 +220,8 @@ async def report_cards(
             ) from error
     try:
         await get_course(session, course_id)
-        await ensure_course_access(session, _user, course_id)
     except CourseNotFound:
         raise HTTPException(status_code=404, detail="Curso não encontrado.") from None
-    except ReportCardAccessDenied as error:
-        raise HTTPException(
-            status_code=403, detail="Acesso ao curso negado."
-        ) from error
     try:
         results = await list_report_cards(
             session, course_id, class_name, academic_year, academic_term
@@ -270,7 +263,7 @@ async def current_period(
 @router.put(
     "/current-period",
     response_model=AcademicPeriodPayload,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def update_current_period(
     data: AcademicPeriodPayload,

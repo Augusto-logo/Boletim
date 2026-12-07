@@ -1,8 +1,12 @@
-"""HTTP endpoints for the administrative course catalog."""
+"""HTTP endpoints for the canonical course catalog."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from accounts.dependencies import SessionDependency, require_administrator
+from accounts.dependencies import (
+    SessionDependency,
+    get_current_user,
+    require_super_user,
+)
 from api.v1.problems import field_http_exception
 from courses.models import Course
 from courses.schemas import (
@@ -21,14 +25,17 @@ from courses.services import (
     update_course,
 )
 
-router = APIRouter(
-    prefix="/courses",
-    tags=["courses"],
-    dependencies=[Depends(require_administrator)],
+router = APIRouter(prefix="/courses", tags=["courses"])
+super_user_dependency = Depends(require_super_user)
+authenticated_dependency = Depends(get_current_user)
+
+
+@router.post(
+    "",
+    response_model=CourseResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[super_user_dependency],
 )
-
-
-@router.post("", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
 async def create_course_endpoint(
     data: CourseCreate, session: SessionDependency
 ) -> Course:
@@ -40,12 +47,20 @@ async def create_course_endpoint(
         ) from error
 
 
-@router.get("", response_model=list[CourseResponse])
+@router.get(
+    "",
+    response_model=list[CourseResponse],
+    dependencies=[authenticated_dependency],
+)
 async def courses(session: SessionDependency) -> list[Course]:
     return await list_courses(session)
 
 
-@router.get("/{course_id}", response_model=CourseResponse)
+@router.get(
+    "/{course_id}",
+    response_model=CourseResponse,
+    dependencies=[authenticated_dependency],
+)
 async def course_by_id(course_id: int, session: SessionDependency) -> Course:
     try:
         return await get_course(session, course_id)
@@ -53,7 +68,11 @@ async def course_by_id(course_id: int, session: SessionDependency) -> Course:
         raise HTTPException(status_code=404, detail="Curso não encontrado.") from error
 
 
-@router.patch("/{course_id}", response_model=CourseResponse)
+@router.patch(
+    "/{course_id}",
+    response_model=CourseResponse,
+    dependencies=[super_user_dependency],
+)
 async def update_course_endpoint(
     course_id: int, data: CourseUpdate, session: SessionDependency
 ) -> Course:
@@ -68,7 +87,11 @@ async def update_course_endpoint(
         ) from error
 
 
-@router.delete("/{course_id}", response_model=CourseDeletionResponse)
+@router.delete(
+    "/{course_id}",
+    response_model=CourseDeletionResponse,
+    dependencies=[super_user_dependency],
+)
 async def delete_course_endpoint(
     course_id: int, session: SessionDependency
 ) -> CourseDeletionResponse:

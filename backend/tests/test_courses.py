@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlmodel import SQLModel
 
 import courses.services
-from accounts.models import AccountRole, User, UserCourseAssignment
+from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
@@ -22,7 +22,7 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def test_administrator_manages_courses(
+async def test_super_user_manages_courses_and_users_read_the_catalog(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
@@ -40,13 +40,11 @@ async def test_administrator_manages_courses(
                 User(
                     username="admin",
                     password_hash=hash_password("admin-password"),
-                    role=AccountRole.ADMINISTRATOR.value,
                     is_super_user=True,
                 ),
                 User(
-                    username="teacher",
-                    password_hash=hash_password("teacher-password"),
-                    role=AccountRole.PROFESSOR.value,
+                    username="servidor",
+                    password_hash=hash_password("user-password"),
                     is_first_password_changed=True,
                 ),
             ]
@@ -63,15 +61,11 @@ async def test_administrator_manages_courses(
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=application), base_url="http://test"
     ) as client:
-        teacher_login = await client.post(
+        user_login = await client.post(
             "/api/v1/auth/token",
-            data={"username": "teacher", "password": "teacher-password"},
+            data={"username": "servidor", "password": "user-password"},
         )
-        teacher_headers = {
-            "Authorization": f"Bearer {teacher_login.json()['access_token']}"
-        }
-        teacher_courses = await client.get("/api/v1/courses", headers=teacher_headers)
-        assert teacher_courses.status_code == 403
+        user_headers = {"Authorization": f"Bearer {user_login.json()['access_token']}"}
 
         admin_login = await client.post(
             "/api/v1/auth/token",
@@ -89,6 +83,13 @@ async def test_administrator_manages_courses(
         assert created.status_code == 201
         course = created.json()
         assert course["name"] == "Teste do Curso"
+
+        user_cannot_create = await client.post(
+            "/api/v1/courses",
+            json={"name": "Outro Curso"},
+            headers=user_headers,
+        )
+        assert user_cannot_create.status_code == 403
 
         duplicate = await client.post(
             "/api/v1/courses",
@@ -108,6 +109,15 @@ async def test_administrator_manages_courses(
         )
         assert fetched.json() == course
 
+        user_reads_catalog = await client.get("/api/v1/courses", headers=user_headers)
+        assert user_reads_catalog.status_code == 200
+        assert user_reads_catalog.json() == [course]
+
+        user_reads_course = await client.get(
+            f"/api/v1/courses/{course['id']}", headers=user_headers
+        )
+        assert user_reads_course.status_code == 200
+
         updated = await client.patch(
             f"/api/v1/courses/{course['id']}",
             json={"name": "Curso Novo"},
@@ -116,47 +126,15 @@ async def test_administrator_manages_courses(
         assert updated.status_code == 200
         assert updated.json()["name"] == "Curso Novo"
 
+        user_cannot_update = await client.patch(
+            f"/api/v1/courses/{course['id']}",
+            json={"name": "Curso do Usuário"},
+            headers=user_headers,
+        )
+        assert user_cannot_update.status_code == 403
+
         listed = await client.get("/api/v1/courses", headers=admin_headers)
         assert listed.json() == [updated.json()]
-
-        professor = await client.post(
-            "/api/v1/accounts/users",
-            json={
-                "username": "assigned-teacher",
-                "password": "teacher-password",
-                "role": "professor",
-                "course_ids": [course["id"]],
-            },
-            headers=admin_headers,
-        )
-        assert professor.status_code == 201
-        assert professor.json()["course_ids"] == [course["id"]]
-
-        assigned_users = await client.get(
-            f"/api/v1/accounts/users/{professor.json()['id']}",
-            headers=admin_headers,
-        )
-        assert assigned_users.json()["course_ids"] == [course["id"]]
-
-        invalid_assignment = await client.post(
-            "/api/v1/accounts/users",
-            json={
-                "username": "invalid-teacher",
-                "password": "teacher-password",
-                "role": "professor",
-                "course_ids": [9999],
-            },
-            headers=admin_headers,
-        )
-        assert invalid_assignment.status_code == 422
-
-        updated_professor = await client.patch(
-            f"/api/v1/accounts/users/{professor.json()['id']}",
-            json={"course_ids": []},
-            headers=admin_headers,
-        )
-        assert updated_professor.status_code == 200
-        assert updated_professor.json()["course_ids"] == []
 
         async with session_factory() as session:
             course_record = await session.get(Course, course["id"])
@@ -178,7 +156,6 @@ async def test_administrator_manages_courses(
                     storage_key="missing.pdf",
                 )
             )
-            session.add(UserCourseAssignment(user_id=2, course_id=course["id"]))
             await session.commit()
 
         report_storage = tmp_path / "report-cards"
@@ -193,6 +170,11 @@ async def test_administrator_manages_courses(
             courses.services, "_remove_report_card_file", fail_file_removal
         )
 
+        user_cannot_delete = await client.delete(
+            f"/api/v1/courses/{course['id']}", headers=user_headers
+        )
+        assert user_cannot_delete.status_code == 403
+
         partial_delete = await client.delete(
             f"/api/v1/courses/{course['id']}", headers=admin_headers
         )
@@ -201,8 +183,7 @@ async def test_administrator_manages_courses(
         assert partial_summary["deleted"] is False
         assert partial_summary["initial_batch_count"] == 1
         assert partial_summary["initial_report_card_count"] == 1
-        assert partial_summary["initial_assignment_count"] == 1
-        assert partial_summary["deleted_assignment_count"] == 1
+        assert "initial_assignment_count" not in partial_summary
         assert partial_summary["remaining_batch_count"] == 1
         assert partial_summary["remaining_report_card_count"] == 1
         assert partial_summary["errors"]
@@ -225,17 +206,5 @@ async def test_administrator_manages_courses(
             f"/api/v1/courses/{course['id']}", headers=admin_headers
         )
         assert missing_course.status_code == 404
-
-        administrator_assignment = await client.post(
-            "/api/v1/accounts/users",
-            json={
-                "username": "assigned-admin",
-                "password": "admin-password",
-                "role": "administrator",
-                "course_ids": [course["id"]],
-            },
-            headers=admin_headers,
-        )
-        assert administrator_assignment.status_code == 422
 
     await engine.dispose()

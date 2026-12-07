@@ -14,7 +14,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.models import AccountRole, User, UserCourseAssignment
 from courses.models import Course
 from courses.schemas import normalize_course_name
 from courses.services import CourseNotFound
@@ -61,10 +60,6 @@ class ReportCardNotFound(Exception):
 
 class ReportCardBatchNotFound(Exception):
     """Raised when a requested report-card batch does not exist."""
-
-
-class ReportCardAccessDenied(Exception):
-    """Raised when a Professor tries to access a course outside their assignments."""
 
 
 def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
@@ -231,39 +226,6 @@ async def resolve_course_for_pdf(session: AsyncSession, extracted_name: str) -> 
     return course
 
 
-async def ensure_course_access(
-    session: AsyncSession, user: User, course_id: int
-) -> None:
-    """Allow Administrators all courses and Professors assigned courses only."""
-    if user.role == AccountRole.ADMINISTRATOR.value:
-        return
-    assignment_model = cast(Any, UserCourseAssignment)
-    assigned = await session.scalar(
-        select(assignment_model.user_id).where(
-            assignment_model.user_id == user.id,
-            assignment_model.course_id == course_id,
-        )
-    )
-    if assigned is None:
-        raise ReportCardAccessDenied
-
-
-async def ensure_report_card_access(
-    session: AsyncSession, user: User, report_card_id: int
-) -> None:
-    """Authorize a PDF operation using the course linked to its batch."""
-    report_model = cast(Any, ReportCard)
-    batch_model = cast(Any, ReportCardBatch)
-    course_id = await session.scalar(
-        select(batch_model.course_id)
-        .join(report_model, report_model.batch_id == batch_model.id)
-        .where(report_model.id == report_card_id)
-    )
-    if course_id is None:
-        raise ReportCardNotFound
-    await ensure_course_access(session, user, course_id)
-
-
 def _make_display_names(student_names: list[str]) -> list[str]:
     keys = [" ".join(name.split()).casefold() for name in student_names]
     totals: dict[str, int] = {}
@@ -427,9 +389,9 @@ async def list_report_cards(
 
 
 async def list_report_card_selection_options(
-    session: AsyncSession, user: User
+    session: AsyncSession,
 ) -> ReportCardSelectionOptionsData:
-    """List current-period choices the user is allowed to send."""
+    """List every current-period report-card choice available to send."""
     period = await get_current_academic_period(session)
     batch_model = cast(Any, ReportCardBatch)
     report_model = cast(Any, ReportCard)
@@ -443,11 +405,6 @@ async def list_report_card_selection_options(
             batch_model.academic_term == period.academic_term,
         )
     )
-    if user.role != AccountRole.ADMINISTRATOR.value:
-        assignment_model = cast(Any, UserCourseAssignment)
-        statement = statement.join(
-            assignment_model, assignment_model.course_id == batch_model.course_id
-        ).where(assignment_model.user_id == user.id)
     result = await session.execute(
         statement.order_by(
             course_model.name,

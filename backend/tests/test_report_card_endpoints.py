@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.models import AccountRole, User, UserCourseAssignment
+from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
@@ -41,13 +41,11 @@ async def test_report_card_routes(
                 User(
                     username="admin",
                     password_hash=hash_password("admin-password"),
-                    role=AccountRole.ADMINISTRATOR.value,
                     is_super_user=True,
                 ),
                 User(
-                    username="teacher",
-                    password_hash=hash_password("teacher-password"),
-                    role=AccountRole.PROFESSOR.value,
+                    username="servidor",
+                    password_hash=hash_password("user-password"),
                     is_first_password_changed=True,
                 ),
             ]
@@ -68,16 +66,14 @@ async def test_report_card_routes(
             "/api/v1/auth/token",
             data={"username": "admin", "password": "admin-password"},
         )
-        teacher_login = await client.post(
+        user_login = await client.post(
             "/api/v1/auth/token",
-            data={"username": "teacher", "password": "teacher-password"},
+            data={"username": "servidor", "password": "user-password"},
         )
         admin_headers = {
             "Authorization": f"Bearer {admin_login.json()['access_token']}"
         }
-        teacher_headers = {
-            "Authorization": f"Bearer {teacher_login.json()['access_token']}"
-        }
+        user_headers = {"Authorization": f"Bearer {user_login.json()['access_token']}"}
 
         unregistered_course = await client.post(
             "/api/v1/report-cards/batches",
@@ -96,30 +92,27 @@ async def test_report_card_routes(
         )
         assert created_course.status_code == 201
         course_id = created_course.json()["id"]
-        async with session_factory() as session:
-            session.add(UserCourseAssignment(user_id=2, course_id=course_id))
-            await session.commit()
 
         unset_period = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
-            headers=teacher_headers,
+            headers=user_headers,
         )
         assert unset_period.status_code == 409
 
         unset_options = await client.get(
-            "/api/v1/report-cards/options", headers=teacher_headers
+            "/api/v1/report-cards/options", headers=user_headers
         )
         assert unset_options.status_code == 409
         assert unset_options.json()["detail"] == (
             "O período letivo atual não está configurado."
         )
 
-        teacher_cannot_set_period = await client.put(
+        user_cannot_set_period = await client.put(
             "/api/v1/report-cards/current-period",
             json={"academic_year": 2025, "academic_term": 1},
-            headers=teacher_headers,
+            headers=user_headers,
         )
-        assert teacher_cannot_set_period.status_code == 403
+        assert user_cannot_set_period.status_code == 403
 
         set_period = await client.put(
             "/api/v1/report-cards/current-period",
@@ -130,16 +123,16 @@ async def test_report_card_routes(
         assert set_period.json() == {"academic_year": 2025, "academic_term": 1}
 
         get_period = await client.get(
-            "/api/v1/report-cards/current-period", headers=teacher_headers
+            "/api/v1/report-cards/current-period", headers=user_headers
         )
         assert get_period.status_code == 200
 
-        upload_as_teacher = await client.post(
+        upload_as_user = await client.post(
             "/api/v1/report-cards/batches",
             files={"file": ("batch.pdf", FIXTURE_PDF.read_bytes(), "application/pdf")},
-            headers=teacher_headers,
+            headers=user_headers,
         )
-        assert upload_as_teacher.status_code == 403
+        assert upload_as_user.status_code == 403
 
         created = await client.post(
             "/api/v1/report-cards/batches",
@@ -156,7 +149,7 @@ async def test_report_card_routes(
             "report_count": 41,
         }
 
-        for headers in (admin_headers, teacher_headers):
+        for headers in (admin_headers, user_headers):
             options = await client.get("/api/v1/report-cards/options", headers=headers)
             assert options.status_code == 200
             payload = options.json()
@@ -208,36 +201,36 @@ async def test_report_card_routes(
             },
         ]
 
-        batches_as_teacher = await client.get(
-            "/api/v1/report-cards/batches", headers=teacher_headers
+        batches_as_user = await client.get(
+            "/api/v1/report-cards/batches", headers=user_headers
         )
-        assert batches_as_teacher.status_code == 403
+        assert batches_as_user.status_code == 403
 
-        listed_by_teacher = await client.get(
+        listed_by_user = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
-            headers=teacher_headers,
+            headers=user_headers,
         )
-        assert listed_by_teacher.status_code == 200
-        assert len(listed_by_teacher.json()) == 41
-        assert listed_by_teacher.json()[0]["student_name"]
-        assert isinstance(listed_by_teacher.json()[0]["report_card_id"], int)
-        assert "storage_key" not in listed_by_teacher.json()[0]
+        assert listed_by_user.status_code == 200
+        assert len(listed_by_user.json()) == 41
+        assert listed_by_user.json()[0]["student_name"]
+        assert isinstance(listed_by_user.json()[0]["report_card_id"], int)
+        assert "storage_key" not in listed_by_user.json()[0]
 
         partial_period = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025",
-            headers=teacher_headers,
+            headers=user_headers,
         )
         assert partial_period.status_code == 422
 
         explicit_period = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025&academic_term=1",
-            headers=teacher_headers,
+            headers=user_headers,
         )
         assert explicit_period.status_code == 200
 
         invalid_term = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1&academic_year=2025&academic_term=4",
-            headers=teacher_headers,
+            headers=user_headers,
         )
         assert invalid_term.status_code == 422
 
@@ -276,10 +269,10 @@ async def test_report_card_routes(
         )
         assert invalid_file.status_code == 422
 
-        delete_as_teacher = await client.delete(
-            "/api/v1/report-cards/batches/1", headers=teacher_headers
+        delete_as_user = await client.delete(
+            "/api/v1/report-cards/batches/1", headers=user_headers
         )
-        assert delete_as_teacher.status_code == 403
+        assert delete_as_user.status_code == 403
 
         def fail_one_file(path: Path) -> None:
             if path.name == "1.pdf":
@@ -334,6 +327,7 @@ async def test_report_card_routes(
         )
         assert missing_batch.status_code == 404
 
+        # Authorization is flat: every authenticated account sees every course.
         other_course = await client.post(
             "/api/v1/courses", json={"name": "Edificações"}, headers=admin_headers
         )
@@ -351,9 +345,9 @@ async def test_report_card_routes(
             session.add(
                 ReportCard(
                     batch_id=batch.id,
-                    student_name="Aluna sem vínculo",
-                    display_name="Aluna sem vínculo",
-                    storage_key="unassigned-course.pdf",
+                    student_name="Aluna de outro curso",
+                    display_name="Aluna de outro curso",
+                    storage_key="other-course.pdf",
                 )
             )
             await session.commit()
@@ -361,14 +355,20 @@ async def test_report_card_routes(
         admin_options = await client.get(
             "/api/v1/report-cards/options", headers=admin_headers
         )
-        teacher_options = await client.get(
-            "/api/v1/report-cards/options", headers=teacher_headers
+        user_options = await client.get(
+            "/api/v1/report-cards/options", headers=user_headers
         )
-        assert [
-            course["course_name"] for course in admin_options.json()["courses"]
-        ] == ["Edificações"]
-        assert [
-            course["course_name"] for course in teacher_options.json()["courses"]
-        ] == []
+        assert admin_options.json() == user_options.json()
+        assert [course["course_name"] for course in user_options.json()["courses"]] == [
+            "Edificações"
+        ]
+        other_course_cards = await client.get(
+            f"/api/v1/report-cards?course_id={other_course.json()['id']}&class_name=2A",
+            headers=user_headers,
+        )
+        assert other_course_cards.status_code == 200
+        assert [card["student_name"] for card in other_course_cards.json()] == [
+            "Aluna de outro curso"
+        ]
 
     await engine.dispose()

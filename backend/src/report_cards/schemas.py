@@ -71,7 +71,7 @@ class ReportCardSelectionOptionsData:
 
 @dataclass(frozen=True)
 class ReportCardBatchListItemData:
-    """Batch summary used by the administrator's report-card table."""
+    """Batch summary used by the Superusuário's report-card table."""
 
     batch_id: int
     course: str

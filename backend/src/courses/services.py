@@ -8,7 +8,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from accounts.models import UserCourseAssignment
 from courses.models import Course
 from courses.schemas import (
     CourseCreate,
@@ -73,7 +72,6 @@ async def delete_course(
     course_id = cast(int, course.id)
     batch_model = cast(Any, ReportCardBatch)
     report_model = cast(Any, ReportCard)
-    assignment_model = cast(Any, UserCourseAssignment)
 
     batch_ids = cast(
         list[int],
@@ -93,19 +91,8 @@ async def delete_course(
             )
         ),
     )
-    assignment_ids = cast(
-        list[int],
-        list(
-            await session.scalars(
-                select(assignment_model.user_id).where(
-                    assignment_model.course_id == course_id
-                )
-            )
-        ),
-    )
     initial_report_count = len(report_rows)
     initial_batch_count = len(batch_ids)
-    initial_assignment_count = len(assignment_ids)
     errors: list[str] = []
     deleted_file_count = 0
     missing_file_count = 0
@@ -174,22 +161,10 @@ async def delete_course(
             )
         )
         deleted_batch_count = initial_batch_count - len(remaining_batch_ids)
-        await session.execute(
-            delete(assignment_model).where(assignment_model.course_id == course_id)
-        )
-        await session.commit()
     except Exception as error:
         await session.rollback()
-        errors.append(f"Unable to remove course assignments: {error}")
+        errors.append(f"Unable to count remaining batches: {error}")
 
-    remaining_assignment_count = int(
-        await session.scalar(
-            select(func.count())
-            .select_from(assignment_model)
-            .where(assignment_model.course_id == course_id)
-        )
-        or 0
-    )
     remaining_batch_count = int(
         await session.scalar(
             select(func.count())
@@ -207,11 +182,8 @@ async def delete_course(
         )
         or 0
     )
-    deleted_assignment_count = initial_assignment_count - remaining_assignment_count
     deleted = False
-    if not (
-        remaining_assignment_count or remaining_batch_count or remaining_report_count
-    ):
+    if not (remaining_batch_count or remaining_report_count):
         try:
             await session.delete(course)
             await session.commit()
@@ -226,15 +198,12 @@ async def delete_course(
         deleted=deleted,
         initial_batch_count=initial_batch_count,
         initial_report_card_count=initial_report_count,
-        initial_assignment_count=initial_assignment_count,
         deleted_batch_count=deleted_batch_count,
         deleted_report_card_count=deleted_report_count,
-        deleted_assignment_count=deleted_assignment_count,
         deleted_file_count=deleted_file_count,
         missing_file_count=missing_file_count,
         remaining_batch_count=remaining_batch_count,
         remaining_report_card_count=remaining_report_count,
-        remaining_assignment_count=remaining_assignment_count,
         errors=errors,
         error_count=len(errors),
     )

@@ -56,14 +56,11 @@ class CourseDeletionResponse(BaseModel):
     deleted: bool
     initial_batch_count: int
     initial_report_card_count: int
-    initial_assignment_count: int
     deleted_batch_count: int
     deleted_report_card_count: int
-    deleted_assignment_count: int
     deleted_file_count: int
     missing_file_count: int
     remaining_batch_count: int
     remaining_report_card_count: int
-    remaining_assignment_count: int
     errors: list[str]
     error_count: int

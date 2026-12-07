@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from accounts.models import AccountRole, User, UserCourseAssignment
+from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
 from core.database import get_session
@@ -202,7 +202,7 @@ async def test_restore_reconnects_and_refuses_repairing_existing_account(
         await service.request_pairing("+14155552672")
 
 
-async def test_whatsapp_routes_are_admin_only_and_use_fake(
+async def test_whatsapp_routes_are_super_user_only_and_use_fake(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Testa autenticação, status, pareamento e ping nos endpoints FastAPI."""
@@ -220,17 +220,14 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
                 User(
                     username="admin",
                     password_hash=hash_password("admin-password"),
-                    role=AccountRole.ADMINISTRATOR.value,
                     is_super_user=True,
                 ),
                 User(
-                    username="teacher",
-                    password_hash=hash_password("teacher-password"),
-                    role=AccountRole.PROFESSOR.value,
+                    username="servidor",
+                    password_hash=hash_password("user-password"),
                     is_first_password_changed=True,
                 ),
                 Course(id=1, name="Curso", normalized_name="curso"),
-                UserCourseAssignment(user_id=2, course_id=1),
                 ReportCardBatch(
                     id=1,
                     course_id=1,
@@ -272,25 +269,23 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
             "/api/v1/auth/token",
             data={"username": "admin", "password": "admin-password"},
         )
-        teacher_login = await client.post(
+        user_login = await client.post(
             "/api/v1/auth/token",
-            data={"username": "teacher", "password": "teacher-password"},
+            data={"username": "servidor", "password": "user-password"},
         )
         admin_headers = {
             "Authorization": f"Bearer {admin_login.json()['access_token']}"
         }
-        teacher_headers = {
-            "Authorization": f"Bearer {teacher_login.json()['access_token']}"
-        }
+        user_headers = {"Authorization": f"Bearer {user_login.json()['access_token']}"}
 
         unauthorized = await client.get("/api/v1/whatsapp/status")
         denied = await client.post(
             "/api/v1/whatsapp/pairing",
             json={"phone_number": "+14155552671"},
-            headers=teacher_headers,
+            headers=user_headers,
         )
         denied_delete = await client.delete(
-            "/api/v1/whatsapp/registration", headers=teacher_headers
+            "/api/v1/whatsapp/registration", headers=user_headers
         )
         assert unauthorized.status_code == 401
         assert denied.status_code == 403
@@ -359,31 +354,20 @@ async def test_whatsapp_routes_are_admin_only_and_use_fake(
             "phone_number": "+14155552671",
         }
 
-        professor_send = await client.post(
+        user_send = await client.post(
             "/api/v1/whatsapp/send-pdf",
             json={"report_card_id": 1, "phone": "5511999999999"},
-            headers=teacher_headers,
+            headers=user_headers,
         )
-        assert professor_send.status_code == 200
+        assert user_send.status_code == 200
+        assert fake_client.documents[-1:] == [
+            ("5511999999999", b"%PDF-test", "Aluno.pdf")
+        ]
 
-        unassigned_teacher = await client.patch(
-            "/api/v1/accounts/users/2",
-            json={"course_ids": []},
-            headers=admin_headers,
+        user_cannot_manage_whatsapp = await client.post(
+            "/api/v1/whatsapp/ping", headers=user_headers
         )
-        assert unassigned_teacher.status_code == 200
-        denied_course_send = await client.post(
-            "/api/v1/whatsapp/send-pdf",
-            json={"report_card_id": 1, "phone": "5511999999999"},
-            headers=teacher_headers,
-        )
-        assert denied_course_send.status_code == 403
-        reassign_teacher = await client.patch(
-            "/api/v1/accounts/users/2",
-            json={"course_ids": [1]},
-            headers=admin_headers,
-        )
-        assert reassign_teacher.status_code == 200
+        assert user_cannot_manage_whatsapp.status_code == 403
 
         invalid_send = await client.post(
             "/api/v1/whatsapp/send-pdf",

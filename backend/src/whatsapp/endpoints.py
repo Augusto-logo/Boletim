@@ -4,13 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from accounts.dependencies import (
-    SessionDependency,
-    get_current_user,
-    require_administrator,
-)
-from accounts.models import User
-from report_cards.services import ReportCardAccessDenied, ReportCardNotFound
+from accounts.dependencies import SessionDependency, require_super_user
+from report_cards.services import ReportCardNotFound
 from whatsapp.schemas import (
     PairingRequest,
     PairingResponse,
@@ -43,7 +38,7 @@ WhatsAppServiceDependency = Annotated[WhatsAppService, Depends(get_whatsapp_serv
 @router.post(
     "/pairing",
     response_model=PairingResponse,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def request_pairing(
     payload: PairingRequest,
@@ -73,7 +68,7 @@ async def request_pairing(
 @router.get(
     "/status",
     response_model=WhatsAppStatusResponse,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def pairing_status(service: WhatsAppServiceDependency) -> WhatsAppStatusResponse:
     """Consulta o estado e o número institucional sem enviar mensagens."""
@@ -86,7 +81,7 @@ async def pairing_status(service: WhatsAppServiceDependency) -> WhatsAppStatusRe
 @router.delete(
     "/registration",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def remove_registration(service: WhatsAppServiceDependency) -> Response:
     """Desvincula o número institucional e apaga a sessão local."""
@@ -104,7 +99,7 @@ async def remove_registration(service: WhatsAppServiceDependency) -> Response:
     "/ping",
     response_model=WhatsAppPingResponse,
     responses={503: {"model": WhatsAppPingResponse}},
-    dependencies=[Depends(require_administrator)],
+    dependencies=[Depends(require_super_user)],
 )
 async def ping_whatsapp(service: WhatsAppServiceDependency) -> WhatsAppPingResponse:
     """Envia exatamente ping para o numero institucional quando conectado."""
@@ -128,11 +123,10 @@ async def send_pdf(
     payload: SendPdfRequest,
     session: SessionDependency,
     service: WhatsAppServiceDependency,
-    user: Annotated[User, Depends(get_current_user)],
 ) -> SendPdfResponse:
     """Envia um PDF de boletim a um único telefone por solicitação."""
     try:
-        await service.send_pdf(session, user, payload.report_card_id, payload.phone)
+        await service.send_pdf(session, payload.report_card_id, payload.phone)
     except WhatsAppNotConnected as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -142,11 +136,6 @@ async def send_pdf(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Boletim individual não encontrado.",
-        ) from error
-    except ReportCardAccessDenied as error:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso ao curso negado.",
         ) from error
     except Exception as error:
         raise HTTPException(
