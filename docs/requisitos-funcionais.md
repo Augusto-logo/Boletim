@@ -83,4 +83,7 @@ Os termos usados seguem o [CONTEXT.md](../CONTEXT.md): **Superusuário** é a co
 
 ## 13. Coloração de notas
 
-- [ ] Pendente — sem ticket nesta etapa. Regra já acordada em [`.scratch/grade-note-highlighting/spec.md`](../.scratch/grade-note-highlighting/spec.md).
+- [ ] Em implementação na branch `feat/implement-colored-pdf`. Regra em [`.scratch/grade-note-highlighting/spec.md`](../.scratch/grade-note-highlighting/spec.md).
+- [ ] Grifa as células `N1E`, `N2E` e `N3` com notas estritamente entre `0,0` e `5,9` no modelo SUAP.
+- [ ] Mantém sem grifo células vazias, `-`, médias e recuperação.
+- [ ] Rejeita o lote quando o layout ou um valor preenchido não puder ser interpretado.

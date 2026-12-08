@@ -46,6 +46,6 @@ O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx enca
 
 ## Implementação pendente
 
-- Implementar o grifo das notas nos PDFs, definindo as regras acadêmicas e a localização visual necessárias durante essa implementação.
+- Implementar o bloqueio de PDF por senha; requisito registrado sem ticket nesta etapa.
 
 A execução nesta etapa é manual pelo ambiente de desenvolvimento documentado. Implantação e operação de produção não fazem parte do escopo atual.

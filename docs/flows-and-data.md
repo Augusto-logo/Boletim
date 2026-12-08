@@ -33,9 +33,9 @@ Este documento registra os fluxos arquiteturais em alto nível. Envios são sín
 3. O processador confirma que o arquivo é um PDF legível, não corrompido, e que contém um número par de páginas. Falha estrutural ou de leitura impede persistência parcial e limpa os artefatos da operação.
 4. O pypdf examina a primeira dupla de páginas e a última dupla para garantir que os dados sejam consistentes.
 5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema informa o administrador e não persiste o lote nem os PDFs individuais.
-6. Se coincidir, o processador percorre o documento de duas em duas páginas, extraindo nome do aluno e gerando um PDF individual para cada dupla.
-7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural ou falha de extração impede persistência parcial e limpa os artefatos da operação.
-8. Depois do processamento integral, arquivos e metadados são persistidos atomicamente e disponibilizados imediatamente.
+6. Se coincidir, o processador percorre o documento de duas em duas páginas, extrai o nome do aluno e grifa, no modelo SUAP suportado, as células `N1E`, `N2E` e `N3` com notas estritamente entre `0,0` e `5,9`.
+7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural, valor preenchido inválido ou layout não reconhecido impede persistência parcial e limpa os artefatos da operação.
+8. Depois do processamento integral, arquivos e metadados são persistidos atomicamente e disponibilizados imediatamente. Falha em banco ou armazenamento deve deixar o lote sem registros nem arquivos parciais.
 9. O endpoint retorna um resumo do lote. O frontend consulta separadamente os alunos, incluindo o ID do boletim individual, para preencher o formulário de envio.
 10. O lote fica disponível imediatamente após o cadastro integral; não há etapa de revisão visual.
 

@@ -18,6 +18,11 @@ from courses.models import Course
 from courses.schemas import normalize_course_name
 from courses.services import CourseNotFound
 from report_cards.models import CurrentAcademicPeriod, ReportCard, ReportCardBatch
+from report_cards.pdf_grading import (
+    GradeHighlightError,
+    find_low_grade_cells,
+    prepend_cell_fills,
+)
 from report_cards.schemas import (
     AcademicPeriod,
     IndividualReport,
@@ -108,8 +113,17 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
                 f"Student name is blank for pages {page_index + 1}-{page_index + 2}"
             )
 
+        try:
+            highlights = find_low_grade_cells(reader.pages[page_index], reader)
+        except GradeHighlightError as error:
+            raise PdfProcessingError(str(error)) from error
+
         writer = PdfWriter()
         writer.add_page(reader.pages[page_index])
+        try:
+            prepend_cell_fills(writer.pages[0], highlights)
+        except GradeHighlightError as error:
+            raise PdfProcessingError(str(error)) from error
         writer.add_page(reader.pages[page_index + 1])
         output = BytesIO()
         writer.write(output)

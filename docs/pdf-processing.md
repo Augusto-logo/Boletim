@@ -4,12 +4,16 @@
 
 O projeto usa `pypdf` para processar PDFs, ler metadados, extrair texto, contar páginas e separar páginas em PDFs individuais. A biblioteca não faz OCR; PDFs sem camada de texto suficiente são rejeitados na importação.
 
+Durante o fatiamento, o sistema identifica e colore as células de notas baixas no modelo institucional suportado. O preenchimento é incorporado ao conteúdo do PDF, antes do texto e das linhas originais da tabela.
+
 Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), [merge/split e append de páginas](https://pypdf.readthedocs.io/en/stable/user/merging-pdfs.html), [anotações](https://pypdf.readthedocs.io/en/stable/user/adding-pdf-annotations.html).
 
 ## Contrato assumido do documento de entrada
 
 - PDF institucional digital, com texto selecionável.
 - Duas páginas consecutivas por aluno.
+- No modelo suportado, a primeira página de cada dupla contém a tabela de notas e a segunda contém sua legenda.
+- A tabela de notas segue o modelo SUAP do arquivo de referência `docs/SJIT-Nutrition.pdf`, em página A4 paisagem e com colunas `N1E`, `N2E` e `N3`.
 - Um único curso, turma e período por arquivo de entrada.
 - Dados acadêmicos são extraídos da primeira dupla e da última dupla para comparação.
 - Nome de cada aluno é extraído de cada dupla de página enquanto ela é separada.
@@ -22,10 +26,13 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 3. Extrair curso/turma/período e comparar as referências de início e fim.
 4. Em caso de divergência: informar administrador de que o PDF contém dados de alunos/turmas incompatíveis; não persistir metadados nem PDFs individuais.
 5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
-6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
-7. Produzir todos os arquivos temporários em área privada.
-8. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
-9. Disponibilizar os boletins após o processamento integral, sem etapa de revisão visual.
+6. Localizar as notas nas colunas `N1E`, `N2E` e `N3` da primeira página de cada dupla. Grifar a célula inteira com vermelho claro se o valor numérico for maior que `0,0` e menor que `5,9`; vírgula e ponto decimal são aceitos. Médias, recuperação e as demais notas ficam fora da regra.
+7. Células vazias ou com `-` representam ausência de nota e ficam sem grifo. Um valor preenchido que não puder ser interpretado, uma célula ou uma estrutura de tabela não reconhecida faz o lote falhar sem persistência parcial.
+8. Incorporar os preenchimentos no conteúdo da página para que o grifo faça parte do PDF entregue por WhatsApp e por download.
+9. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
+10. Produzir todos os arquivos temporários em área privada.
+11. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
+12. Disponibilizar os boletins após o processamento integral, sem etapa de revisão visual.
 
 A biblioteca lê a estrutura PDF, mas o arquivo não possui necessariamente uma camada semântica formal. Extração e parsing de labels têm de ser testados contra o formato institucional real. Não codificar posição de lista arbitrária sem testes que detectem mudança de template.
 
@@ -56,11 +63,6 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 - Qualquer conta autenticada pode listar boletins de qualquer Curso.
 - A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
-## Implementação futura: grifo de notas
+## Grifo de notas
 
-O grifo será implementado após definir as regras acadêmicas e como localizar as notas no layout. pypdf suporta highlight annotation e rectangle annotation, mas ambas dependem de coordenadas conhecidas; localizar uma célula de tabela automaticamente exige entender o layout e pode demandar outra ferramenta. A implementação deve:
-
-- identificar notas e áreas/células por texto e coordenadas;
-- decidir entre anotação de destaque no texto, borda de célula ou preenchimento transparente;
-- verificar que anotações são renderizadas pelos leitores e no PDF recebido pelo WhatsApp;
-- guardar original/versão transformada conforme política que será decidida nesse momento.
+A extração usa os operadores de texto e a geometria da tabela do modelo SUAP de referência. O suporte valida as dimensões da página e os cabeçalhos/posições esperados; outro layout é rejeitado em vez de produzir marcações potencialmente incorretas. O grifo é feito apenas nas notas `N1E`, `N2E` e `N3`, com intervalo estrito `0,0 < nota < 5,9`; a origem do lote continua sendo descartada após o processamento bem-sucedido e apenas os PDFs individuais marcados são mantidos.
