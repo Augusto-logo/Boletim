@@ -15,8 +15,8 @@
 - Não haverá histórico persistente de envios nem auditoria persistente nesta versão.
 - A execução é manual pelo ambiente de desenvolvimento. Implantação e operação de produção não serão implementadas neste momento.
 - Existem apenas dois tipos de conta: Superusuário único (provisionado) e Usuário (servidor). O envio de boletins é autorizado de forma plana, sem escopo por Curso ou turma; a gestão (contas, cursos, boletins, período letivo e WhatsApp) é exclusiva do Superusuário. Ver ADR [0012](adr/0012-single-role-with-super-user.md).
-- O formulário de envio usa somente DDD e número local informados; o telefone do perfil e o atalho “Enviar para mim” foram removidos.
-- Bloqueio de PDF por senha e coloração de notas são requisitos registrados em [requisitos funcionais](requisitos-funcionais.md), sem ticket de implementação nesta etapa.
+- O formulário de envio usa somente DDD e número local informados; não há telefone no perfil nem atalho “Enviar para mim”.
+- Bloqueio de PDF por senha e coloração de notas são requisitos registrados localmente em `uncommitted_docs/RF.md`, sem ticket de implementação nesta etapa.
 
 ## Implementações pendentes
 

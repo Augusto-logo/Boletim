@@ -4,7 +4,6 @@ Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Usuários pe
 
 ## Documentos
 
-- [Requisitos funcionais](requisitos-funcionais.md) — funcionalidades principais por módulo, com checklist.
 - [Arquitetura geral](architecture.md) — estado atual e implementações mantidas.
 - [Fluxos e dados](flows-and-data.md) — fluxos implementados e decisões de escopo.
 - [Frontend](frontend.md) — estrutura e estado do frontend.
@@ -24,4 +23,4 @@ Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Usuários pe
 
 ## Escopo
 
-O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para as implementações mantidas e os limites definidos para esta versão.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para as implementações mantidas e os limites definidos para esta versão. Os requisitos funcionais e não funcionais são mantidos localmente em `uncommitted_docs/RF.md` e `uncommitted_docs/RNF.md`, fora do versionamento.
