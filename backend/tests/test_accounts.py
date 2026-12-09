@@ -152,17 +152,17 @@ async def test_account_authentication_and_administration(
         )
         assert unknown_privilege.status_code == 422
 
-        removed_fields = await client.post(
+        unsupported_fields = await client.post(
             "/api/v1/accounts/users",
             json={
-                "username": "legacy-fields",
+                "username": "unsupported-fields",
                 "password": "password",
-                "role": "professor",
+                "role": "administrator",
                 "phone_number": "11999999999",
             },
             headers=admin_headers,
         )
-        assert removed_fields.status_code == 422
+        assert unsupported_fields.status_code == 422
 
         new_user_login = await client.post(
             "/api/v1/auth/token",
@@ -506,12 +506,12 @@ async def test_account_authentication_and_administration(
         )
         assert duplicate_username.status_code == 409
 
-        removed_role_update = await client.patch(
+        unsupported_role_update = await client.patch(
             f"/api/v1/accounts/users/{created_user['id']}",
             json={"role": "administrator"},
             headers=admin_headers,
         )
-        assert removed_role_update.status_code == 422
+        assert unsupported_role_update.status_code == 422
 
         session_login = await client.post(
             "/api/v1/auth/token?remember_me=true",

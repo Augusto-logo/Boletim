@@ -2,9 +2,9 @@
 
 Lista das funcionalidades principais do Boletim, agrupadas por módulo. Cada linha é um comportamento verificável do sistema e não um detalhe de implementação.
 
-Os termos usados seguem o [CONTEXT.md](../CONTEXT.md): **Superusuário** é a conta única provisionada para administrar o sistema e **Usuário** é o servidor que envia boletins. Não existem papéis de Professor ou Administrador.
+Os termos usados seguem o [CONTEXT.md](../CONTEXT.md): **Superusuário** é a conta única provisionada para administrar o sistema e **Usuário** é o servidor que envia boletins.
 
-> Estado dos checklists: a marcação foi feita na análise retroativa descrita em `.scratch/administrator-and-user-roles/issues/07`. Itens marcados têm evidência no código e nos testes; itens desmarcados estão pendentes.
+> Estado dos checklists: a marcação resulta da análise do código e dos testes; itens marcados têm evidência correspondente e itens desmarcados estão pendentes.
 
 ## 1. Autenticação e sessão
 

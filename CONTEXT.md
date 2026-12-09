@@ -2,8 +2,8 @@
 
 - **Curso**: unidade acadêmica cadastrada pelo Superusuário, que organiza os boletins. Não limita o acesso de nenhum usuário a boletins. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
 - **Exclusão de Curso**: remoção permanente de um Curso e dos lotes e boletins individuais associados a ele.
-- **Usuário**: conta de servidor que acessa o sistema para consultar e enviar qualquer boletim disponível e editar o próprio perfil. _Evitar_: Professor, Administrador, operador.
-- **Superusuário**: conta especial e única, criada no provisionamento inicial, com todas as capacidades de Usuário e as operações exclusivas do sistema: gerenciar Usuários, Cursos, lotes de boletins, período corrente e a sessão institucional do WhatsApp. Não pode ser removido nem ter seu username alterado. _Evitar_: Administrador, Superadministrador.
+- **Usuário**: conta de servidor que acessa o sistema para consultar e enviar qualquer boletim disponível e editar o próprio perfil. _Evitar_: operador.
+- **Superusuário**: conta especial e única, criada no provisionamento inicial, também chamada de Administrador, com todas as capacidades de Usuário e as operações exclusivas do sistema: gerenciar Usuários, Cursos, lotes de boletins, período corrente e a sessão institucional do WhatsApp. Não pode ser removido nem ter seu username alterado. _Evitar_: Superadministrador, admin.
 - **Tipo de conta**: condição única de Superusuário, indicada por `is_super_user`; toda conta que não é Superusuário é Usuário. Não existe outro papel.
 - **Gestão de Usuários**: operação exclusiva do Superusuário para cadastrar, editar, desativar, reativar e excluir permanentemente contas de Usuário.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.

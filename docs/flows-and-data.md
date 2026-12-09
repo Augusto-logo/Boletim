@@ -6,7 +6,7 @@ Este documento registra os fluxos arquiteturais em alto nível. Envios são sín
 
 ### Superusuário
 
-- Conta única, provisionada por procedimento controlado (`make create_super_user`). Não há várias contas administradoras.
+- Conta única, provisionada por procedimento controlado (`make create_super_user`). Não há outras contas de gestão.
 - Cadastra, edita, desativa, reativa e exclui permanentemente contas de Usuários e redefine senhas temporárias. A conta do Superusuário não pode ser desativada nem excluída.
 - Envia PDF em lote e acompanha o processamento síncrono. Boletins válidos ficam disponíveis após o cadastro; o Superusuário pode excluir lotes de boletins.
 - Configura o ano e o período letivo corrente.
@@ -28,11 +28,11 @@ Este documento registra os fluxos arquiteturais em alto nível. Envios são sín
 
 ## Fluxo de cadastro de lote
 
-1. O administrador envia um PDF institucional padronizado de até 20 MB.
+1. O Superusuário envia um PDF institucional padronizado de até 20 MB.
 2. O backend valida permissão, tamanho e tipo, grava o upload temporariamente e mantém a operação síncrona.
 3. O processador confirma que o arquivo é um PDF legível, não corrompido, e que contém um número par de páginas. Falha estrutural ou de leitura impede persistência parcial e limpa os artefatos da operação.
 4. O pypdf examina a primeira dupla de páginas e a última dupla para garantir que os dados sejam consistentes.
-5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema informa o administrador e não persiste o lote nem os PDFs individuais.
+5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema informa o Superusuário e não persiste o lote nem os PDFs individuais.
 6. Se coincidir, o processador percorre o documento de duas em duas páginas, extraindo nome do aluno e gerando um PDF individual para cada dupla.
 7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural ou falha de extração impede persistência parcial e limpa os artefatos da operação.
 8. Depois do processamento integral, arquivos e metadados são persistidos atomicamente e disponibilizados imediatamente.

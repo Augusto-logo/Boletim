@@ -20,7 +20,7 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 1. Validar formato, limites configuráveis e contagem de páginas par.
 2. Abrir o documento com pypdf e extrair texto necessário da primeira e da penúltima página para identificar curso, turma e período do lote.
 3. Extrair curso/turma/período e comparar as referências de início e fim.
-4. Em caso de divergência: informar administrador de que o PDF contém dados de alunos/turmas incompatíveis; não persistir metadados nem PDFs individuais.
+4. Em caso de divergência: informar o Superusuário de que o PDF contém dados de alunos/turmas incompatíveis; não persistir metadados nem PDFs individuais.
 5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
 6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
 7. Produzir todos os arquivos temporários em área privada.

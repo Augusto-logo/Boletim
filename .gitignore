@@ -65,3 +65,4 @@ Thumbs.db
 # conteúdo sensível
 /docs/*.pdf
 .scratch/*
+uncommitted_docs/
