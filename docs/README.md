@@ -17,10 +17,14 @@ Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Usuários pe
 - [Migrações do banco](database-migrations.md) — uso do Alembic e alvos Make.
 - [Testes](testing.md) — estratégia e testes existentes nesta etapa.
 - [Ambiente de desenvolvimento](development-environment.md) — Compose e comandos atuais.
+- [Requisitos funcionais](requisitos/RF.md) — comportamentos verificáveis do sistema.
+- [Requisitos não funcionais](requisitos/RNF.md) — qualidades e restrições de qualidade.
+- [Restrições de projeto](requisitos/RP.md) — restrições que orientam a solução.
+- [Rastreabilidade](requisitos/rastreabilidade.md) — mapa requisito → ticket → teste.
 - [Decisões e pendências](decisions.md) — decisões de escopo e implementações mantidas.
 - [ADRs](adr/) — decisões de arquitetura, autenticação, processamento e armazenamento que permanecem relevantes.
 - [Plano de controles de sessão e autenticação](../.scratch/auth-session-controls/spec.md) — política acordada e critérios de aceite para as proteções futuras.
 
 ## Escopo
 
-O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para as implementações mantidas e os limites definidos para esta versão. Os requisitos funcionais e não funcionais são mantidos localmente em `uncommitted_docs/RF.md` e `uncommitted_docs/RNF.md`, fora do versionamento.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para as implementações mantidas e os limites definidos para esta versão. Os requisitos funcionais, não funcionais e as restrições de projeto ficam em `docs/requisitos/`; as notas antigas em `uncommitted_docs/RF.md` e `uncommitted_docs/RNF.md` são históricas e não são fonte de verdade.
