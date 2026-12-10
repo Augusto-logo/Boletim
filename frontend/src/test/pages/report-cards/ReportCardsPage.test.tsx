@@ -118,17 +118,26 @@ describe('ReportCardsPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Enviar lote' }))
+    await user.click(screen.getByRole('button', { name: 'Enviar lotes' }))
     const dialog = await screen.findByRole('dialog', {
-      name: 'Enviar lote de boletins',
+      name: 'Enviar lotes de boletins',
     })
     const file = new File(['%PDF-1.7'], 'lote.pdf', { type: 'application/pdf' })
-    await user.upload(within(dialog).getByLabelText('Arquivo PDF'), file)
+    await user.upload(
+      within(dialog).getByLabelText('Arquivos PDF para envio'),
+      file,
+    )
     await user.click(
-      within(dialog).getByRole('button', { name: 'Enviar lote' }),
+      within(dialog).getByRole('button', { name: 'Enviar 1 lote' }),
     )
 
-    await waitFor(() => expect(upload).toHaveBeenCalledWith(file))
+    await waitFor(() =>
+      expect(upload).toHaveBeenCalledWith(file, expect.any(Function)),
+    )
+    expect(
+      await within(dialog).findByText('Resumo do envio'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('Concluídos: 1')).toBeInTheDocument()
     expect(
       await screen.findByText('25', { selector: 'span' }),
     ).toBeInTheDocument()
