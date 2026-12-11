@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthContext'
 import { AppShell } from '@components/AppShell'
+import { AuditPage } from '@pages/audit/AuditPage'
 import { SuperUserDashboardPage } from '@pages/dashboard/SuperUserDashboardPage'
 import { UserDashboardPage } from '@pages/dashboard/UserDashboardPage'
 import { LoginPage } from '@pages/login/LoginPage'
@@ -83,6 +84,18 @@ export default function App() {
           element={
             user?.is_super_user && !user.must_change_password ? (
               <ReportCardsPage />
+            ) : user?.must_change_password ? (
+              <Navigate to="/definir-senha" replace />
+            ) : (
+              <Navigate to="/painel" replace />
+            )
+          }
+        />
+        <Route
+          path="/auditoria"
+          element={
+            user?.is_super_user && !user.must_change_password ? (
+              <AuditPage />
             ) : user?.must_change_password ? (
               <Navigate to="/definir-senha" replace />
             ) : (

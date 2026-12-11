@@ -4,6 +4,7 @@ import {
   Files,
   LayoutDashboard,
   LogOut,
+  ScrollText,
   UserRound,
   UsersRound,
 } from 'lucide-react'
@@ -79,6 +80,14 @@ export function AppShell() {
               className={({ isActive }) => sideLinkClass(isActive)}
             >
               <Files size={17} /> Boletins
+            </NavLink>
+          )}
+          {user?.is_super_user && !user.must_change_password && (
+            <NavLink
+              to="/auditoria"
+              className={({ isActive }) => sideLinkClass(isActive)}
+            >
+              <ScrollText size={17} /> Auditoria
             </NavLink>
           )}
           {user && !user.must_change_password && (

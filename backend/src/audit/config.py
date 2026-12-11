@@ -41,3 +41,38 @@ class AuditResult(StrEnum):
     SUCCESS = "success"
     FAILURE = "failure"
     UNCERTAIN = "uncertain"
+
+
+AUDIT_ACTION_LABELS: dict[AuditAction, str] = {
+    AuditAction.ACCOUNT_CREATE: "Criação de conta",
+    AuditAction.ACCOUNT_UPDATE: "Atualização de conta",
+    AuditAction.ACCOUNT_DEACTIVATE: "Desativação de conta",
+    AuditAction.ACCOUNT_REACTIVATE: "Reativação de conta",
+    AuditAction.ACCOUNT_DELETE: "Exclusão de conta",
+    AuditAction.ACCOUNT_PASSWORD_RESET: "Redefinição de senha de conta",
+    AuditAction.COURSE_CREATE: "Criação de curso",
+    AuditAction.COURSE_UPDATE: "Atualização de curso",
+    AuditAction.COURSE_DELETE: "Exclusão de curso",
+    AuditAction.BATCH_IMPORT: "Importação de lote",
+    AuditAction.BATCH_DELETE: "Exclusão de lote",
+    AuditAction.ACADEMIC_PERIOD_UPDATE: "Atualização do período letivo",
+    AuditAction.WHATSAPP_PAIRING: "Pareamento do WhatsApp",
+    AuditAction.WHATSAPP_TEST: "Teste de conexão do WhatsApp",
+    AuditAction.WHATSAPP_REMOVE: "Desvinculação do WhatsApp",
+    AuditAction.REPORT_CARD_SEND: "Envio de boletim",
+}
+
+AUDIT_RESULT_LABELS: dict[AuditResult, str] = {
+    AuditResult.SUCCESS: "Sucesso",
+    AuditResult.FAILURE: "Falha",
+    AuditResult.UNCERTAIN: "Incerto",
+}
+
+AUDIT_TARGET_TYPE_LABELS: dict[AuditTargetType, str] = {
+    AuditTargetType.USER: "Usuário",
+    AuditTargetType.COURSE: "Curso",
+    AuditTargetType.BATCH: "Lote",
+    AuditTargetType.REPORT_CARD: "Boletim",
+    AuditTargetType.ACADEMIC_PERIOD: "Período letivo",
+    AuditTargetType.WHATSAPP_ACCOUNT: "Conta do WhatsApp",
+}

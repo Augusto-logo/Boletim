@@ -22,7 +22,7 @@ backend/
 │   │   └── neonize/             # cliente e eventos da biblioteca Neonize
 │   ├── whatsapp/                # pareamento, estado e envio de mensagens
 │   ├── accounts/                # usuários, autenticação e autorização
-│   ├── audit/                   # eventos append-only e sanitização
+│   ├── audit/                   # eventos append-only, consulta e sanitização
 │   └── core/                    # configuração compartilhada e conexão com o banco
 └── tests/
 ```
@@ -39,7 +39,7 @@ Os módulos seguem o mesmo padrão, criando apenas os arquivos que utilizarem.
 - **`api/v1/system/`** contém endpoints e schemas transversais, como documentação, health e, futuramente, operações de sistema. Serviços correspondentes ficam em `services.py` quando houver lógica de aplicação.
 - **`<modulo>/endpoints.py`** declara endpoints, dependências HTTP e conexão com o service apropriado.
 - **`<modulo>/schemas.py`** define modelos Pydantic e validações da fronteira de entrada/saída.
-- **`<modulo>/services.py`** contém lógica de aplicação do módulo, incluindo coordenação de ORM ou integrações, sem depender de `Request`, `Response` ou roteamento.
+- **`<modulo>/services.py`** contém lógica de aplicação do módulo, incluindo coordenação de ORM ou integrações, sem depender de `Request`, `Response` ou roteamento. O serviço de auditoria também compõe consultas paginadas e filtros de eventos.
 - **`<modulo>/config.py`** guarda constantes, enums e mensagens específicas do módulo, quando necessárias. Configuração compartilhada pertence a `core/`.
 - **`integrations/<nome>/`** encapsula bibliotecas externas e seus detalhes técnicos. O módulo consumidor usa a integração por meio de seu service.
 - **`core/`** contém configuração compartilhada e infraestrutura transversal, incluindo a engine SQLModel/SQLAlchemy.

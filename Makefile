@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help generate_env install up health backend-logs test check down
+.PHONY: help generate_env install up health backend-logs test check db-upgrade db-current down
 
 help:
 	@printf '%s\n' \
@@ -11,6 +11,8 @@ help:
 	  'backend-logs  Acompanha os logs do backend' \
 	  'test          Executa testes frontend e backend' \
 	  'check         Executa lint, build e testes' \
+	  'db-upgrade    Aplica as migrações pendentes' \
+	  'db-current    Mostra a revisão de banco aplicada' \
 	  'down          Para containers, preservando volumes'
 
 generate_env:
@@ -39,6 +41,12 @@ test:
 check:
 	$(MAKE) -C backend check
 	$(MAKE) -C frontend check
+
+db-upgrade:
+	$(MAKE) -C backend db-upgrade
+
+db-current:
+	$(MAKE) -C backend db-current
 
 down:
 	$(COMPOSE) down

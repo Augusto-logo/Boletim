@@ -1,10 +1,14 @@
-"""Recording, masking, and sanitization for the append-only audit trail."""
+"""Recording, masking, sanitization, and querying for the audit trail."""
 
 import logging
+import math
 from collections.abc import Mapping
-from typing import Any
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any, cast
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from accounts.models import User
 from audit.config import AuditAction, AuditResult, AuditTargetType
@@ -12,6 +16,11 @@ from audit.models import AuditEvent
 from audit.schemas import AuditActor
 
 logger = logging.getLogger(__name__)
+
+
+class AuditDateRangeInvalid(ValueError):
+    """The requested start date is later than the requested end date."""
+
 
 _SENSITIVE_KEY_PARTS = frozenset(
     {
@@ -150,3 +159,87 @@ async def record_failure(
         target_id=target_id,
         metadata=metadata,
     )
+
+
+def _escape_like(term: str) -> str:
+    """Treat user input as literal text in a contains search."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _text_search(term: str, *columns: Any) -> ColumnElement[bool]:
+    pattern = f"%{_escape_like(term)}%"
+    return or_(*(column.ilike(pattern, escape="\\") for column in columns))
+
+
+def _start_of_day(value: date) -> datetime:
+    return datetime.combine(value, time.min, tzinfo=UTC)
+
+
+async def list_audit_events(
+    session: AsyncSession,
+    *,
+    page: int,
+    page_size: int,
+    actor: str | None = None,
+    action: AuditAction | None = None,
+    result: AuditResult | None = None,
+    target_type: AuditTargetType | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    query: str | None = None,
+) -> tuple[list[AuditEvent], int]:
+    """Return one page of events, newest first, and the filtered total."""
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise AuditDateRangeInvalid
+
+    conditions: list[ColumnElement[bool]] = []
+    columns = cast(Any, AuditEvent).__table__.c
+    if actor is not None and actor.strip():
+        conditions.append(
+            _text_search(
+                actor.strip(),
+                columns.actor_username,
+                columns.actor_display_name,
+            )
+        )
+    if query is not None and query.strip():
+        conditions.append(
+            _text_search(
+                query.strip(),
+                columns.target_label,
+                columns.actor_username,
+                columns.actor_display_name,
+            )
+        )
+    if action is not None:
+        conditions.append(columns.action == action.value)
+    if result is not None:
+        conditions.append(columns.result == result.value)
+    if target_type is not None:
+        conditions.append(columns.target_type == target_type.value)
+    if date_from is not None:
+        conditions.append(columns.occurred_at >= _start_of_day(date_from))
+    if date_to is not None:
+        conditions.append(
+            columns.occurred_at < _start_of_day(date_to) + timedelta(days=1)
+        )
+
+    count_statement = select(func.count()).select_from(AuditEvent).where(*conditions)
+    total = int(await session.scalar(count_statement) or 0)
+
+    events_statement = (
+        select(AuditEvent)
+        .where(*conditions)
+        .order_by(columns.occurred_at.desc(), columns.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    events = list(await session.scalars(events_statement))
+    return events, total
+
+
+def page_count(total: int, page_size: int) -> int:
+    """Calculate the number of pages without returning less than zero."""
+    if total <= 0:
+        return 0
+    return math.ceil(total / page_size)

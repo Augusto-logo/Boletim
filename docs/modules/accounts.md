@@ -57,6 +57,11 @@ Gerenciar identidades locais e o tipo de conta. O módulo define quem pode entra
 - `make -C backend create_super_user` cria o Superusuário.
 - `make -C backend seed_users` cria contas de demonstração (`usuario1` a `usuario10`).
 
+## Auditoria
+
+- O Superusuário consulta eventos em `GET /api/v1/audit-events` e pela tela `/auditoria`; filtros, paginação e opções de vocabulário são exclusivos do Superusuário.
+- Ator e alvo são snapshots, portanto eventos de contas excluídas continuam legíveis. A interface mostra rótulos humanos e metadados sanitizados, sem controles de escrita.
+
 ## Fora do escopo inicial
 
-Cadastro público, contas de Responsáveis, SSO/LDAP/AD, recuperação web de credenciais, consulta de eventos de auditoria pela interface, dados de perfil adicionais, filtros, paginação e política definitiva de retenção não fazem parte desta versão.
+Cadastro público, contas de Responsáveis, SSO/LDAP/AD, recuperação web de credenciais, dados de perfil adicionais e política definitiva de retenção não fazem parte desta versão.

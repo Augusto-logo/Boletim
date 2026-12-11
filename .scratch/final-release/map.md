@@ -38,14 +38,14 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 
 ### Fase 2 — Funcionalidades independentes
 
-- [04 — Upload múltiplo no frontend](issues/04-multiple-upload.md) — sem bloqueio técnico; integra com 03 e 05.
-- [05 — Criação automática de Curso](issues/05-auto-course.md) — sem bloqueio.
+- [04 — Upload múltiplo no frontend](issues/04-multiple-upload.md) — sem bloqueio técnico; integra com 03 e 05. Resolvido no commit `484022d`.
+- [05 — Criação automática de Curso](issues/05-auto-course.md) — sem bloqueio. Resolvido nesta sessão.
 - [06 — Legenda no envio por WhatsApp](issues/06-whatsapp-caption.md) — sem bloqueio.
-- [07 — Persistência e instrumentação da auditoria](issues/07-audit-persistence.md) — sem bloqueio; integra com 03, 05 e 06.
+- [07 — Persistência e instrumentação da auditoria](issues/07-audit-persistence.md) — sem bloqueio; integra com 03, 05 e 06. Resolvido nesta sessão.
 
 ### Fase 3 — Consulta e verificação
 
-- [08 — Página e API de auditoria](issues/08-audit-page.md) — bloqueado por 07.
+- [08 — Página e API de auditoria](issues/08-audit-page.md) — sem bloqueio (07 resolvido). Resolvido nesta sessão.
 - [09 — Testes de integração com a pilha completa](issues/09-integration-tests.md) — bloqueado por 03, 04, 05, 06 e 07.
 - [10 — Harness de desempenho](issues/10-performance-harness.md) — bloqueado por 03, 05, 06, 07 e 09.
 
@@ -62,6 +62,10 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 - O ticket `.scratch/grade-note-highlighting/issues/01-highlight-grade-cells.md` afirmava implementação concluída; foi marcado como superado por este plano.
 - O RF/RNF longo em `uncommitted_docs/` será substituído pelos arquivos curtos de `docs/requisitos/`.
 - `docs/decisions.md` e `docs/pdf-processing.md` ainda têm trechos da versão anterior; o ticket 12 fará a atualização completa.
+- Ticket 05 resolvido: Curso é criado automaticamente no upload quando o nome normalizado não existe, com savepoint e auditoria `batch_import`; upload e Curso compartilham a transação.
+- Ticket 07 resolvido: `audit_events` append-only, instrumentação de gestão e envios, sanitização e testes em SQLite/PostgreSQL. O ticket 08 pode consumir a tabela.
+- Ticket 08 resolvido: API de consulta paginada exclusiva do Superusuário e página `/auditoria` com filtros e metadados sanitizados.
+- O teste PostgreSQL opt-in usa `TEST_POSTGRES_URL`; o ticket 09 deve integrá-lo à suíte completa com banco de teste dedicado.
 
 ## Ordem de execução recomendada
 

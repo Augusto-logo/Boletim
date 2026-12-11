@@ -23,6 +23,6 @@ As ações de gestão e as tentativas de envio de boletins são registradas na t
 - O envio por WhatsApp é registrado depois da chamada externa. Falha ambígua do provedor gera `uncertain`; se apenas a gravação da auditoria falhar, o envio aceito é preservado, o erro vai para o log e não há reenvio automático.
 - Senhas, tokens, telefone completo, conteúdo de PDF e stack traces não são gravados. Telefones aparecem mascarados, por exemplo `5511*****9999`.
 - Login, logout, falhas de autenticação e leitura/download de PDFs não geram eventos.
-- A retenção é permanente nesta versão; o crescimento da tabela deve ser monitorado. A consulta pela interface será implementada no ticket 08.
+- A retenção é permanente nesta versão; o crescimento da tabela deve ser monitorado. O Superusuário pode consultar eventos pela tela “Auditoria” (`/auditoria`) ou pela API somente leitura `GET /api/v1/audit-events`; ambos oferecem filtros e paginação. Não existem operações de alteração ou exclusão.
 
 TLS, implantação de produção, backup operacional e monitoramento externo não fazem parte da etapa atual.
