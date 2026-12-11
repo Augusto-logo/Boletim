@@ -42,6 +42,7 @@ known-first-party = [
     "admin",
     "accounts",
     "api",
+    "audit",
     "core",
     "courses",
     "integrations",

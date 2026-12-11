@@ -29,6 +29,7 @@ def test_initial_schema_matches_models_and_downgrades(
     try:
         inspector = inspect(engine)
         assert set(inspector.get_table_names()) - {"alembic_version"} == {
+            "audit_events",
             "auth_login_throttles",
             "auth_sessions",
             "courses",

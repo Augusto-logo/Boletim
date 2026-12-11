@@ -11,6 +11,7 @@ from typing import Protocol
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.phone_numbers import normalize_brazilian_phone
+from report_cards.schemas import ReportCardPdf
 from report_cards.services import get_report_card_pdf
 
 WHATSAPP_SESSION_DIR = Path("/data/whatsapp")
@@ -73,6 +74,14 @@ class WhatsAppNotConnected(Exception):
 
 class WhatsAppUnlinkFailed(Exception):
     """Indica que não foi possível remover a conta institucional."""
+
+
+class WhatsAppSendUncertain(Exception):
+    """Indica que o cliente não confirmou o envio do documento."""
+
+    def __init__(self, display_name: str | None = None) -> None:
+        self.display_name = display_name
+        super().__init__("WhatsApp did not confirm the document send")
 
 
 class WhatsAppService:
@@ -263,7 +272,7 @@ class WhatsAppService:
 
     async def send_pdf(
         self, session: AsyncSession, report_card_id: int, phone: str
-    ) -> None:
+    ) -> ReportCardPdf:
         """Resolve a private PDF and sends it once to one validated destination."""
         if (
             not self._client.is_connected
@@ -271,8 +280,14 @@ class WhatsAppService:
         ):
             raise WhatsAppNotConnected
         normalized_phone = normalize_brazilian_phone(phone)
-        pdf_bytes, filename = await get_report_card_pdf(session, report_card_id)
-        await self._client.send_document(normalized_phone[1:], pdf_bytes, filename)
+        pdf = await get_report_card_pdf(session, report_card_id)
+        try:
+            await self._client.send_document(
+                normalized_phone[1:], pdf.content, pdf.filename
+            )
+        except Exception as error:
+            raise WhatsAppSendUncertain(pdf.display_name) from error
+        return pdf
 
     async def close(self) -> None:
         """Encerra a conexão Neonize durante o shutdown da aplicação."""

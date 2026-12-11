@@ -1,5 +1,7 @@
 """HTTP endpoints for the canonical course catalog."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from accounts.dependencies import (
@@ -7,7 +9,10 @@ from accounts.dependencies import (
     get_current_user,
     require_super_user,
 )
+from accounts.models import User
 from api.v1.problems import field_http_exception
+from audit.config import AuditAction, AuditTargetType
+from audit.services import actor_from_user, record_failure
 from courses.models import Course
 from courses.schemas import (
     CourseCreate,
@@ -37,11 +42,22 @@ authenticated_dependency = Depends(get_current_user)
     dependencies=[super_user_dependency],
 )
 async def create_course_endpoint(
-    data: CourseCreate, session: SessionDependency
+    data: CourseCreate,
+    session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> Course:
+    actor = actor_from_user(super_user)
     try:
-        return await create_course(session, data)
+        return await create_course(session, data, actor)
     except CourseAlreadyExists as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.COURSE_CREATE,
+            target_type=AuditTargetType.COURSE,
+            target_label=data.name,
+            metadata={"origin": "manual", "reason": "duplicate_name"},
+        )
         raise field_http_exception(
             409, "name", "Já existe um curso com esse nome."
         ) from error
@@ -74,14 +90,30 @@ async def course_by_id(course_id: int, session: SessionDependency) -> Course:
     dependencies=[super_user_dependency],
 )
 async def update_course_endpoint(
-    course_id: int, data: CourseUpdate, session: SessionDependency
+    course_id: int,
+    data: CourseUpdate,
+    session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> Course:
     try:
         course = await get_course(session, course_id)
-        return await update_course(session, course, data)
     except CourseNotFound as error:
         raise HTTPException(status_code=404, detail="Curso não encontrado.") from error
+    actor = actor_from_user(super_user)
+    target_id = course.id
+    target_label = course.name
+    try:
+        return await update_course(session, course, data, actor)
     except CourseAlreadyExists as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.COURSE_UPDATE,
+            target_type=AuditTargetType.COURSE,
+            target_id=target_id,
+            target_label=target_label,
+            metadata={"reason": "duplicate_name"},
+        )
         raise field_http_exception(
             409, "name", "Já existe um curso com esse nome."
         ) from error
@@ -93,10 +125,12 @@ async def update_course_endpoint(
     dependencies=[super_user_dependency],
 )
 async def delete_course_endpoint(
-    course_id: int, session: SessionDependency
+    course_id: int,
+    session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> CourseDeletionResponse:
     try:
         course = await get_course(session, course_id)
-        return await delete_course(session, course)
+        return await delete_course(session, course, actor_from_user(super_user))
     except CourseNotFound as error:
         raise HTTPException(status_code=404, detail="Curso não encontrado.") from error

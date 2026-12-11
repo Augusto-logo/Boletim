@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pdfplumber
 import pytest
+from pdf_fixtures import make_synthetic_batch
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen.canvas import Canvas
@@ -23,103 +24,9 @@ def test_derived_password_uses_lowercase_prefix() -> None:
     assert derive_pdf_password(2025, 1) == "sje20251"
 
 
-def _make_synthetic_batch(
-    grade_rows: list[tuple[str, ...]],
-    *,
-    include_second_page: bool = False,
-    second_student: bool = False,
-    academic_term: int = 1,
-) -> bytes:
-    output = BytesIO()
-    canvas = Canvas(output, pagesize=letter)
-    canvas.drawString(
-        45,
-        750,
-        f"Curso: Curso Sintético Período Letivo: 2025/{academic_term} Turma: T1",
-    )
-    canvas.drawString(45, 700, "Aluno(a): Exemplo de Aluno Matrícula: 12345")
-    grade_column_x = (350, 400, 450, 500, 550, 600, 650, 700)
-    for x, header in (
-        (350, "N1E"),
-        (400, "R1E"),
-        (450, "NF1"),
-        (500, "F1"),
-        (550, "N2E"),
-        (600, "R2P"),
-        (650, "NF2"),
-        (700, "F3"),
-        (750, "N"),
-        (765, "F"),
-    ):
-        canvas.drawString(x, 650, header)
-    row_y = 630
-    for row in grade_rows:
-        values = row
-        if len(values) == 3:
-            values = (values[0], "", "", "", values[1], "", "", values[2])
-        for x, grade in zip(grade_column_x, values, strict=False):
-            if grade:
-                canvas.drawString(x, row_y, grade)
-        if len(row) == 9 and row[8]:
-            canvas.drawString(750, row_y, row[8])
-        row_y -= 20
-    canvas.drawString(350, 560, "Total")
-    if second_student:
-        canvas.showPage()
-        canvas.drawString(
-            45,
-            750,
-            f"Curso: Curso Sintético Período Letivo: 2025/{academic_term} Turma: T1",
-        )
-        canvas.drawString(45, 700, "Aluno(a): Outro Aluno Matrícula: 12346")
-        for x, header in (
-            (450, "NF1"),
-            (650, "NF2"),
-            (700, "F3"),
-            (750, "N"),
-            (765, "F"),
-        ):
-            canvas.drawString(x, 650, header)
-        canvas.drawString(450, 630, "6,0")
-        canvas.drawString(350, 600, "Total")
-    elif include_second_page:
-        canvas.showPage()
-        canvas.drawString(45, 750, "Aluno(a): Exemplo de Aluno Matrícula: 12345")
-        canvas.drawString(
-            45,
-            735,
-            f"Curso: Curso Sintético Período Letivo: 2025/{academic_term} Turma: T1",
-        )
-        for x, header in (
-            (450, "NF1"),
-            (650, "NF2"),
-            (700, "F3"),
-            (750, "N"),
-            (765, "F"),
-        ):
-            canvas.drawString(x, 700, header)
-        canvas.drawString(450, 680, "4,5")
-        canvas.drawString(350, 660, "Total")
-    else:
-        canvas.showPage()
-        canvas.drawString(
-            45,
-            750,
-            f"Curso: Curso Sintético Período Letivo: 2025/{academic_term} Turma: T1",
-        )
-        canvas.drawString(45, 735, "Aluno(a): Exemplo de Aluno Matrícula: 12345")
-        for x, header in (
-            (450, "NF1"),
-            (650, "NF2"),
-            (700, "F3"),
-            (750, "MD"),
-            (780, "Conceito"),
-        ):
-            canvas.drawString(x, 700, header)
-        canvas.drawString(450, 680, "5,9")
-        canvas.drawString(350, 660, "Total")
-    canvas.save()
-    return output.getvalue()
+def test_extracts_multi_word_course_name_from_synthetic_pdf() -> None:
+    result = process_batch_pdf(make_synthetic_batch([("6,0", "6,0", "6,0")]))
+    assert result.academic_period.course == "Curso Sintético"
 
 
 @pytest.mark.skipif(
@@ -228,7 +135,7 @@ def test_colors_only_valid_low_grades(
     }
     value_map[column] = grade
     row = tuple(value_map[header] for header in headers)
-    processed = process_batch_pdf(_make_synthetic_batch([row]))
+    processed = process_batch_pdf(make_synthetic_batch([row]))
     reader = PdfReader(BytesIO(processed.reports[0].pdf_bytes))
     assert reader.decrypt("sje20251")
     page_content = reader.pages[0].get_contents()
@@ -285,7 +192,7 @@ def test_colors_biology_nf1_grade_inside_detected_cell() -> None:
 
 def test_colors_continued_table_with_repeated_header_on_second_page() -> None:
     processed = process_batch_pdf(
-        _make_synthetic_batch([("6,0", "6,0", "6,0")], include_second_page=True)
+        make_synthetic_batch([("6,0", "6,0", "6,0")], include_second_page=True)
     )
     reader = PdfReader(BytesIO(processed.reports[0].pdf_bytes))
     assert reader.decrypt("sje20251")
@@ -392,5 +299,5 @@ def test_rejects_mismatched_academic_data(monkeypatch: pytest.MonkeyPatch) -> No
     )
     with pytest.raises(AcademicDataMismatch):
         process_batch_pdf(
-            _make_synthetic_batch([("6,0", "6,0", "6,0")], second_student=True)
+            make_synthetic_batch([("6,0", "6,0", "6,0")], second_student=True)
         )

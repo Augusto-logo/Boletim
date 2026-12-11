@@ -40,6 +40,7 @@ from accounts.services import (
     UserDeletionForbidden,
     UsernameAlreadyExists,
     UserNotFound,
+    account_update_action,
     authenticate,
     change_password,
     clear_login_throttle,
@@ -61,6 +62,8 @@ from accounts.services import (
     update_user,
 )
 from api.v1.problems import field_http_exception
+from audit.config import AuditAction, AuditTargetType
+from audit.services import actor_from_user, record_failure
 
 auth_router = APIRouter(prefix="/auth", tags=["authentication"])
 users_router = APIRouter(
@@ -262,11 +265,21 @@ async def logout(
 async def create_account(
     data: UserCreate,
     session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> UserResponse:
+    actor = actor_from_user(super_user)
     try:
-        user = await create_user(session, data)
+        user = await create_user(session, data, actor)
         return user_response(user)
     except UsernameAlreadyExists as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.ACCOUNT_CREATE,
+            target_type=AuditTargetType.USER,
+            target_label=data.username,
+            metadata={"reason": "username_conflict"},
+        )
         raise field_http_exception(
             409, "username", "Este username já está em uso."
         ) from error
@@ -293,21 +306,47 @@ async def user_by_id(user_id: int, session: SessionDependency) -> UserResponse:
 
 @users_router.patch("/{user_id}", response_model=UserResponse)
 async def update_account(
-    user_id: int, data: UserUpdate, session: SessionDependency
+    user_id: int,
+    data: UserUpdate,
+    session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        user = await update_user(session, user, data)
-        return user_response(user)
     except UserNotFound as error:
         raise HTTPException(
             status_code=404, detail="Usuário não encontrado."
         ) from error
+    action = account_update_action(data.model_dump(exclude_unset=True))
+    actor = actor_from_user(super_user)
+    target_id = user.id
+    target_label = user.username
+    try:
+        updated = await update_user(session, user, data, actor)
+        return user_response(updated)
     except UsernameAlreadyExists as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=action,
+            target_type=AuditTargetType.USER,
+            target_id=target_id,
+            target_label=target_label,
+            metadata={"reason": "username_conflict"},
+        )
         raise field_http_exception(
             409, "username", "Este username já está em uso."
         ) from error
     except SuperUserImmutable as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=action,
+            target_type=AuditTargetType.USER,
+            target_id=target_id,
+            target_label=target_label,
+            metadata={"reason": "protected_field"},
+        )
         raise field_http_exception(
             409, "username", "O username do Superusuário não pode ser alterado."
         ) from error
@@ -321,13 +360,26 @@ async def deactivate_account(
 ) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        user = await deactivate_user(session, user, super_user)
-        return user_response(user)
     except UserNotFound as error:
         raise HTTPException(
             status_code=404, detail="Usuário não encontrado."
         ) from error
+    actor = actor_from_user(super_user)
+    target_id = user.id
+    target_label = user.username
+    try:
+        user = await deactivate_user(session, user, actor)
+        return user_response(user)
     except UserDeletionForbidden as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.ACCOUNT_DEACTIVATE,
+            target_type=AuditTargetType.USER,
+            target_id=target_id,
+            target_label=target_label,
+            metadata={"reason": "protected_account"},
+        )
         raise HTTPException(
             status_code=409,
             detail="O Superusuário e a própria conta não podem ser desativados.",
@@ -342,13 +394,26 @@ async def permanently_delete_account(
 ) -> Response:
     try:
         user = await get_user(session, user_id)
-        await permanently_delete_user(session, user, super_user)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except UserNotFound as error:
         raise HTTPException(
             status_code=404, detail="Usuário não encontrado."
         ) from error
+    actor = actor_from_user(super_user)
+    target_id = user.id
+    target_label = user.username
+    try:
+        await permanently_delete_user(session, user, actor)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except UserDeletionForbidden as error:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.ACCOUNT_DELETE,
+            target_type=AuditTargetType.USER,
+            target_id=target_id,
+            target_label=target_label,
+            metadata={"reason": "protected_account"},
+        )
         raise HTTPException(
             status_code=409,
             detail="O Superusuário e a própria conta não podem ser excluídos.",
@@ -356,10 +421,15 @@ async def permanently_delete_account(
 
 
 @users_router.post("/{user_id}/reactivate", response_model=UserResponse)
-async def reactivate_account(user_id: int, session: SessionDependency) -> UserResponse:
+async def reactivate_account(
+    user_id: int,
+    session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
+) -> UserResponse:
     try:
         user = await get_user(session, user_id)
-        user = await reactivate_user(session, user)
+        actor = actor_from_user(super_user)
+        user = await reactivate_user(session, user, actor)
         return user_response(user)
     except UserNotFound as error:
         raise HTTPException(

@@ -32,6 +32,15 @@ class ProcessedBatch:
 
 
 @dataclass(frozen=True)
+class ReportCardPdf:
+    """Private PDF bytes and the display metadata needed by the sender."""
+
+    content: bytes
+    filename: str
+    display_name: str
+
+
+@dataclass(frozen=True)
 class ReportCardListItemData:
     """Report-card listing data assembled from batch and individual records."""
 

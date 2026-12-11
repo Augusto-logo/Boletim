@@ -18,9 +18,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from audit.config import AuditAction, AuditResult, AuditTargetType
+from audit.schemas import AuditActor
+from audit.services import record_event, record_event_safely
 from courses.models import Course
-from courses.schemas import normalize_course_name
-from courses.services import CourseNotFound
 from report_cards.models import CurrentAcademicPeriod, ReportCard, ReportCardBatch
 from report_cards.schemas import (
     AcademicPeriod,
@@ -29,6 +30,7 @@ from report_cards.schemas import (
     ReportCardBatchDeletionData,
     ReportCardBatchListItemData,
     ReportCardListItemData,
+    ReportCardPdf,
     ReportCardSelectionClassData,
     ReportCardSelectionCourseData,
     ReportCardSelectionOptionsData,
@@ -504,6 +506,7 @@ async def persist_processed_batch(
     processed: ProcessedBatch,
     course: Course,
     storage_dir: Path | None = None,
+    actor: AuditActor | None = None,
 ) -> ReportCardBatch:
     """Persist all individual PDFs and their records, compensating on failure."""
     root = storage_dir or get_storage_dir()
@@ -524,6 +527,28 @@ async def persist_processed_batch(
         await session.flush()
         if batch.id is None:
             raise RuntimeError("Report-card batch was not assigned an ID")
+
+        if actor is not None:
+            await record_event(
+                session,
+                actor=actor,
+                action=AuditAction.BATCH_IMPORT,
+                target_type=AuditTargetType.BATCH,
+                target_id=batch.id,
+                target_label=batch_target_label(
+                    course.name,
+                    academic.class_name,
+                    academic.year,
+                    academic.term,
+                ),
+                metadata={
+                    "course_id": course.id,
+                    "class_name": academic.class_name,
+                    "academic_year": academic.year,
+                    "academic_term": academic.term,
+                    "report_count": len(processed.reports),
+                },
+            )
 
         display_names = _make_display_names(
             [report.student_name for report in processed.reports]
@@ -575,18 +600,6 @@ async def persist_processed_batch(
         await session.rollback()
         await asyncio.to_thread(_remove_paths, final_paths, staging_dir)
         raise
-
-
-async def resolve_course_for_pdf(session: AsyncSession, extracted_name: str) -> Course:
-    """Find a canonical course by its case- and whitespace-normalized name."""
-    course_model = cast(Any, Course)
-    normalized_name = normalize_course_name(extracted_name)
-    course = await session.scalar(
-        select(Course).where(course_model.normalized_name == normalized_name)
-    )
-    if course is None:
-        raise CourseNotFound
-    return course
 
 
 def _make_display_names(student_names: list[str]) -> list[str]:
@@ -680,6 +693,13 @@ def _is_duplicate_batch_error(error: IntegrityError) -> bool:
     )
 
 
+def batch_target_label(
+    course_name: str, class_name: str, academic_year: int, academic_term: int
+) -> str:
+    """Build the human-readable snapshot stored for a batch target."""
+    return f"{course_name} — {class_name} — {academic_year}/{academic_term}"
+
+
 async def get_current_academic_period(
     session: AsyncSession,
 ) -> CurrentAcademicPeriod:
@@ -691,10 +711,21 @@ async def get_current_academic_period(
 
 
 async def set_current_academic_period(
-    session: AsyncSession, academic_year: int, academic_term: int
+    session: AsyncSession,
+    academic_year: int,
+    academic_term: int,
+    actor: AuditActor | None = None,
 ) -> CurrentAcademicPeriod:
     """Create or update the single current academic-period setting."""
     period = await session.get(CurrentAcademicPeriod, 1)
+    previous = (
+        None
+        if period is None
+        else {
+            "academic_year": period.academic_year,
+            "academic_term": period.academic_term,
+        }
+    )
     if period is None:
         period = CurrentAcademicPeriod(
             id=1, academic_year=academic_year, academic_term=academic_term
@@ -703,6 +734,24 @@ async def set_current_academic_period(
     else:
         period.academic_year = academic_year
         period.academic_term = academic_term
+
+    if actor is not None:
+        await record_event(
+            session,
+            actor=actor,
+            action=AuditAction.ACADEMIC_PERIOD_UPDATE,
+            target_type=AuditTargetType.ACADEMIC_PERIOD,
+            target_id=1,
+            target_label=f"{academic_year}/{academic_term}",
+            metadata={
+                "previous": previous,
+                "current": {
+                    "academic_year": academic_year,
+                    "academic_term": academic_term,
+                },
+            },
+        )
+
     await session.commit()
     await session.refresh(period)
     return period
@@ -855,7 +904,7 @@ async def list_report_card_batches(
 
 
 async def delete_report_card_batch(
-    session: AsyncSession, batch_id: int
+    session: AsyncSession, batch_id: int, actor: AuditActor | None = None
 ) -> ReportCardBatchDeletionData:
     """Delete one batch and its reports, reporting any files/records left behind."""
     report_model = cast(Any, ReportCard)
@@ -932,7 +981,7 @@ async def delete_report_card_batch(
             errors.append(f"Unable to remove batch: {error}")
 
     deleted = await session.get(ReportCardBatch, batch_id) is None
-    return ReportCardBatchDeletionData(
+    result = ReportCardBatchDeletionData(
         batch_id=batch_id,
         course=course_name,
         class_name=class_name,
@@ -946,11 +995,38 @@ async def delete_report_card_batch(
         remaining_report_card_count=remaining_report_count,
         errors=errors,
     )
+    if actor is not None:
+        await record_event_safely(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_DELETE,
+            target_type=AuditTargetType.BATCH,
+            target_id=batch_id,
+            target_label=batch_target_label(
+                course_name, class_name, academic_year, academic_term
+            ),
+            result=(
+                AuditResult.SUCCESS if deleted and not errors else AuditResult.FAILURE
+            ),
+            metadata={
+                "deleted": deleted,
+                "initial_report_card_count": len(initial_reports),
+                "deleted_report_card_count": (
+                    len(initial_reports) - remaining_report_count
+                ),
+                "deleted_file_count": deleted_file_count,
+                "missing_file_count": missing_file_count,
+                "remaining_report_card_count": remaining_report_count,
+                "error_count": len(errors),
+                "errors": errors,
+            },
+        )
+    return result
 
 
 async def get_report_card_pdf(
     session: AsyncSession, report_card_id: int
-) -> tuple[bytes, str]:
+) -> ReportCardPdf:
     """Resolve an individual report PDF by its database ID, never by client path."""
     report = await session.get(ReportCard, report_card_id)
     if report is None:
@@ -964,7 +1040,11 @@ async def get_report_card_pdf(
         pdf_bytes = await asyncio.to_thread(pdf_path.read_bytes)
     except OSError as error:
         raise ReportCardNotFound from error
-    return pdf_bytes, _make_whatsapp_attachment_filename(report.display_name)
+    return ReportCardPdf(
+        content=pdf_bytes,
+        filename=_make_whatsapp_attachment_filename(report.display_name),
+        display_name=report.display_name,
+    )
 
 
 def _remove_report_card_file(path: Path) -> None:

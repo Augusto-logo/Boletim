@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
@@ -10,8 +12,11 @@ import courses.services
 from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
+from audit.models import AuditEvent
+from audit.schemas import AuditActor
 from core.database import get_session
 from courses.models import Course
+from courses.services import get_or_create_course
 from report_cards.models import ReportCard, ReportCardBatch
 
 pytestmark = pytest.mark.anyio
@@ -206,5 +211,91 @@ async def test_super_user_manages_courses_and_users_read_the_catalog(
             f"/api/v1/courses/{course['id']}", headers=admin_headers
         )
         assert missing_course.status_code == 404
+
+        async with session_factory() as session:
+            events = list(await session.scalars(select(AuditEvent).order_by("id")))
+        actions = [event.action for event in events]
+        assert actions.count("course.create") == 2
+        assert {
+            event.result for event in events if event.action == "course.create"
+        } == {"success", "failure"}
+        assert actions.count("course.update") == 1
+        assert actions.count("course.delete") == 2
+        delete_events = [event for event in events if event.action == "course.delete"]
+        assert [event.result for event in delete_events] == ["failure", "success"]
+        assert all(event.target_label == "Curso Novo" for event in delete_events)
+        assert all(event.actor_username == "admin" for event in events)
+
+    await engine.dispose()
+
+
+async def test_get_or_create_course_reuses_normalized_name() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    actor = AuditActor(user_id=1, username="admin", display_name=None)
+
+    async with session_factory() as session:
+        first = await get_or_create_course(session, "  Agropecuária  ", actor)
+        await session.commit()
+        first_id = first.id
+        reused = await get_or_create_course(session, "agropecuária", actor)
+        await session.commit()
+        assert reused.id == first_id
+        assert len(list(await session.scalars(select(Course)))) == 1
+        events = list(await session.scalars(select(AuditEvent).order_by("id")))
+
+    assert [(event.action, event.result) for event in events] == [
+        ("course.create", "success")
+    ]
+    assert events[0].event_metadata == {"origin": "batch_import"}
+
+    await engine.dispose()
+
+
+async def test_get_or_create_course_recovers_from_unique_conflict() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(SQLModel.metadata.create_all)
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    actor = AuditActor(user_id=1, username="admin", display_name=None)
+
+    async with session_factory() as seed:
+        seed.add(Course(name="Agropecuária", normalized_name="agropecuária"))
+        await seed.commit()
+
+    class MissFirstScalar:
+        def __init__(self, session: AsyncSession) -> None:
+            self._session = session
+            self.calls = 0
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._session, name)
+
+        async def scalar(self, statement: Any) -> Any:
+            self.calls += 1
+            if self.calls == 1:
+                return None
+            return await self._session.scalar(statement)
+
+    async with session_factory() as session:
+        racing_session = MissFirstScalar(session)
+        course = await get_or_create_course(
+            racing_session,  # type: ignore[arg-type]
+            "AGROPECUÁRIA",
+            actor,
+        )
+        await session.commit()
+        assert course.name == "Agropecuária"
+
+    async with session_factory() as session:
+        assert len(list(await session.scalars(select(Course)))) == 1
+        events = list(await session.scalars(select(AuditEvent).order_by("id")))
+    assert [event.action for event in events] == []
 
     await engine.dispose()

@@ -1,6 +1,6 @@
 # Estrutura do backend
 
-Este documento define a organização da aplicação FastAPI. O backend contém composição, documentação OpenAPI, healthchecks, persistência de contas e autenticação. O módulo WhatsApp usa uma integração isolada com Neonize.
+Este documento define a organização da aplicação FastAPI. O backend contém composição, documentação OpenAPI, healthchecks, persistência de contas e autenticação. O módulo WhatsApp usa uma integração isolada com Neonize. O módulo `audit` mantém a trilha append-only de eventos de gestão e envio.
 
 ## Árvore de referência
 
@@ -22,6 +22,7 @@ backend/
 │   │   └── neonize/             # cliente e eventos da biblioteca Neonize
 │   ├── whatsapp/                # pareamento, estado e envio de mensagens
 │   ├── accounts/                # usuários, autenticação e autorização
+│   ├── audit/                   # eventos append-only e sanitização
 │   └── core/                    # configuração compartilhada e conexão com o banco
 └── tests/
 ```

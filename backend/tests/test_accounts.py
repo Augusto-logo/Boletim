@@ -15,6 +15,7 @@ from accounts.models import AuthLoginThrottle, User
 from accounts.security import hash_password, verify_password
 from accounts.services import login_throttle_key, login_throttle_username_hash
 from api.v1.application import create_application
+from audit.models import AuditEvent
 from core.database import get_session
 
 pytestmark = pytest.mark.anyio
@@ -568,7 +569,40 @@ async def test_account_authentication_and_administration(
             headers={"Origin": "http://test"},
         )
         assert temporary_login.status_code == 200
-        assert "max-age" not in temporary_login.headers["set-cookie"].lower()
+        assert "max-age" not in temporary_login.headers.get("set-cookie", "").lower()
+
+        throwaway = await client.post(
+            "/api/v1/accounts/users",
+            json={"username": "temporary-account", "password": "temporary-password"},
+            headers=admin_headers,
+        )
+        assert throwaway.status_code == 201
+        permanently_deleted = await client.delete(
+            f"/api/v1/accounts/users/{throwaway.json()['id']}/permanent",
+            headers=admin_headers,
+        )
+        assert permanently_deleted.status_code == 204
+        async with session_factory() as session:
+            assert await session.get(User, throwaway.json()["id"]) is None
+            events = list(await session.scalars(select(AuditEvent).order_by("id")))
+        actions = [event.action for event in events]
+        assert actions.count("account.create") == 5
+        assert actions.count("account.update") == 2
+        assert actions.count("account.password_reset") == 2
+        assert actions.count("account.deactivate") == 4
+        assert actions.count("account.reactivate") == 2
+        assert actions.count("account.delete") == 2
+        assert not any(action.startswith("auth.") for action in actions)
+        assert all(event.actor_username == "admin" for event in events)
+        assert all("password" not in event.event_metadata for event in events)
+        assert all("token" not in event.event_metadata for event in events)
+        deleted_account_event = next(
+            event
+            for event in events
+            if event.action == "account.delete" and event.result == "success"
+        )
+        assert deleted_account_event.target_label == "temporary-account"
+        assert deleted_account_event.target_id == str(throwaway.json()["id"])
 
     await engine.dispose()
 

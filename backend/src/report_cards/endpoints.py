@@ -13,7 +13,9 @@ from accounts.dependencies import (
     require_super_user,
 )
 from accounts.models import User
-from courses.services import CourseNotFound, get_course
+from audit.config import AuditAction, AuditTargetType
+from audit.services import actor_from_user, record_failure
+from courses.services import CourseNotFound, get_course, get_or_create_course
 from report_cards.schemas import (
     AcademicPeriodPayload,
     BatchCreatedResponse,
@@ -31,6 +33,7 @@ from report_cards.services import (
     DuplicateReportCardBatch,
     PdfProcessingError,
     ReportCardBatchNotFound,
+    batch_target_label,
     delete_report_card_batch,
     get_current_academic_period,
     list_report_card_batches,
@@ -38,7 +41,6 @@ from report_cards.services import (
     list_report_cards,
     persist_processed_batch,
     process_batch_pdf,
-    resolve_course_for_pdf,
     set_current_academic_period,
 )
 from report_cards.utils import MAX_UPLOAD_BYTES
@@ -50,40 +52,114 @@ router = APIRouter(prefix="/report-cards", tags=["report-cards"])
     "/batches",
     response_model=BatchCreatedResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_super_user)],
 )
 async def upload_batch(
     session: SessionDependency,
     file: Annotated[UploadFile, File(description="PDF institucional do lote")],
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> BatchCreatedResponse:
+    actor = actor_from_user(super_user)
     if file.content_type not in {"application/pdf", "application/octet-stream"}:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label="Lote de boletins",
+            metadata={"reason": "unsupported_content_type"},
+        )
         raise HTTPException(status_code=415, detail="O arquivo enviado deve ser PDF.")
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label="Lote de boletins",
+            metadata={"reason": "file_too_large"},
+        )
         raise HTTPException(status_code=413, detail="O PDF excede o limite de 20 MB.")
 
+    target_label = "Lote de boletins"
     try:
         processed = await asyncio.to_thread(process_batch_pdf, content)
-        course = await resolve_course_for_pdf(session, processed.academic_period.course)
-        batch = await persist_processed_batch(session, processed, course)
+        academic = processed.academic_period
+        target_label = batch_target_label(
+            academic.course, academic.class_name, academic.year, academic.term
+        )
+        course = await get_or_create_course(session, academic.course, actor)
+        course_id = course.id
+        batch = await persist_processed_batch(session, processed, course, actor=actor)
     except AcademicDataMismatch as error:
+        await session.rollback()
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label=target_label,
+            metadata={"reason": "academic_data_mismatch"},
+        )
         raise HTTPException(
             status_code=422,
             detail="Os dados acadêmicos do PDF são inconsistentes.",
         ) from error
     except PdfProcessingError as error:
+        await session.rollback()
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label=target_label,
+            metadata={"reason": "invalid_pdf"},
+        )
         raise HTTPException(
             status_code=422, detail="Não foi possível processar o PDF enviado."
         ) from error
-    except CourseNotFound as error:
-        raise HTTPException(
-            status_code=422, detail="O curso informado no PDF não está cadastrado."
-        ) from error
     except DuplicateReportCardBatch as error:
+        await session.rollback()
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label=target_label,
+            metadata={
+                "reason": "duplicate_batch",
+                "course_id": course_id,
+                "class_name": academic.class_name,
+                "academic_year": academic.year,
+                "academic_term": academic.term,
+            },
+        )
         raise HTTPException(
             status_code=409, detail="Este lote já foi enviado."
         ) from error
     except IntegrityError as error:
+        await session.rollback()
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label=target_label,
+            metadata={"reason": "persistence_error"},
+        )
+        raise HTTPException(
+            status_code=500, detail="Não foi possível salvar o lote de boletins."
+        ) from error
+    except Exception as error:
+        await session.rollback()
+        await record_failure(
+            session,
+            actor=actor,
+            action=AuditAction.BATCH_IMPORT,
+            target_type=AuditTargetType.BATCH,
+            target_label=target_label,
+            metadata={"reason": "unexpected_error"},
+        )
         raise HTTPException(
             status_code=500, detail="Não foi possível salvar o lote de boletins."
         ) from error
@@ -168,14 +244,16 @@ async def report_card_selection_options(
 @router.delete(
     "/batches/{batch_id}",
     response_model=ReportCardBatchDeletionResponse,
-    dependencies=[Depends(require_super_user)],
 )
 async def delete_report_card_batch_endpoint(
     batch_id: int,
     session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> ReportCardBatchDeletionResponse:
     try:
-        result = await delete_report_card_batch(session, batch_id)
+        result = await delete_report_card_batch(
+            session, batch_id, actor_from_user(super_user)
+        )
     except ReportCardBatchNotFound as error:
         raise HTTPException(status_code=404, detail="Lote não encontrado.") from error
     return ReportCardBatchDeletionResponse(
@@ -264,14 +342,17 @@ async def current_period(
 @router.put(
     "/current-period",
     response_model=AcademicPeriodPayload,
-    dependencies=[Depends(require_super_user)],
 )
 async def update_current_period(
     data: AcademicPeriodPayload,
     session: SessionDependency,
+    super_user: Annotated[User, Depends(require_super_user)],
 ) -> AcademicPeriodPayload:
     period = await set_current_academic_period(
-        session, data.academic_year, data.academic_term
+        session,
+        data.academic_year,
+        data.academic_term,
+        actor_from_user(super_user),
     )
     return AcademicPeriodPayload(
         academic_year=period.academic_year, academic_term=period.academic_term

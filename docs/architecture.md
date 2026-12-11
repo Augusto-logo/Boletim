@@ -4,7 +4,7 @@
 
 O backend possui aplicação FastAPI, Swagger UI, persistência PostgreSQL.
 
-Módulos: Contas (accounts) , cursos (courses), autorização (authorization), processamento de boletins (report-card) e integração com WhatsApp via Neonize.
+Módulos: Contas (accounts), cursos (courses), autorização (authorization), processamento de boletins (report-card), auditoria (audit) e integração com WhatsApp via Neonize.
 
 O frontend possui aplicação React, Vite e pnpm, com interface de login, cadastro de Usuários, importação de boletins em lote e envio de boletins individuais.
 

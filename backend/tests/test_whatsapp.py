@@ -8,12 +8,14 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
 from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
+from audit.models import AuditEvent
 from core.database import get_session
 from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
@@ -394,6 +396,38 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         )
         assert missing_pdf.status_code == 404
 
+        async def fail_document_send(
+            _phone: str, _pdf_bytes: bytes, _filename: str
+        ) -> None:
+            raise RuntimeError("provider timeout")
+
+        original_send_document = fake_client.send_document
+        with monkeypatch.context() as patcher:
+            patcher.setattr(fake_client, "send_document", fail_document_send)
+            uncertain_send = await client.post(
+                "/api/v1/whatsapp/send-pdf",
+                json={"report_card_id": 1, "phone": "5511999999999"},
+                headers=admin_headers,
+            )
+        assert fake_client.send_document == original_send_document
+        assert uncertain_send.status_code == 502
+        assert uncertain_send.json()["title"] == "Falha em serviço externo"
+
+        async def fail_audit_recording(*_args: Any, **_kwargs: Any) -> None:
+            raise RuntimeError("audit store unavailable")
+
+        with monkeypatch.context() as patcher:
+            patcher.setattr("audit.services.record_event", fail_audit_recording)
+            accepted_with_audit_failure = await client.post(
+                "/api/v1/whatsapp/send-pdf",
+                json={"report_card_id": 1, "phone": "5511999999999"},
+                headers=admin_headers,
+            )
+        assert accepted_with_audit_failure.status_code == 200
+        assert fake_client.documents[-1:] == [
+            ("5511999999999", b"%PDF-test", "Aluno.pdf")
+        ]
+
         removed = await client.delete(
             "/api/v1/whatsapp/registration", headers=admin_headers
         )
@@ -408,5 +442,38 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
             "status": "not_configured",
             "phone_number": None,
         }
+
+        async with session_factory() as session:
+            events = list(await session.scalars(select(AuditEvent).order_by("id")))
+        actions = [event.action for event in events]
+        assert actions.count("whatsapp.pairing") == 2
+        assert actions.count("whatsapp.test") == 2
+        assert actions.count("whatsapp.remove") == 1
+        assert actions.count("report_card.send") == 4
+        send_events = [event for event in events if event.action == "report_card.send"]
+        assert [event.result for event in send_events] == [
+            "success",
+            "success",
+            "failure",
+            "uncertain",
+        ]
+        assert all(
+            event.event_metadata["phone"] == "5511*****9999" for event in send_events
+        )
+        assert [event.target_label for event in send_events] == [
+            "Aluno",
+            "Aluno",
+            "Boletim 99",
+            "Aluno",
+        ]
+        assert send_events[0].actor_username == "servidor"
+        assert all(
+            event.actor_username == "admin"
+            for event in events
+            if event.action != "report_card.send"
+        )
+        assert "5511999999999" not in json.dumps(
+            [event.event_metadata for event in events]
+        )
 
     await engine.dispose()
