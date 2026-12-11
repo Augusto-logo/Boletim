@@ -67,7 +67,13 @@ class NeonizeClient:
             raise RuntimeError("Neonize client is not initialized")
         await self._client.send_message(phone, message)
 
-    async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
+    async def send_document(
+        self,
+        phone: str,
+        pdf_bytes: bytes,
+        filename: str,
+        caption: str | None = None,
+    ) -> None:
         """Upload and send a PDF document to an international phone number."""
         if self._client is None:
             raise RuntimeError("Neonize client is not initialized")
@@ -76,6 +82,7 @@ class NeonizeClient:
             pdf_bytes,
             filename=filename,
             mimetype="application/pdf",
+            caption=caption,
         )
 
     @property

@@ -50,6 +50,7 @@ O nome extraído é preservado. Para nomes iguais sem distinção entre maiúscu
 - O único botão “Enviar” usa DDD e número local digitados; não existe envio para o próprio usuário. O frontend exige DDD com 2 dígitos e telefone local com 8 ou 9; a validação final permanece no backend.
 - O nome do PDF anexado ao envio por WhatsApp usa o nome de exibição sanitizado do aluno mais `.pdf`, preservando acentos e espaços, substituindo caracteres de controle e separadores de caminho por `_`, e removendo espaços ou pontos no fim. O nome do arquivo no armazenamento privado continua sendo `<ID_do_boletim>.pdf`.
 - Não há histórico de entrega nem status de leitura nesta versão. A auditoria registra a tentativa de envio como `success`, `failure` ou `uncertain`, com o telefone mascarado; resposta positiva do WhatsApp indica aceitação, não entrega ou leitura.
+- O envio inclui uma legenda com o nome de exibição do aluno e instrução para consultar a senha na secretaria. A senha do PDF não é enviada na legenda; nomes que excedem o limite de 1024 caracteres são rejeitados sem truncamento.
 - O Superusuário consulta essas tentativas e as demais ações de gestão pela tela “Auditoria” (`/auditoria`), com filtros por ator, ação, resultado, tipo de alvo, intervalo de datas e busca textual.
 - “Limpar” remove seleções e número local, mas preserva o DDD enquanto o formulário estiver montado. Após sucesso, o formulário é limpo pela mesma regra. Erros mantêm os dados preenchidos.
 - O resultado de sucesso ou erro some após cinco segundos.

@@ -10,6 +10,7 @@ from accounts.dependencies import (
     require_super_user,
 )
 from accounts.models import User
+from api.v1.problems import field_http_exception
 from audit.config import AuditAction, AuditResult, AuditTargetType
 from audit.services import (
     actor_from_user,
@@ -28,6 +29,7 @@ from whatsapp.schemas import (
 )
 from whatsapp.services import (
     PairingConflict,
+    WhatsAppCaptionTooLong,
     WhatsAppNotConnected,
     WhatsAppSendUncertain,
     WhatsAppService,
@@ -227,6 +229,12 @@ async def send_pdf(
     fallback_label = f"Boletim {payload.report_card_id}"
     try:
         pdf = await service.send_pdf(session, payload.report_card_id, payload.phone)
+    except WhatsAppCaptionTooLong as error:
+        raise field_http_exception(
+            422,
+            "report_card_id",
+            "O nome do aluno é longo demais para a legenda do WhatsApp.",
+        ) from error
     except WhatsAppNotConnected as error:
         await record_failure(
             session,

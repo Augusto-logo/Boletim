@@ -1,5 +1,5 @@
 Type: task
-Status: claimed
+Status: split
 
 # Colorização e senha no processamento do lote
 
@@ -74,3 +74,4 @@ Integrar ao processamento de cada lote a colorização das notas baixas e a prot
 - A fórmula da senha é imutável nesta versão; registrar essa limitação na documentação.
 - A colorização deve ocorrer antes da criptografia, porque o conteúdo precisa ser editável.
 - O lote original continua sendo descartado após o processamento.
+- O trabalho remanescente de implementação foi separado para [15 — Robustez da colorização de notas](15-grade-colorization-robustness.md); a verificação ponta a ponta foi separada para [16 — Testes de integração da correção de colorização](16-grade-colorization-integration-tests.md).

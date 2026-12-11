@@ -34,19 +34,21 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 ### Fase 1 — Spike e implementação do PDF
 
 - [03 — Colorização e senha no processamento](issues/03-colorization-and-password.md) — bloqueio do estudo 02 removido por solicitação; validações finais incorporadas aos critérios deste ticket.
+- [15 — Robustez da colorização de notas](issues/15-grade-colorization-robustness.md) — pendências de implementação extraídas do ticket 03.
+- [16 — Testes de integração da correção de colorização](issues/16-grade-colorization-integration-tests.md) — bloqueado por 15; complementa o ticket 09.
 - [14 — Senha na listagem e nos detalhes do lote](issues/14-batch-password-ui.md) — bloqueado por 03.
 
 ### Fase 2 — Funcionalidades independentes
 
 - [04 — Upload múltiplo no frontend](issues/04-multiple-upload.md) — sem bloqueio técnico; integra com 03 e 05. Resolvido no commit `484022d`.
 - [05 — Criação automática de Curso](issues/05-auto-course.md) — sem bloqueio. Resolvido nesta sessão.
-- [06 — Legenda no envio por WhatsApp](issues/06-whatsapp-caption.md) — sem bloqueio.
+- [06 — Legenda no envio por WhatsApp](issues/06-whatsapp-caption.md) — sem bloqueio. Resolvido nesta sessão.
 - [07 — Persistência e instrumentação da auditoria](issues/07-audit-persistence.md) — sem bloqueio; integra com 03, 05 e 06. Resolvido nesta sessão.
 
 ### Fase 3 — Consulta e verificação
 
 - [08 — Página e API de auditoria](issues/08-audit-page.md) — sem bloqueio (07 resolvido). Resolvido nesta sessão.
-- [09 — Testes de integração com a pilha completa](issues/09-integration-tests.md) — bloqueado por 03, 04, 05, 06 e 07.
+- [09 — Testes de integração com a pilha completa](issues/09-integration-tests.md) — bloqueado por 03, 04, 05, 06 e 07; ampliar pelos cenários específicos do 16.
 - [10 — Harness de desempenho](issues/10-performance-harness.md) — bloqueado por 03, 05, 06, 07 e 09.
 
 ### Fase 4 — Documentação e fechamento
@@ -57,7 +59,7 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 ## Estado real
 
 - Tickets 01 e 02 removidos do scratch a pedido do usuário; o estudo comparativo feito nesta sessão permanece em `uncommitted_docs/spikes/colorization.md`.
-- Ticket 03 segue pendente: a senha minúscula e o bloqueio por período vigente foram atualizados; a decisão sobre colorir colunas finais de outros períodos continua em aberto.
+- Ticket 03 foi revisado: as pendências de robustez e integração foram separadas nos tickets 15 e 16; a decisão sobre colorir colunas finais de outros períodos continua em aberto.
 - A branch `feat/implement-colored-pdf` contém uma tentativa de colorização com coordenadas fixas; o teste do fixture real falha em `Unable to locate the N1E cell for table row 8784`.
 - O ticket `.scratch/grade-note-highlighting/issues/01-highlight-grade-cells.md` afirmava implementação concluída; foi marcado como superado por este plano.
 - O RF/RNF longo em `uncommitted_docs/` será substituído pelos arquivos curtos de `docs/requisitos/`.
@@ -65,13 +67,14 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 - Ticket 05 resolvido: Curso é criado automaticamente no upload quando o nome normalizado não existe, com savepoint e auditoria `batch_import`; upload e Curso compartilham a transação.
 - Ticket 07 resolvido: `audit_events` append-only, instrumentação de gestão e envios, sanitização e testes em SQLite/PostgreSQL. O ticket 08 pode consumir a tabela.
 - Ticket 08 resolvido: API de consulta paginada exclusiva do Superusuário e página `/auditoria` com filtros e metadados sanitizados.
+- Ticket 06 resolvido: envios incluem legenda com nome de exibição, sem senha, com limite de 1024 caracteres.
 - O teste PostgreSQL opt-in usa `TEST_POSTGRES_URL`; o ticket 09 deve integrá-lo à suíte completa com banco de teste dedicado.
 
 ## Ordem de execução recomendada
 
 1. 11.
-2. 03, usando as conclusões disponíveis do estudo comparativo.
+2. 15, concluindo a implementação pendente do ticket 03.
 3. 04, 05, 06, 07 e 14 em paralelo, com revisão de integração.
 4. 08.
-5. 09 e 10.
+5. 09 e 16, depois 10.
 6. 12 e 13.
