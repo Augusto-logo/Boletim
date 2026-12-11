@@ -25,6 +25,8 @@ def anyio_backend() -> str:
 async def test_report_card_routes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    if not FIXTURE_PDF.exists():
+        pytest.skip("local institutional PDF unavailable")
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
     storage_dir = tmp_path / "report-card-files"
     monkeypatch.setattr("report_cards.services.get_storage_dir", lambda: storage_dir)
@@ -190,6 +192,7 @@ async def test_report_card_routes(
                 "academic_year": 2025,
                 "academic_term": 1,
                 "report_count": 41,
+                "password": "sje20251",
             },
             {
                 "batch_id": 2,
@@ -198,6 +201,7 @@ async def test_report_card_routes(
                 "academic_year": 2024,
                 "academic_term": 3,
                 "report_count": 0,
+                "password": "sje20243",
             },
         ]
 

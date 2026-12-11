@@ -43,13 +43,6 @@ repos:
         files: ^backend/.*\.pyi?$
         types_or: [python, pyi]
         pass_filenames: false
-      - id: pytest
-        name: Pytest (backend)
-        entry: bash -c 'cd backend && uv run pytest -q'
-        language: system
-        files: ^backend/.*\.pyi?$
-        types_or: [python, pyi]
-        pass_filenames: false
       - id: grype-backend
         name: Grype (backend dependencies)
         entry: scripts/grype-scan.sh backend
@@ -73,12 +66,6 @@ repos:
         entry: pnpm --dir frontend exec tsc -b
         language: system
         files: ^frontend/.*\.(ts|tsx)$
-        pass_filenames: false
-      - id: vitest
-        name: Vitest (frontend)
-        entry: pnpm --dir frontend exec vitest run --passWithNoTests
-        language: system
-        files: ^frontend/src/.*\.(ts|tsx)$
         pass_filenames: false
       - id: grype-frontend
         name: Grype (frontend dependencies)

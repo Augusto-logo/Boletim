@@ -121,6 +121,7 @@ async def report_card_batches(
             academic_year=batch.academic_year,
             academic_term=batch.academic_term,
             report_count=batch.report_count,
+            password=batch.password,
         )
         for batch in batches
     ]

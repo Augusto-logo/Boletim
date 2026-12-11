@@ -5,11 +5,15 @@ import re
 import unicodedata
 from io import BytesIO
 from pathlib import Path
+from secrets import token_urlsafe
 from typing import Any, cast
 from uuid import uuid4
 
+import pdfplumber
 from pypdf import PdfReader, PdfWriter
+from pypdf.constants import UserAccessPermissions
 from pypdf.errors import PdfReadError
+from pypdf.generic import DecodedStreamObject, NameObject
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,8 +66,30 @@ class ReportCardBatchNotFound(Exception):
     """Raised when a requested report-card batch does not exist."""
 
 
+GRADE_FINAL_HEADERS = frozenset({"NF1", "NF2", "F3"})
+GRADE_COLOR_HEADERS = GRADE_FINAL_HEADERS | {"MFD/CONCEITO"}
+GRADE_HEADER_LOOKUP = {
+    "nf1": "NF1",
+    "nf1e": "NF1",
+    "nf2": "NF2",
+    "nf2e": "NF2",
+    "f3": "F3",
+    "n3": "F3",
+}
+LOW_GRADE_THRESHOLD = 5.9
+GRADE_FILL_COLOR = (1.0, 0.8, 0.8)
+GRADE_COLUMN_X_TOLERANCE = 16
+GRADE_FILL_HORIZONTAL_INSET = 0.05
+GRADE_CELL_HORIZONTAL_INSET = 1.5
+
+
+def derive_pdf_password(year: int, term: int) -> str:
+    """Derive the immutable opening password from an academic period."""
+    return f"sje{year}{term}"
+
+
 def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
-    """Validate a batch, extract metadata, and split it into individual PDFs."""
+    """Validate, transform, encrypt, and split an institutional batch."""
     if not pdf_bytes:
         raise PdfProcessingError("The uploaded PDF is empty")
     if len(pdf_bytes) > MAX_UPLOAD_BYTES:
@@ -79,12 +105,13 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
         if page_count == 0 or page_count % 2 != 0:
             raise PdfProcessingError("PDF must contain a non-zero even number of pages")
 
-        texts = [page.extract_text() or "" for page in reader.pages]
+        plumber_pages = _analyze_batch_with_pdfplumber(pdf_bytes, page_count)
     except PdfProcessingError:
         raise
     except (PdfReadError, ValueError, OSError) as error:
         raise PdfProcessingError("Unable to read uploaded PDF") from error
 
+    texts = [page.extract_text() or "" for page in reader.pages]
     first_period = _extract_academic_period("\n".join(texts[:2]))
     last_period = _extract_academic_period("\n".join(texts[-2:]))
     if first_period != last_period:
@@ -109,13 +136,349 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
             )
 
         writer = PdfWriter()
-        writer.add_page(reader.pages[page_index])
-        writer.add_page(reader.pages[page_index + 1])
+        for source_page_index in range(page_index, page_index + 2):
+            page = reader.pages[source_page_index]
+            writer.add_page(page)
+            page = writer.pages[-1]
+            for rectangle in plumber_pages[source_page_index][1]:
+                _apply_cell_fill(page, rectangle)
+
+        password = derive_pdf_password(first_period.year, first_period.term)
         output = BytesIO()
+        writer.encrypt(
+            user_password=password,
+            owner_password=token_urlsafe(32),
+            permissions_flag=(
+                UserAccessPermissions.PRINT
+                | UserAccessPermissions.MODIFY
+                | UserAccessPermissions.ADD_OR_MODIFY
+                | UserAccessPermissions.EXTRACT
+                | UserAccessPermissions.FILL_FORM_FIELDS
+                | UserAccessPermissions.EXTRACT_TEXT_AND_GRAPHICS
+                | UserAccessPermissions.ASSEMBLE_DOC
+                | UserAccessPermissions.PRINT_TO_REPRESENTATION
+            ),
+            algorithm="AES-128",
+        )
         writer.write(output)
         reports.append(IndividualReport(student_name, output.getvalue()))
 
     return ProcessedBatch(first_period, tuple(reports))
+
+
+def _find_low_grade_rectangles(
+    pdf_bytes: bytes,
+) -> list[list[tuple[float, float, float, float]]]:
+    """Locate low-grade cells in a report table using PDF word geometry."""
+    rectangles: list[list[tuple[float, float, float, float]]] = []
+    try:
+        with pdfplumber.open(BytesIO(pdf_bytes)) as document:
+            if not document.pages or len(document.pages) % 2:
+                raise PdfProcessingError(
+                    "PDF must contain a non-zero even number of pages"
+                )
+            for page_number, page in enumerate(document.pages):
+                extracted_words = page.extract_words()
+                if page_number % 2 == 1:
+                    repeated_headers = _find_grade_headers(extracted_words)
+                    repeated_set = {header for header, _, _ in repeated_headers}
+                    if GRADE_FINAL_HEADERS.issubset(repeated_set):
+                        header_positions = _select_header_row(repeated_headers)
+                        selected_headers = [
+                            item
+                            for item in header_positions
+                            if item[0] in GRADE_COLOR_HEADERS
+                        ]
+                        continued_page_rectangles: list[
+                            tuple[float, float, float, float]
+                        ] = []
+                        table_bottom = _grade_table_bottom(
+                            extracted_words, selected_headers
+                        )
+                        for header, x, header_top in selected_headers:
+                            for word in _grade_column_words(
+                                extracted_words, x, header_top, table_bottom
+                            ):
+                                value = word["text"].strip()
+                                if not _should_color_grade(value, header):
+                                    continue
+                                continued_page_rectangles.append(
+                                    _grade_cell_rectangle(page, word)
+                                )
+                        rectangles.append(continued_page_rectangles)
+                        continue
+
+                    if not any(
+                        word["text"].strip().casefold().startswith("legenda")
+                        or word["text"].strip().casefold().startswith("n1e,")
+                        for word in extracted_words
+                    ):
+                        raise PdfProcessingError(
+                            "Unable to recognize grade table header on page "
+                            f"{page_number + 1}"
+                        )
+                    # Institutional batches pair each student's grade sheet with
+                    # a legend page; only analyze page one of each pair.
+                    rectangles.append([])
+                    continue
+
+                found_headers = _find_grade_headers(extracted_words)
+                header_positions = _select_header_row(found_headers)
+                recognized_headers = {header for header, _, _ in header_positions}
+                if not GRADE_FINAL_HEADERS.issubset(recognized_headers):
+                    raise PdfProcessingError(
+                        "Unable to recognize grade table header on page "
+                        f"{page_number + 1}"
+                    )
+                selected_headers = [
+                    item for item in header_positions if item[0] in GRADE_COLOR_HEADERS
+                ]
+
+                page_rectangles: list[tuple[float, float, float, float]] = []
+                words = extracted_words
+                table_bottom = _grade_table_bottom(words, selected_headers)
+                for header, x, header_top in selected_headers:
+                    column_words = _grade_column_words(
+                        words, x, header_top, table_bottom
+                    )
+                    for word in column_words:
+                        value = word["text"].strip()
+                        if not _should_color_grade(value, header):
+                            continue
+                        page_rectangles.append(_grade_cell_rectangle(page, word))
+                rectangles.append(page_rectangles)
+    except PdfProcessingError:
+        raise
+    except Exception as error:
+        raise PdfProcessingError("Unable to analyze report-card grade table") from error
+    return rectangles
+
+
+def _find_grade_headers(
+    words: list[dict[str, Any]],
+) -> list[tuple[str, float, float]]:
+    headers: list[tuple[str, float, float]] = []
+    for index, word in enumerate(words):
+        normalized = word["text"].strip().casefold()
+        header = GRADE_HEADER_LOOKUP.get(normalized)
+        if normalized == "md":
+            header = _combined_header_label(words, index, word)
+        elif normalized == "n":
+            header = _find_mfd_header(words, index, word)
+        if header is not None:
+            headers.append((header, word["x0"], word["top"]))
+    return headers
+
+
+def _combined_header_label(
+    words: list[dict[str, Any]], index: int, word: dict[str, Any]
+) -> str | None:
+    following = next(
+        (
+            candidate
+            for candidate in words[index + 1 :]
+            if abs(candidate["top"] - word["top"]) <= 10
+            and candidate["x0"] >= word["x1"]
+            and candidate["x0"] - word["x1"] <= 100
+        ),
+        None,
+    )
+    if following and following["text"].strip().casefold() == "conceito":
+        return "MFD/CONCEITO"
+    return None
+
+
+def _find_mfd_header(
+    words: list[dict[str, Any]], index: int, word: dict[str, Any]
+) -> str | None:
+    following = next(
+        (
+            candidate
+            for candidate in words[index + 1 :]
+            if abs(candidate["top"] - word["top"]) <= 10
+            and candidate["x0"] >= word["x1"]
+            and candidate["x0"] - word["x1"] <= 100
+        ),
+        None,
+    )
+    if following and following["text"].strip().casefold() == "f":
+        return "MFD/CONCEITO"
+    return None
+
+
+def _grade_column_words(
+    words: list[dict[str, Any]], x: float, header_top: float, table_bottom: float
+) -> list[dict[str, Any]]:
+    row_words: dict[int, list[dict[str, Any]]] = {}
+    for word in words:
+        if word["top"] <= header_top + 3 or word["bottom"] >= table_bottom:
+            continue
+        row_key = round(word["top"])
+        row_words.setdefault(row_key, []).append(word)
+
+    values: list[dict[str, Any]] = []
+    for row in row_words.values():
+        row_text = [
+            word
+            for word in row
+            if word["text"].strip().casefold() not in {"total", "legenda"}
+        ]
+        candidates = [
+            word
+            for word in row_text
+            if abs((word["x0"] + word["x1"]) / 2 - x) < GRADE_COLUMN_X_TOLERANCE
+        ]
+        if candidates:
+            values.append(
+                min(
+                    candidates,
+                    key=lambda word: abs((word["x0"] + word["x1"]) / 2 - x),
+                )
+            )
+            continue
+    return values
+
+
+def _grade_table_bottom(
+    words: list[dict[str, Any]], headers: list[tuple[str, float, float]]
+) -> float:
+    header_top = min(top for _, _, top in headers)
+    total_words = [
+        word["top"]
+        for word in words
+        if word["text"].strip().casefold() == "total" and word["top"] > header_top
+    ]
+    return min(total_words) if total_words else float("inf")
+
+
+def _grade_cell_rectangle(
+    page: Any, word: dict[str, Any]
+) -> tuple[float, float, float, float]:
+    cell_left, cell_right = _grade_cell_horizontal_bounds(page, word)
+    return (
+        cell_left,
+        max(0.0, word["top"] - 3),
+        cell_right,
+        min(float(page.height), word["bottom"] + 3),
+    )
+
+
+def _grade_cell_horizontal_bounds(
+    page: Any, word: dict[str, Any]
+) -> tuple[float, float]:
+    """Return the detected vertical cell borders, inset to avoid painting them."""
+    page_lines = getattr(page, "lines", [])
+    left_candidates = [
+        line["x0"]
+        for line in page_lines
+        if abs(line["x0"] - line["x1"]) <= 1
+        and line["x0"] <= word["x0"]
+        and word["x0"] - line["x0"] <= GRADE_COLUMN_X_TOLERANCE * 2
+        and line["top"] <= word["top"]
+        and line["bottom"] >= word["bottom"]
+    ]
+    right_candidates = [
+        line["x0"]
+        for line in page_lines
+        if abs(line["x0"] - line["x1"]) <= 1
+        and line["x0"] >= word["x1"]
+        and line["x0"] - word["x1"] <= GRADE_COLUMN_X_TOLERANCE * 2
+        and line["top"] <= word["top"]
+        and line["bottom"] >= word["bottom"]
+    ]
+    if left_candidates and right_candidates:
+        return (
+            max(left_candidates) + GRADE_CELL_HORIZONTAL_INSET,
+            min(right_candidates) - GRADE_CELL_HORIZONTAL_INSET,
+        )
+
+    # For borderless tables, fall back to a reduced estimate around the value.
+    estimated_left = max(0.0, word["x0"] - GRADE_COLUMN_X_TOLERANCE)
+    estimated_right = min(float(page.width), word["x1"] + GRADE_COLUMN_X_TOLERANCE)
+    inset = (estimated_right - estimated_left) * GRADE_FILL_HORIZONTAL_INSET
+    return estimated_left + inset, estimated_right - inset
+
+
+def _select_header_row(
+    headers: list[tuple[str, float, float]],
+) -> list[tuple[str, float, float]]:
+    rows: dict[float, list[tuple[str, float, float]]] = {}
+    for header in headers:
+        row_top = round(header[2])
+        rows.setdefault(row_top, []).append(header)
+    if not rows:
+        return []
+    return max(rows.values(), key=lambda row: len({item[0] for item in row}))
+
+
+def _is_metadata_label(value: str) -> bool:
+    return value.strip().casefold() in {
+        "curso",
+        "turma",
+        "aluno",
+        "ano",
+        "período",
+        "periodo",
+    }
+
+
+def _is_grade_like_invalid_value(value: str) -> bool:
+    return bool(re.fullmatch(r"(?:\d[\d.,]*|[\d.,]*\d)", value))
+
+
+def _should_color_grade(value: str, header: str) -> bool:
+    if header not in GRADE_COLOR_HEADERS:
+        return False
+    if value in {"", "-", "–", "—"}:
+        return False
+    if _is_metadata_label(value) or value.casefold() in {"total", "legenda"}:
+        return False
+    normalized = value.replace(",", ".")
+    if not re.fullmatch(r"\d{1,2}(?:\.\d{1,2})?", normalized):
+        return False
+    try:
+        return 0 < float(normalized) < LOW_GRADE_THRESHOLD
+    except ValueError:
+        return False
+
+
+def _analyze_batch_with_pdfplumber(
+    pdf_bytes: bytes, expected_page_count: int
+) -> list[tuple[str, list[tuple[float, float, float, float]]]]:
+    """Extract ordered text and grade-cell rectangles from every batch page."""
+    try:
+        with pdfplumber.open(BytesIO(pdf_bytes)) as document:
+            if len(document.pages) != expected_page_count:
+                raise PdfProcessingError("Unable to analyze all batch pages")
+            grade_rectangles = _find_low_grade_rectangles(pdf_bytes)
+            page_texts = [
+                page.extract_text(layout=False) or "" for page in document.pages
+            ]
+        return list(zip(page_texts, grade_rectangles, strict=True))
+    except PdfProcessingError:
+        raise
+    except Exception as error:
+        raise PdfProcessingError("Unable to extract ordered PDF text") from error
+
+
+def _apply_cell_fill(page: Any, rectangle: tuple[float, float, float, float]) -> None:
+    """Add a translucent fill with pypdf, before the existing page content."""
+    x0, top, x1, bottom = rectangle
+    page_height = float(page.mediabox.height)
+    page_y0 = page_height - bottom
+    page_y1 = page_height - top
+    page_width = float(page.mediabox.width)
+    overlay_writer = PdfWriter()
+    overlay = overlay_writer.add_blank_page(width=page_width, height=page_height)
+    overlay_content = (
+        f"q {GRADE_FILL_COLOR[0]} {GRADE_FILL_COLOR[1]} "
+        f"{GRADE_FILL_COLOR[2]} rg {x0} {page_y0} "
+        f"{x1 - x0} {page_y1 - page_y0} re f Q\n"
+    ).encode("ascii")
+    content_stream = DecodedStreamObject()
+    content_stream.set_data(overlay_content)
+    overlay[NameObject("/Contents")] = content_stream
+    page.merge_page(overlay, over=False)
 
 
 def _extract_academic_period(text: str) -> AcademicPeriod:
@@ -485,6 +848,7 @@ async def list_report_card_batches(
                 academic_year=batch.academic_year,
                 academic_term=batch.academic_term,
                 report_count=cast(int, report_count),
+                password=derive_pdf_password(batch.academic_year, batch.academic_term),
             )
         )
     return batches

@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help generate_env install up health test check down
+.PHONY: help generate_env install up health backend-logs test check down
 
 help:
 	@printf '%s\n' \
@@ -8,6 +8,7 @@ help:
 	  'generate_env  Cria .env local a partir de .env.example' \
 	  'up            Inicia serviços e aguarda healthchecks' \
 	  'health        Verifica saúde do backend, Nginx e frontend' \
+	  'backend-logs  Acompanha os logs do backend' \
 	  'test          Executa testes frontend e backend' \
 	  'check         Executa lint, build e testes' \
 	  'down          Para containers, preservando volumes'
@@ -27,6 +28,9 @@ health:
 	$(COMPOSE) exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health').read().decode())"
 	@$(COMPOSE) exec -T nginx wget -q -O - http://127.0.0.1/api/v1/health | grep -q '"status"' && echo 'Nginx -> API: saudável'
 	@$(COMPOSE) exec -T nginx wget -q -O - http://127.0.0.1/ | grep -q '<div id="root">' && echo 'Nginx -> Vite: saudável'
+
+backend-logs:
+	$(COMPOSE) logs --follow backend
 
 test:
 	$(MAKE) -C backend test

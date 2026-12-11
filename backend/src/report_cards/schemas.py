@@ -79,6 +79,7 @@ class ReportCardBatchListItemData:
     academic_year: int
     academic_term: int
     report_count: int
+    password: str
 
 
 @dataclass(frozen=True)
@@ -152,6 +153,7 @@ class ReportCardBatchListItem(BaseModel):
     academic_year: int
     academic_term: int
     report_count: int
+    password: str
 
 
 class ReportCardBatchDeletionResponse(BaseModel):

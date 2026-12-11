@@ -2,7 +2,7 @@
 
 ## Biblioteca
 
-O projeto usa `pypdf` para processar PDFs, ler metadados, extrair texto, contar páginas e separar páginas em PDFs individuais. A biblioteca não faz OCR; PDFs sem camada de texto suficiente são rejeitados na importação.
+O projeto usa `pdfplumber` para extrair texto ordenado e localizar geometricamente as células das colunas `N1E`, `N2E` e `N3`; `pypdf` mantém o fatiamento, aplica o preenchimento por trás do texto, cifra os arquivos individuais com AES-128 e grava os bytes finais. Nenhuma biblioteca faz OCR; PDFs sem camada de texto suficiente são rejeitados.
 
 Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [extração de texto](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), [merge/split e append de páginas](https://pypdf.readthedocs.io/en/stable/user/merging-pdfs.html), [anotações](https://pypdf.readthedocs.io/en/stable/user/adding-pdf-annotations.html).
 
@@ -17,15 +17,17 @@ Referências: [documentação pypdf](https://pypdf.readthedocs.io/en/stable/), [
 
 ## Algoritmo conceitual
 
-1. Validar formato, limites configuráveis e contagem de páginas par.
-2. Abrir o documento com pypdf e extrair texto necessário da primeira e da penúltima página para identificar curso, turma e período do lote.
+1. Validar formato, limite de upload e contagem de páginas par.
+2. Abrir o documento com `pypdf` para validação/fatiamento e com `pdfplumber` para extração ordenada, reconhecimento de tabela/cabeçalho e coordenadas de notas.
 3. Extrair curso/turma/período e comparar as referências de início e fim.
 4. Em caso de divergência: informar o Superusuário de que o PDF contém dados de alunos/turmas incompatíveis; não persistir metadados nem PDFs individuais.
-5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par de páginas e extrair o nome do aluno da primeira página da dupla.
-6. Falhar o lote se o nome não for identificado em qualquer dupla; nenhuma publicação parcial.
-7. Produzir todos os arquivos temporários em área privada.
-8. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
-9. Disponibilizar os boletins após o processamento integral, sem etapa de revisão visual.
+5. Se coincidir, percorrer os índices `0, 2, 4, ...`; montar um PDF individual de cada par e extrair o nome do aluno.
+6. Validar os cabeçalhos `N1E`, `N2E` e `N3` em cada página; colorir com vermelho claro as células cujo valor satisfaça `0 < nota < 5,9`. Vírgula e ponto são aceitos; vazio, hífen, zero e notas ≥ 5,9 não recebem cor. Tabela continuada na página 2 usa o cabeçalho repetido; linha `Total` e legenda são ignoradas.
+7. Falhar o lote se o nome/cabeçalho/tabela não for reconhecido, se uma nota preenchida for inválida ou se houver mais de duas páginas por aluno; nenhuma publicação parcial.
+8. Criptografar cada PDF após a colorização com AES-128, senha de abertura `sje<ano><período>` e senha de proprietário aleatória não persistida. Impressão, cópia e acessibilidade ficam permitidas.
+9. Produzir todos os arquivos temporários em área privada.
+10. Resolver o curso cadastrado pelo nome normalizado (caixa e espaços); não há aproximação ortográfica. Persistir todos os arquivos e registros com limpeza compensatória se uma etapa falhar.
+11. Disponibilizar os boletins após o processamento integral, sem etapa de revisão visual.
 
 A biblioteca lê a estrutura PDF, mas o arquivo não possui necessariamente uma camada semântica formal. Extração e parsing de labels têm de ser testados contra o formato institucional real. Não codificar posição de lista arbitrária sem testes que detectem mudança de template.
 
@@ -56,11 +58,6 @@ O caminho usa ID interno único e não incorpora nome do aluno ou dados recebido
 - Qualquer conta autenticada pode listar boletins de qualquer Curso.
 - A listagem retorna ID do boletim, nome de exibição, curso, turma, ano e período. O PDF individual é armazenado como `<ID_do_boletim>.pdf`.
 
-## Implementação futura: grifo de notas
+## Transformação e proteção
 
-O grifo será implementado após definir as regras acadêmicas e como localizar as notas no layout. pypdf suporta highlight annotation e rectangle annotation, mas ambas dependem de coordenadas conhecidas; localizar uma célula de tabela automaticamente exige entender o layout e pode demandar outra ferramenta. A implementação deve:
-
-- identificar notas e áreas/células por texto e coordenadas;
-- decidir entre anotação de destaque no texto, borda de célula ou preenchimento transparente;
-- verificar que anotações são renderizadas pelos leitores e no PDF recebido pelo WhatsApp;
-- guardar original/versão transformada conforme política que será decidida nesse momento.
+O pipeline híbrido transforma cada par antes da persistência: `pdfplumber` detecta cabeçalhos, conteúdo e coordenadas nas duas páginas; `pypdf` insere o preenchimento atrás do texto, fatia e aplica AES-128. A senha de abertura é derivada do período e não é armazenada; a senha de proprietário aleatória só existe durante a geração. Nenhuma senha é registrada em log ou auditoria. A listagem administrativa de lotes deriva novamente a senha de abertura a partir do ano e período persistidos.

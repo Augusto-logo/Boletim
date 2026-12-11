@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, Check, Copy, Eye, EyeOff } from 'lucide-react'
 
 import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
@@ -21,8 +21,12 @@ export function ReportCardsPage() {
   const [batchToDelete, setBatchToDelete] = useState<ReportCardBatch | null>(
     null,
   )
+  const [batchToView, setBatchToView] = useState<ReportCardBatch | null>(null)
+  const [detailsPasswordVisible, setDetailsPasswordVisible] = useState(false)
+  const [copiedPassword, setCopiedPassword] = useState(false)
   const [deletingBatch, setDeletingBatch] = useState(false)
   const deleteBatchDialogRef = useRef<HTMLDialogElement>(null)
+  const batchDetailsDialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const dialog = deleteBatchDialogRef.current
@@ -30,6 +34,43 @@ export function ReportCardsPage() {
     if (batchToDelete && !dialog.open) dialog.showModal()
     else if (!batchToDelete && dialog.open) dialog.close()
   }, [batchToDelete])
+
+  useEffect(() => {
+    const dialog = batchDetailsDialogRef.current
+    if (!dialog) return
+    if (batchToView && !dialog.open) dialog.showModal()
+    else if (!batchToView && dialog.open) dialog.close()
+  }, [batchToView])
+
+  useEffect(() => {
+    setDetailsPasswordVisible(false)
+    setCopiedPassword(false)
+  }, [batchToView])
+
+  async function copyBatchPassword(password: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(password)
+      } else {
+        const input = document.createElement('textarea')
+        input.value = password
+        input.style.position = 'fixed'
+        input.style.opacity = '0'
+        document.body.append(input)
+        input.select()
+        const copied = Reflect.get(document, 'execCommand')?.call(
+          document,
+          'copy',
+        ) as boolean | undefined
+        input.remove()
+        if (!copied) throw new Error('Clipboard unavailable')
+      }
+      setCopiedPassword(true)
+      window.setTimeout(() => setCopiedPassword(false), 2000)
+    } catch {
+      setActionError('Não foi possível copiar a senha.')
+    }
+  }
 
   const loadBatches = useCallback(async () => {
     setBatchSummaryReady(false)
@@ -159,7 +200,97 @@ export function ReportCardsPage() {
         loading={loading}
         loadFailed={Boolean(loadError)}
         onDeleteBatch={setBatchToDelete}
+        onViewBatch={setBatchToView}
       />
+      <dialog
+        ref={batchDetailsDialogRef}
+        aria-labelledby="batch-details-title"
+        onCancel={(event) => {
+          event.preventDefault()
+          setBatchToView(null)
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setBatchToView(null)
+        }}
+        className="border-boletim-border bg-boletim-surface backdrop:bg-boletim-text/45 m-auto w-[min(440px,calc(100vw-2rem))] rounded-[11px] border p-0 shadow-xl"
+      >
+        {batchToView && (
+          <section className="p-[25px] max-[620px]:p-[18px]">
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="batch-details-title" className="mt-0">
+                Detalhes do lote
+              </h2>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => setBatchToView(null)}
+              >
+                Fechar
+              </Button>
+            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
+              <dt className="text-boletim-muted">Curso</dt>
+              <dd className="m-0 font-semibold">{batchToView.course}</dd>
+              <dt className="text-boletim-muted">Turma</dt>
+              <dd className="m-0 font-semibold">{batchToView.class_name}</dd>
+              <dt className="text-boletim-muted">Ano e período</dt>
+              <dd className="m-0 font-semibold">
+                {batchToView.academic_year} / {batchToView.academic_term}
+              </dd>
+              <dt className="text-boletim-muted">Boletins</dt>
+              <dd className="m-0 font-semibold">{batchToView.report_count}</dd>
+              <dt className="text-boletim-muted">Senha</dt>
+              <dd className="m-0 flex items-center gap-2">
+                <span className="font-mono" aria-live="polite">
+                  {!batchToView.password
+                    ? 'Indisponível'
+                    : detailsPasswordVisible
+                      ? batchToView.password
+                      : '••••••••'}
+                </span>
+                {batchToView.password && (
+                  <>
+                    <button
+                      type="button"
+                      className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-2"
+                      aria-label={`${detailsPasswordVisible ? 'Ocultar' : 'Mostrar'} senha do lote`}
+                      aria-pressed={detailsPasswordVisible}
+                      onClick={() =>
+                        setDetailsPasswordVisible((visible) => !visible)
+                      }
+                    >
+                      {detailsPasswordVisible ? (
+                        <EyeOff size={16} />
+                      ) : (
+                        <Eye size={16} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-2"
+                      aria-label="Copiar senha do lote"
+                      onClick={() =>
+                        void copyBatchPassword(batchToView.password!)
+                      }
+                    >
+                      {copiedPassword ? (
+                        <Check size={16} />
+                      ) : (
+                        <Copy size={16} />
+                      )}
+                    </button>
+                  </>
+                )}
+              </dd>
+            </dl>
+            {copiedPassword && (
+              <p role="status" className="text-boletim-muted mt-3 mb-0 text-xs">
+                Senha copiada.
+              </p>
+            )}
+          </section>
+        )}
+      </dialog>
       <dialog
         ref={deleteBatchDialogRef}
         aria-labelledby="delete-batch-title"
