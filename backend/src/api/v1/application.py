@@ -20,7 +20,12 @@ from api.v1.problems import (
 from api.v1.routes import router
 from core.database import initialize_database, shutdown_database
 from integrations.neonize.client import NeonizeClient
-from whatsapp.services import WHATSAPP_SESSION_DIR, WhatsAppService
+from whatsapp.services import WHATSAPP_SESSION_DIR, WhatsAppClient, WhatsAppService
+
+
+def create_whatsapp_client(session_dir: Path) -> WhatsAppClient:
+    """Build the production adapter; integration entrypoints may override this."""
+    return NeonizeClient(session_dir)
 
 
 @asynccontextmanager
@@ -35,7 +40,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     # Cria o serviço singleton e restaura a sessão persistente na inicialização.
     whatsapp_dir = Path(os.getenv("WHATSAPP_SESSION_DIR", str(WHATSAPP_SESSION_DIR)))
     whatsapp_service = WhatsAppService(
-        NeonizeClient(whatsapp_dir / "session"),
+        create_whatsapp_client(whatsapp_dir / "session"),
         whatsapp_dir / "account.json",
     )
     application.state.whatsapp_service = whatsapp_service

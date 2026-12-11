@@ -1,0 +1,61 @@
+services:
+  db:
+    networks:
+      - default
+    environment:
+      POSTGRES_DB: boletim_test
+      POSTGRES_USER: boletim_test
+      POSTGRES_PASSWORD: integration-only-password
+    ports:
+      - "127.0.0.1:${TEST_POSTGRES_HOST_PORT:-55433}:5432"
+    volumes:
+      - test_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 3s
+
+  backend:
+    command:
+      - uvicorn
+      - --app-dir
+      - /app/backend/src
+      - entrypoints.integration_asgi:application
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://boletim_test:integration-only-password@db:5432/boletim_test
+      JWT_SECRET_KEY: integration-test-only-secret-key-not-for-production
+      REPORT_CARD_STORAGE_DIR: /data/report-cards
+      WHATSAPP_SESSION_DIR: /data/whatsapp
+      WHATSAPP_TEST_STATE_DIR: /integration-state
+    volumes:
+      - test_report_card_files:/data/report-cards
+      - test_whatsapp_session:/data/whatsapp
+      - ./backend/.integration-state:/integration-state
+    networks:
+      - default
+
+  frontend:
+    environment:
+      NGINX_PORT: ${TEST_NGINX_PORT:-18088}
+    networks:
+      - default
+
+  nginx:
+    environment:
+      NGINX_CLIENT_MAX_BODY_SIZE: 25m
+      NGINX_PROXY_READ_TIMEOUT: 180s
+    ports:
+      - "127.0.0.1:${TEST_NGINX_PORT:-18088}:80"
+    networks:
+      - default
+
+volumes:
+  test_postgres_data:
+  test_report_card_files:
+  test_whatsapp_session:

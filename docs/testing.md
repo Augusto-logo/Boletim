@@ -10,6 +10,10 @@ O backend tem testes de fumaça para inicialização da aplicação FastAPI, hea
 - Frontend: Vitest e React Testing Library.
 - Dependências externas futuras devem ser substituídas por doubles/fakes nos testes automatizados; testes de CI não devem operar serviços ou contas reais.
 
+## Testes de integração
+
+A suíte de ponta a ponta exercita Nginx, backend e PostgreSQL real em uma pilha Compose isolada. Ela usa PDFs sintéticos e um fake WhatsApp, sem contas ou envios reais. Para execução, isolamento, fluxos cobertos e diagnóstico, consulte [Testes de integração](testing/integration-tests.md). Execute-a com `make test-integration`; ela permanece separada de `make test` e `make check`.
+
 ## Cobertura atual do backend
 
 - `GET /api/v1/health` retorna HTTP 200 e `{ "status": "ok" }` sem consultar serviços externos.
