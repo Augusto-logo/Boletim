@@ -1,15 +1,15 @@
 services:
   db:
+    ports:
+      - target: 5432
+        published: "${TEST_POSTGRES_HOST_PORT:-55433}"
+        host_ip: 127.0.0.1
     networks:
       - default
     environment:
       POSTGRES_DB: boletim_test
       POSTGRES_USER: boletim_test
       POSTGRES_PASSWORD: integration-only-password
-    ports:
-      - target: 5432
-        published: "${TEST_POSTGRES_HOST_PORT:-55433}"
-        host_ip: 127.0.0.1
     volumes:
       - test_postgres_data:/var/lib/postgresql/data
     healthcheck:
