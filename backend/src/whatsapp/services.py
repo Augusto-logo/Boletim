@@ -92,12 +92,12 @@ class WhatsAppCaptionTooLong(ValueError):
 
 
 def report_card_caption(display_name: str) -> str:
-    """Build the standard document caption without including the PDF password."""
+    """Build the standard caption within the provider's Unicode character limit."""
     caption = (
-        f"Olá! 👋 Segue o boletim escolar do(a) aluno(a) *{display_name}*. "
+        f"Olá! 👋 Segue o boletim escolar do aluno *{display_name}*. "
         "📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒"
     )
-    if len(caption) > WHATSAPP_CAPTION_MAX_LENGTH:
+    if len(caption.encode("utf-16-le")) // 2 > WHATSAPP_CAPTION_MAX_LENGTH:
         raise WhatsAppCaptionTooLong
     return caption
 

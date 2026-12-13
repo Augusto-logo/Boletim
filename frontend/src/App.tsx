@@ -44,7 +44,7 @@ export default function App() {
         }
       />
       <Route element={user ? <AppShell /> : <Navigate to="/login" replace />}>
-        <Route path="/painel" element={<RoleDashboard />} />
+        <Route path="/painel" element={<AccountDashboard />} />
         <Route
           path="/enviar-boletins"
           element={
@@ -109,7 +109,7 @@ export default function App() {
   )
 }
 
-function RoleDashboard() {
+function AccountDashboard() {
   const { user } = useAuth()
   return user?.is_super_user ? (
     <SuperUserDashboardPage />

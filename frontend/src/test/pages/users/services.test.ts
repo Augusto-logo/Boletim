@@ -13,7 +13,7 @@ import {
 describe('users services', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('loads active and inactive accounts without filtering by role', async () => {
+  it('loads active and inactive accounts without filtering by account type', async () => {
     const accounts = [
       {
         id: 1,
