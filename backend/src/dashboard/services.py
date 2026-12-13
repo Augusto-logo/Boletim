@@ -9,11 +9,10 @@ from accounts.models import User
 
 
 async def count_users(session: AsyncSession) -> int:
-    """Count Usuário accounts, excluding the Superusuário and deleted accounts."""
+    """Count all Usuário accounts, excluding the Superusuário."""
     count = await session.scalar(
         select(func.count())
         .select_from(User)
         .where(cast(Any, User.is_super_user).is_(False))
-        .where(cast(Any, User.is_deleted).is_(False))
     )
     return count or 0

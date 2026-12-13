@@ -122,6 +122,10 @@ async def test_super_user_manages_courses_and_users_read_the_catalog(
             f"/api/v1/courses/{course['id']}", headers=user_headers
         )
         assert user_reads_course.status_code == 200
+        unauthenticated_catalog = await client.get("/api/v1/courses")
+        unauthenticated_course = await client.get(f"/api/v1/courses/{course['id']}")
+        assert unauthenticated_catalog.status_code == 401
+        assert unauthenticated_course.status_code == 401
 
         updated = await client.patch(
             f"/api/v1/courses/{course['id']}",

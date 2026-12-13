@@ -205,6 +205,24 @@ async def test_report_card_routes(
         )
         assert batches_as_user.status_code == 403
 
+        user_cannot_delete_batch = await client.delete(
+            "/api/v1/report-cards/batches/1", headers=user_headers
+        )
+        assert user_cannot_delete_batch.status_code == 403
+
+        unauthenticated_options = await client.get("/api/v1/report-cards/options")
+        unauthenticated_period = await client.get("/api/v1/report-cards/current-period")
+        unauthenticated_cards = await client.get(
+            f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
+        )
+        user_period = await client.get(
+            "/api/v1/report-cards/current-period", headers=user_headers
+        )
+        assert unauthenticated_options.status_code == 401
+        assert unauthenticated_period.status_code == 401
+        assert unauthenticated_cards.status_code == 401
+        assert user_period.status_code == 200
+
         listed_by_user = await client.get(
             f"/api/v1/report-cards?course_id={course_id}&class_name=I1SJITAGM1",
             headers=user_headers,

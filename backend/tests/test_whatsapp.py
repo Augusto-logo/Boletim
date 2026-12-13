@@ -20,6 +20,7 @@ from core.database import get_session
 from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
 from whatsapp.services import (
+    WHATSAPP_CAPTION_MAX_LENGTH,
     PairingConflict,
     WhatsAppCaptionTooLong,
     WhatsAppConnectionState,
@@ -132,20 +133,28 @@ async def test_service_pairing_conflict_and_ping_persist_state(tmp_path: Path) -
 
 
 def test_report_card_caption_preserves_accents_spaces_and_duplicate_suffix() -> None:
-    assert report_card_caption("José da Silva (1)") == (
+    caption = report_card_caption("José da Silva (1)")
+    assert caption == (
         "Olá! 👋 Segue o boletim escolar do aluno *José da Silva (1)*. "
         "📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒"
     )
+    assert len(caption.encode("utf-16-le")) // 2 <= WHATSAPP_CAPTION_MAX_LENGTH
 
 
 def test_report_card_caption_validates_limit_without_truncating_name() -> None:
     fixed_text = report_card_caption("")
-    exact_name_length = 1024 - len(fixed_text)
+    exact_name_length = 1024 - len(fixed_text.encode("utf-16-le")) // 2
     accepted_name = "x" * exact_name_length
-    assert len(report_card_caption(accepted_name)) == 1024
+    assert len(report_card_caption(accepted_name).encode("utf-16-le")) // 2 == 1024
 
     with pytest.raises(WhatsAppCaptionTooLong):
         report_card_caption(f"{accepted_name}x")
+
+    emoji_name = "😀" * ((1024 - 115) // 2)
+    emoji_caption = report_card_caption(emoji_name)
+    assert len(emoji_caption.encode("utf-16-le")) // 2 <= 1024
+    with pytest.raises(WhatsAppCaptionTooLong):
+        report_card_caption(emoji_name + "😀😀")
 
 
 async def test_failed_and_expired_pairing_can_be_retried(tmp_path: Path) -> None:
@@ -314,9 +323,15 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         denied_delete = await client.delete(
             "/api/v1/whatsapp/registration", headers=user_headers
         )
+        denied_status = await client.get(
+            "/api/v1/whatsapp/status", headers=user_headers
+        )
+        denied_ping = await client.post("/api/v1/whatsapp/ping", headers=user_headers)
         assert unauthorized.status_code == 401
         assert denied.status_code == 403
         assert denied_delete.status_code == 403
+        assert denied_status.status_code == 403
+        assert denied_ping.status_code == 403
 
         invalid_phone = await client.post(
             "/api/v1/whatsapp/pairing",
@@ -417,7 +432,7 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         sent_pdf = await client.post(
             "/api/v1/whatsapp/send-pdf",
             json={"report_card_id": 1, "phone": "5511999999999"},
-            headers=admin_headers,
+            headers=user_headers,
         )
         assert sent_pdf.status_code == 200
         assert sent_pdf.json() == {"status": "sent"}
