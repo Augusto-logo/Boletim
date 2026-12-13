@@ -28,7 +28,7 @@ Completar o ticket 03 corrigindo a localização geométrica das notas e garanti
 ## Fora de escopo
 
 - Testes pela pilha Compose/PostgreSQL/Nginx e fluxos HTTP: ticket 16.
-- Medições de desempenho e lote de 35 alunos: ticket 10.
+- Medições de desempenho e lote de 35 alunos estão fora do escopo deste ticket e aguardam planejamento próprio.
 - Decidir colorização de períodos diferentes do vigente.
 - Rejeitar valores de nota inválidos, salvo se necessário para impedir interpretação incorreta; qualquer ampliação deve ser justificada e documentada.
 

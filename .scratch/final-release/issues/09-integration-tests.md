@@ -1,5 +1,5 @@
 Type: task
-Status: open
+Status: claimed
 Blocked by: 03, 04, 05, 06, 07
 
 # Testes de integração com a pilha completa
@@ -27,7 +27,7 @@ Validar o fluxo completo da versão final contra PostgreSQL real, Nginx e backen
   5. derrubar a pilha e remover volumes.
 - Usar `httpx` contra o Nginx, autenticando com o Superusuário.
 - Usar um cliente WhatsApp falso; nenhum envio real.
-- Criar um cliente falso mínimo e um ponto de injeção no app de teste; o harness de desempenho (ticket 10) reutiliza e estende esse cliente.
+- Criar um cliente falso mínimo e um ponto de injeção no app de teste.
 - O backend de teste usa um entrypoint ASGI de teste que injeta o cliente falso; o código de produção não ganha condicionais de teste.
 - Usar fixtures sintéticas do ticket 01 ou fixtures pequenas equivalentes.
 - Incorporar os cenários HTTP/PostgreSQL de regressão de colorização especificados no ticket [16](16-grade-colorization-integration-tests.md), depois da correção do ticket 15.

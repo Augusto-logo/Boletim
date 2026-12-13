@@ -14,7 +14,7 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 - Nginx com `NGINX_CLIENT_MAX_BODY_SIZE=25m` para cobrir o overhead do multipart.
 - PDF com AES-128, senha `sje<ano><período>`, senha de proprietário aleatória não armazenada e sem coluna no banco.
 - Senha exibida apenas na tabela/modal de lotes, nunca no envio, na legenda ou na auditoria.
-- Estratégia de processamento PDF a confirmar pelo ticket 02, comparando extração, fatiamento, colorização, criptografia e preparação para persistência; PyMuPDF apenas teórico por licença AGPL.
+- Spike comparativo de processamento PDF concluído e registrado em `uncommitted_docs/spikes/colorization.md`; PyMuPDF permanece apenas teórico por licença AGPL.
 - Legenda do WhatsApp com o nome de exibição e sem a senha.
 - Auditoria append-only com ator, ação, alvo, resultado, data/hora e metadados; telefone mascarado.
 - 21 lotes × 35 alunos = 735 alunos; 7 turmas por ano × 3 anos; cursos 6/6/6/3.
@@ -29,14 +29,14 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 
 ### Fase 0 — Base de dados de teste e requisitos
 
-- [11 — Refatoração curta de RF, RNF e RP](issues/11-requirements-refactor.md) — sem bloqueio.
+- [11 — Refatoração curta de RF, RNF e RP](issues/11-requirements-refactor.md) — `claimed`.
 
 ### Fase 1 — Spike e implementação do PDF
 
 - [03 — Colorização e senha no processamento](issues/03-colorization-and-password.md) — bloqueio do estudo 02 removido por solicitação; validações finais incorporadas aos critérios deste ticket.
-- [15 — Robustez da colorização de notas](issues/15-grade-colorization-robustness.md) — pendências de implementação extraídas do ticket 03.
+- [15 — Robustez da colorização de notas](issues/15-grade-colorization-robustness.md) — `open`; o campo de bloqueio por 02 está obsoleto: o ticket de estudo foi removido a pedido e o spike já está documentado. O desempenho está fora do escopo e aguarda planejamento próprio.
 - [16 — Testes de integração da correção de colorização](issues/16-grade-colorization-integration-tests.md) — bloqueado por 15; complementa o ticket 09.
-- [14 — Senha na listagem e nos detalhes do lote](issues/14-batch-password-ui.md) — bloqueado por 03.
+- [14 — Senha na listagem e nos detalhes do lote](issues/14-batch-password-ui.md) — `open`; implementação do ticket 03 já está resolvida.
 
 ### Fase 2 — Funcionalidades independentes
 
@@ -48,21 +48,20 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 ### Fase 3 — Consulta e verificação
 
 - [08 — Página e API de auditoria](issues/08-audit-page.md) — sem bloqueio (07 resolvido). Resolvido nesta sessão.
-- [09 — Testes de integração com a pilha completa](issues/09-integration-tests.md) — bloqueado por 03, 04, 05, 06 e 07; ampliar pelos cenários específicos do 16.
-- [10 — Harness de desempenho](issues/10-performance-harness.md) — bloqueado por 03, 05, 06, 07 e 09.
+- [09 — Testes de integração com a pilha completa](issues/09-integration-tests.md) — `claimed`; os tickets 03–07 estão resolvidos. Incorporar os cenários do 16 após concluir 15.
 
 ### Fase 4 — Documentação e fechamento
 
-- [12 — ER e documentação viva](issues/12-er-and-living-docs.md) — bloqueado por 03–11 e 14.
-- [13 — Verificação final da release](issues/13-release-verification.md) — bloqueado por 03–14.
+- [12 — ER e documentação viva](issues/12-er-and-living-docs.md) — `open`; dependente do fechamento das etapas referidas no próprio ticket.
+- [13 — Verificação final da release](issues/13-release-verification.md) — `open`; etapa final, após fechamento das entregas e documentação.
 
 ## Estado real
 
-- Tickets 01 e 02 removidos do scratch a pedido do usuário; o estudo comparativo feito nesta sessão permanece em `uncommitted_docs/spikes/colorization.md`.
+- O estudo comparativo de colorização permanece em `uncommitted_docs/spikes/colorization.md`; o ticket 02 foi removido do scratch a pedido do usuário.
 - Ticket 03 foi revisado: as pendências de robustez e integração foram separadas nos tickets 15 e 16; a decisão sobre colorir colunas finais de outros períodos continua em aberto.
-- A branch `feat/implement-colored-pdf` contém uma tentativa de colorização com coordenadas fixas; o teste do fixture real falha em `Unable to locate the N1E cell for table row 8784`.
+- A branch `feat/implement-colored-pdf` contém uma tentativa histórica de colorização com coordenadas fixas; o ticket 15 trata da robustez da implementação atual.
 - O ticket `.scratch/grade-note-highlighting/issues/01-highlight-grade-cells.md` afirmava implementação concluída; foi marcado como superado por este plano.
-- O RF/RNF longo em `uncommitted_docs/` será substituído pelos arquivos curtos de `docs/requisitos/`.
+- O ticket 11 conduz a refatoração curta dos requisitos em `docs/requisitos/`.
 - `docs/decisions.md` e `docs/pdf-processing.md` ainda têm trechos da versão anterior; o ticket 12 fará a atualização completa.
 - Ticket 05 resolvido: Curso é criado automaticamente no upload quando o nome normalizado não existe, com savepoint e auditoria `batch_import`; upload e Curso compartilham a transação.
 - Ticket 07 resolvido: `audit_events` append-only, instrumentação de gestão e envios, sanitização e testes em SQLite/PostgreSQL. O ticket 08 pode consumir a tabela.
@@ -72,9 +71,9 @@ Planejar e executar a versão final do Boletim para o TCC, sem antecipar impleme
 
 ## Ordem de execução recomendada
 
-1. 11.
+1. Concluir 11.
 2. 15, concluindo a implementação pendente do ticket 03.
 3. 04, 05, 06, 07 e 14 em paralelo, com revisão de integração.
 4. 08.
-5. 09 e 16, depois 10.
+5. Concluir 09; depois 16, complementando a suíte após 15.
 6. 12 e 13.
