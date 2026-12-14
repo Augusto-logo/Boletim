@@ -25,7 +25,8 @@ from report_cards.services import (
 )
 
 pytestmark = pytest.mark.anyio
-LOT_PDF = Path(__file__).parents[2] / "lote.pdf"
+EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
+LOT_PDF = EXAMPLES_DIR / "lote1.pdf"
 
 requires_lote_pdf = pytest.mark.requires_lote_pdf
 

@@ -33,10 +33,10 @@ typecheck:
 	uv run mypy
 
 test:
-	@if test -f ../lote.pdf; then \
-		uv run pytest -m 'not requires_lote_pdf'; \
+	@if test -f ../examples/lote1.pdf; then \
+		uv run pytest; \
 	else \
-		echo 'lote.pdf ausente; os casos que exigem o exemplar local serão ignorados.'; \
+		echo 'examples/lote1.pdf ausente; os casos que exigem o exemplar local serão ignorados.'; \
 		uv run pytest -m 'not requires_lote_pdf'; \
 	fi
 

@@ -11,14 +11,16 @@ from report_cards.services import (
     process_batch_pdf,
 )
 
-LOT_PDF = Path(__file__).parents[2] / "lote.pdf"
-pytestmark = pytest.mark.requires_lote_pdf
+EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
+LOT_PDF = EXAMPLES_DIR / "lote1.pdf"
+LOT2_PDF = EXAMPLES_DIR / "lote2.pdf"  # Reserved for the multi-class test in ticket 02.
 
 
 def test_derived_password_uses_lowercase_prefix() -> None:
     assert derive_pdf_password(2025, 1) == "sje20251"
 
 
+@pytest.mark.requires_lote_pdf
 def test_processes_lote_fixture() -> None:
     result = process_batch_pdf(LOT_PDF.read_bytes())
 
@@ -35,6 +37,7 @@ def test_processes_lote_fixture() -> None:
     assert len(reader.pages) == 2
 
 
+@pytest.mark.requires_lote_pdf
 def test_colors_low_grade_in_lote_fixture() -> None:
     original = LOT_PDF.read_bytes()
     with pdfplumber.open(BytesIO(original)) as document:
