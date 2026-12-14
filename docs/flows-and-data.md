@@ -29,13 +29,13 @@ Este documento registra os fluxos arquiteturais em alto nível. Envios são sín
 
 ## Fluxo de cadastro de lote
 
-1. O Superusuário envia um PDF institucional padronizado de até 20 MB.
-2. O backend valida permissão, tamanho e tipo, grava o upload temporariamente e mantém a operação síncrona.
+1. O Superusuário pode selecionar até 20 PDFs, com até 20 MB cada e 200 MB no total. O frontend envia cada arquivo em requisição independente, com no máximo três requisições simultâneas; um erro não cancela os outros arquivos.
+2. Para cada arquivo, o backend valida permissão, tamanho e tipo, grava o upload temporariamente e mantém o processamento daquele lote síncrono.
 3. O processador confirma que o arquivo é um PDF legível, não corrompido, e que contém um número par de páginas. Falha estrutural ou de leitura impede persistência parcial e limpa os artefatos da operação.
 4. O pypdf examina a primeira dupla de páginas e a última dupla para garantir que os dados sejam consistentes.
 5. Curso, turma e período extraídos das duas duplas são comparados. Se houver divergência, o sistema informa o Superusuário e não persiste o lote nem os PDFs individuais.
-6. Se coincidir, o processador percorre o documento de duas em duas páginas, extraindo nome do aluno e gerando um PDF individual para cada dupla.
-7. Todos os PDFs individuais são produzidos em área temporária privada. Erro estrutural ou falha de extração impede persistência parcial e limpa os artefatos da operação.
+6. Se coincidir, o processador percorre o documento de duas em duas páginas, extraindo nome do aluno e gerando um PDF individual para cada dupla; as notas finais baixas do período vigente são coloridas e cada PDF recebe proteção AES-128.
+7. Todos os PDFs individuais transformados são produzidos em área temporária privada. Erro estrutural, tabela não reconhecida ou falha de extração/colorização/criptografia impede persistência parcial e limpa os artefatos da operação.
 8. O Curso extraído é procurado pelo nome normalizado. Se existir, é reutilizado; se não existir, é criado automaticamente na mesma transação do lote. Um lote rejeitado desfaz também o Curso criado nessa tentativa.
 9. Depois do processamento integral, arquivos, Curso e metadados são persistidos atomicamente e disponibilizados imediatamente.
 10. O endpoint retorna um resumo do lote. O frontend consulta separadamente os alunos, incluindo o ID do boletim individual, para preencher o formulário de envio.
@@ -59,7 +59,7 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 4. Cada solicitação tem um único PDF e um único destinatário. O formulário usa apenas o DDD e o número local do Responsável; não existe envio para o próprio usuário.
 5. O frontend envia somente dígitos em E.164 brasileiro, por exemplo `5511999999999`; o backend valida e normaliza o telefone. A validação de interface exige DDD de dois dígitos e número local de oito ou nove dígitos.
 6. `POST /api/v1/whatsapp/send-pdf` recebe `report_card_id` e `phone`. O backend consulta o registro e resolve o arquivo pelo caminho privado construído no servidor.
-7. O `service` coordena o envio dos bytes do PDF a um único destino pela integração Neonize, com a legenda `Olá! 👋 Segue o boletim escolar do aluno *{nome}*. 📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒`. A legenda usa o nome de exibição original, preserva acentos e sufixos de duplicidade e nunca inclui a senha. Se exceder 1024 caracteres, a operação falha sem truncar o nome e sem enviar o documento.
+7. O `service` coordena o envio dos bytes do PDF a um único destino pelo cliente Neonize, com a legenda `Olá! 👋 Segue o boletim escolar do aluno *{nome}*. 📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒`. A legenda usa o nome de exibição original, preserva acentos e sufixos de duplicidade e nunca inclui a senha. Se exceder 1024 caracteres, a operação falha sem truncar o nome e sem enviar o documento.
 8. A API só responde sucesso após confirmação positiva da operação Neonize; isso confirma apenas a aceitação do envio, não a entrega nem a leitura do arquivo.
 9. A tentativa é registrada na auditoria depois da chamada externa: `success` na aceitação, `failure` em falhas conhecidas e `uncertain` quando o provedor não confirma o resultado. Se apenas a gravação da auditoria falhar, o envio aceito é preservado e o erro vai para o log.
 10. Em falha ou timeout sem confirmação, a API retorna erro/resultado incerto e não repete automaticamente. Não há histórico de entrega; a interface mantém o formulário preenchido para decisão manual do usuário.
@@ -68,7 +68,7 @@ Dados acadêmicos são conferidos nas extremidades conforme a premissa de que o 
 ## Dados principais
 
 | Registro | Responsabilidade |
-|---|---|
+| --- | --- |
 | Usuário | Nome opcional, credenciais, indicador de Superusuário e estado ativo. |
 | Curso | Unidade canônica cadastrada pelo Superusuário ou criada automaticamente no upload e associada aos lotes. |
 | Turma | Agrupamento de alunos dentro de curso e período letivo. |

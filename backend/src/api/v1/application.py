@@ -24,7 +24,7 @@ from whatsapp.services import WHATSAPP_SESSION_DIR, WhatsAppClient, WhatsAppServ
 
 
 def create_whatsapp_client(session_dir: Path) -> WhatsAppClient:
-    """Build the production adapter; integration entrypoints may override this."""
+    """Build the production WhatsApp adapter."""
     return NeonizeClient(session_dir)
 
 

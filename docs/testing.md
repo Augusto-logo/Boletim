@@ -1,25 +1,18 @@
 # Estratégia de testes
 
-## Estado atual
+## Testes automatizados
 
-O backend tem testes de fumaça para inicialização da aplicação FastAPI, healthcheck, Swagger UI e documento OpenAPI. O frontend usa Vitest e React Testing Library. Nenhum teste de módulo de negócio existe nesta etapa.
+O backend possui testes unitários e de API com ASGI e bancos SQLite isolados para regras de negócio, persistência e autorização. Eles não iniciam containers nem dependem de serviços externos. O frontend usa Vitest e React Testing Library, além de verificações de lint e TypeScript via os alvos de projeto.
 
 ## Ferramentas
 
 - Backend: `pytest` e `TestClient` do FastAPI/Starlette.
 - Frontend: Vitest e React Testing Library.
 - Dependências externas futuras devem ser substituídas por doubles/fakes nos testes automatizados; testes de CI não devem operar serviços ou contas reais.
+- Os testes de processamento de lotes e rotas de importação usam `lote.pdf`, um PDF institucional local que não deve ser versionado. `make test` verifica sua existência: quando presente, executa todos os testes; quando ausente, omite os casos marcados como dependentes desse arquivo e continua com os demais.
 
-## Testes de integração
+## Desempenho
 
-A suíte de ponta a ponta exercita Nginx, backend e PostgreSQL real em uma pilha Compose isolada. Ela usa PDFs sintéticos e um fake WhatsApp, sem contas ou envios reais. Para execução, isolamento, fluxos cobertos e diagnóstico, consulte [Testes de integração](testing/integration-tests.md). Execute-a com `make test-integration`; ela permanece separada de `make test` e `make check`.
+O harness de desempenho é separado dos testes automatizados. O plano vigente prevê 21 lotes sintéticos (735 alunos), cenários de 1/3/5 uploads concorrentes, aquecimento e três medições, uso de recursos e comparação com/sem colorização e senha; envios WhatsApp são simulados. Resultados e medições só devem ser descritos como concluídos quando houver relatório correspondente em `uncommitted_docs/testes/`.
 
-## Cobertura atual do backend
-
-- `GET /api/v1/health` retorna HTTP 200 e `{ "status": "ok" }` sem consultar serviços externos.
-- `/api/docs` serve Swagger UI e aponta para `/api/openapi`.
-- `/api/openapi` retorna o documento OpenAPI da aplicação.
-
-## Evolução futura
-
-Ao adicionar módulos, cobrir schemas, services e endpoints; validar autorização no servidor; usar banco isolado para testes de persistência; e usar fakes para integrações. Fixtures de documentos devem ser sintéticas e não conter dados pessoais reais.
+Dados de auditoria de teste devem ser sintéticos e não conter dados pessoais reais. `lote.pdf` é um documento sensível local necessário para executar integralmente os testes de processamento e importação. A cobertura detalhada permanece nos testes unitários, nas verificações dos tickets e nos relatórios de desempenho.

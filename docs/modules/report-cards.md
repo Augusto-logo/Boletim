@@ -6,12 +6,13 @@ O módulo cadastra boletins individuais a partir de um PDF institucional em lote
 
 ## Carga de boletins
 
-- Somente o Superusuário pode enviar um PDF de até 20 MB.
+- Somente o Superusuário pode enviar um PDF de até 20 MB; a interface aceita seleção de até 20 arquivos/200 MB e mantém no máximo três requisições concorrentes. A falha de um arquivo não cancela os demais.
 - O PDF contém duas páginas por aluno; curso, turma, ano e período são extraídos do documento, não do formulário.
-- O processamento é síncrono e integral: PDF inválido, dados acadêmicos inconsistentes ou falha na extração de qualquer aluno rejeitam toda a carga.
+- O processamento de cada lote é síncrono e atômico: PDF inválido, dados acadêmicos inconsistentes ou falha em extração, colorização ou criptografia rejeitam aquele lote sem persistência parcial.
 - Um lote identifica curso, turma, ano e período. Uma segunda carga para a mesma combinação retorna `409 Conflict` com `Dados duplicados, lote já enviado`; não há substituição ou versionamento.
 - O Curso extraído é reutilizado quando o nome normalizado já existe; caso contrário, é criado automaticamente na mesma transação do lote. Um lote rejeitado não deixa Curso órfão.
 - O cadastro persiste um registro por boletim individual. O PDF original é descartado após sucesso; os PDFs individuais ficam em volume privado persistente.
+- Notas finais baixas do período vigente são coloridas antes da proteção AES-128; a senha derivada é mostrada somente na gestão do lote e não é persistida. Consulte [processamento de PDFs](../pdf-processing.md).
 - O volume é montado no backend em `/data/report-cards` por padrão; `REPORT_CARD_STORAGE_DIR` permite configurar outro caminho dentro do container.
 - Boletins são disponibilizados imediatamente após o processamento completo, sem etapa de conferência visual. Não há arquivamento: o Superusuário pode excluir lotes cadastrados; a exclusão também remove os boletins individuais e seus PDFs, sem excluir o Curso.
 - Se um PDF não puder ser removido, os registros correspondentes permanecem no lote. A resposta informa as remoções e pendências, permitindo nova tentativa; PDFs já ausentes não impedem a exclusão do registro correspondente.

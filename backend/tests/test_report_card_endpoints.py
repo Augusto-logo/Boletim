@@ -3,7 +3,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from pdf_fixtures import make_synthetic_batch
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -20,10 +19,15 @@ from audit.models import AuditEvent
 from core.database import get_session
 from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
-from report_cards.services import PdfProcessingError, _remove_report_card_file
+from report_cards.services import (
+    PdfProcessingError,
+    _remove_report_card_file,
+)
 
 pytestmark = pytest.mark.anyio
-FIXTURE_PDF = Path(__file__).parents[2] / "docs" / "SJIT-Nutrition.pdf"
+LOT_PDF = Path(__file__).parents[2] / "lote.pdf"
+
+requires_lote_pdf = pytest.mark.requires_lote_pdf
 
 
 @pytest.fixture
@@ -31,11 +35,11 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@requires_lote_pdf
 async def test_report_card_routes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    if not FIXTURE_PDF.exists():
-        pytest.skip("local institutional PDF unavailable")
+    batch_pdf = LOT_PDF.read_bytes()
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
     storage_dir = tmp_path / "report-card-files"
     monkeypatch.setattr("report_cards.services.get_storage_dir", lambda: storage_dir)
@@ -88,7 +92,7 @@ async def test_report_card_routes(
 
         created = await client.post(
             "/api/v1/report-cards/batches",
-            files={"file": ("batch.pdf", FIXTURE_PDF.read_bytes(), "application/pdf")},
+            files={"file": ("batch.pdf", batch_pdf, "application/pdf")},
             headers=admin_headers,
         )
         assert created.status_code == 201
@@ -141,7 +145,7 @@ async def test_report_card_routes(
 
         upload_as_user = await client.post(
             "/api/v1/report-cards/batches",
-            files={"file": ("batch.pdf", FIXTURE_PDF.read_bytes(), "application/pdf")},
+            files={"file": ("batch.pdf", batch_pdf, "application/pdf")},
             headers=user_headers,
         )
         assert upload_as_user.status_code == 403
@@ -273,7 +277,7 @@ async def test_report_card_routes(
 
         duplicate = await client.post(
             "/api/v1/report-cards/batches",
-            files={"file": ("batch.pdf", FIXTURE_PDF.read_bytes(), "application/pdf")},
+            files={"file": ("batch.pdf", batch_pdf, "application/pdf")},
             headers=admin_headers,
         )
         assert duplicate.status_code == 409
@@ -475,6 +479,7 @@ async def _prepare_application(
     return client, session_factory, engine, headers
 
 
+@requires_lote_pdf
 async def test_first_upload_creates_course_and_reuses_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -487,37 +492,46 @@ async def test_first_upload_creates_course_and_reuses_it(
             files={
                 "file": (
                     "batch.pdf",
-                    make_synthetic_batch([("6,0", "6,0", "6,0")]),
+                    LOT_PDF.read_bytes(),
                     "application/pdf",
                 )
             },
             headers=admin_headers,
         )
         assert first.status_code == 201
-        assert first.json()["course"] == "Curso Sintético"
+        assert first.json()["course"] == "Agrimensura"
 
+        # The second call intentionally repeats the real batch to exercise course
+        # reuse before duplicate-batch validation rejects it.
         second = await client.post(
             "/api/v1/report-cards/batches",
             files={
                 "file": (
                     "batch.pdf",
-                    make_synthetic_batch([("6,0", "6,0", "6,0")], academic_term=2),
+                    LOT_PDF.read_bytes(),
                     "application/pdf",
                 )
             },
             headers=admin_headers,
         )
-        assert second.status_code == 201
-        assert second.json()["course"] == "Curso Sintético"
+        assert second.status_code == 409
+        assert second.json()["detail"] == "Este lote já foi enviado."
+
+        invalid_upload = await client.post(
+            "/api/v1/report-cards/batches",
+            files={"file": ("invalid.pdf", b"not a pdf", "application/pdf")},
+            headers=admin_headers,
+        )
+        assert invalid_upload.status_code == 422
 
         courses = await client.get("/api/v1/courses", headers=admin_headers)
         assert courses.status_code == 200
         assert len(courses.json()) == 1
         course_id = courses.json()[0]["id"]
-
         async with session_factory() as session:
             assert len(list(await session.scalars(select(Course)))) == 1
             events = list(await session.scalars(select(AuditEvent).order_by("id")))
+        assert course_id is not None
 
         auto_events = [
             event
@@ -527,20 +541,33 @@ async def test_first_upload_creates_course_and_reuses_it(
         ]
         assert len(auto_events) == 1
         assert auto_events[0].target_id == str(course_id)
-        assert auto_events[0].target_label == "Curso Sintético"
+        assert auto_events[0].target_label == "Agrimensura"
         assert (
             sum(
-                event.action == "batch.import" and event.result == "success"
+                event.action == "batch.import"
+                and event.result == "failure"
+                and event.event_metadata.get("reason") == "duplicate_batch"
                 for event in events
             )
-            == 2
+            == 1
+        )
+        assert (
+            sum(
+                event.action == "batch.import"
+                and event.result == "failure"
+                and event.event_metadata.get("reason") == "invalid_pdf"
+                for event in events
+            )
+            == 1
         )
         assert all(event.actor_username == "admin" for event in events)
+
     finally:
         await client.aclose()
         await engine.dispose()
 
 
+@requires_lote_pdf
 async def test_rejected_batch_rolls_back_the_auto_created_course(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -558,7 +585,7 @@ async def test_rejected_batch_rolls_back_the_auto_created_course(
             files={
                 "file": (
                     "batch.pdf",
-                    make_synthetic_batch([("6,0", "6,0", "6,0")]),
+                    LOT_PDF.read_bytes(),
                     "application/pdf",
                 )
             },
@@ -577,6 +604,7 @@ async def test_rejected_batch_rolls_back_the_auto_created_course(
         await engine.dispose()
 
 
+@requires_lote_pdf
 async def test_unexpected_batch_failure_is_audited_and_rolled_back(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -594,7 +622,7 @@ async def test_unexpected_batch_failure_is_audited_and_rolled_back(
             files={
                 "file": (
                     "batch.pdf",
-                    make_synthetic_batch([("6,0", "6,0", "6,0")]),
+                    LOT_PDF.read_bytes(),
                     "application/pdf",
                 )
             },

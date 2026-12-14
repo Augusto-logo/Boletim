@@ -4,7 +4,7 @@
 
 O backend possui aplicação FastAPI, Swagger UI, persistência PostgreSQL.
 
-Módulos: Contas (accounts), cursos (courses), autorização (authorization), processamento de boletins (report-card), auditoria (audit) e integração com WhatsApp via Neonize.
+Módulos: Contas (accounts), cursos (courses), autorização (authorization), processamento de boletins (report-card), auditoria (audit) e envio por WhatsApp com Neonize.
 
 O frontend possui aplicação React, Vite e pnpm, com interface de login, cadastro de Usuários, importação de boletins em lote e envio de boletins individuais.
 
@@ -19,8 +19,8 @@ O sistema permite o cadastro de Usuários pelo Superusuário, importação de bo
 - **Documentação HTTP:** Swagger UI em `/api/docs`, OpenAPI em `/api/openapi`.
 - **Persistência:** PostgreSQL com SQLModel/SQLAlchemy assíncrono e Alembic para versionar os schemas.
 - **Autenticação:** tokens JWT Bearer de curta duração através de oAuth2, as contas armazenam hashes Argon2.
-- **PDF:** pypdf lê e separa os boletins em lote em documentos individuais.
-- **WhatsApp:** Neonize é encapsulado por uma integração do backend para pareamento, estado e envio.
+- **PDF:** pdfplumber localiza texto e células de notas finais; pypdf separa, coloriza e protege os PDFs individuais com AES-128.
+- **WhatsApp:** Neonize é encapsulado por um adaptador do backend para pareamento, estado e envio.
 - **Proxy reverso:** Nginx encaminha `/api/`, incluindo o healthcheck, ao backend e as demais rotas ao frontend Vite.
 
 ## Estrutura do backend
@@ -34,7 +34,7 @@ backend/src/
     routes.py
     system/
   accounts/                      # identidades locais e autenticação
-  integrations/                 # integrações futuras
+  integrations/                  # adaptadores para integrações externas
   core/                          # configuração e persistência compartilhadas
 ```
 
@@ -44,8 +44,8 @@ Cada módulo futuro cria somente os arquivos necessários, separando endpoints, 
 
 O Compose contém Nginx, frontend Vite, backend FastAPI e PostgreSQL. Nginx encaminha `/api/` ao backend e as demais rotas ao frontend. Apenas Nginx publica uma porta no host, `8088` por padrão. O backend depende do banco para autenticação e persistência das contas.
 
-## Implementação pendente
+## Processamento de lotes
 
-- Implementar o grifo das notas nos PDFs, definindo as regras acadêmicas e a localização visual necessárias durante essa implementação.
+O frontend aceita seleção múltipla e envia um PDF por requisição, com no máximo três uploads concorrentes. Cada requisição processa seu lote de forma síncrona e atômica: extração, Curso automático quando necessário, divisão em boletins individuais, colorização das notas finais do período vigente, proteção AES-128 e persistência. A falha de um upload não invalida os demais. Ver [processamento de PDFs](pdf-processing.md) e [fluxos e dados](flows-and-data.md).
 
 A execução nesta etapa é manual pelo ambiente de desenvolvimento documentado. Implantação e operação de produção não fazem parte do escopo atual.

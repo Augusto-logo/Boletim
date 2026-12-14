@@ -17,6 +17,6 @@ Qualidades e restrições de qualidade do sistema Boletim. Os IDs são estáveis
 | RNF08 | Autenticação | Armazenamento seguro de senhas | Armazenar senhas apenas como hash forte, nunca em texto claro, e nunca devolvê-las pela API. | Essencial | Implementado |
 | RNF09 | API | Padronização de erros da API | Retornar erros da API em formato padronizado, com informação suficiente para o frontend identificar o campo ou a causa da falha. | Desejável | Implementado |
 | RNF10 | Banco de dados | Versionamento do esquema do banco | Versionar a evolução do esquema do banco por migrações controladas, permitindo reproduzir a estrutura em novos ambientes. | Desejável | Implementado |
-| RNF11 | Qualidade | Desempenho e testes de integração | Medir o processamento e os envios na pilha completa e manter uma suíte de integração reproduzível. | Essencial | Pendente |
+| RNF11 | Qualidade | Desempenho | Medir o processamento de lotes representativos e os envios simulados, registrando duração e uso de recursos em condições reproduzíveis. | Essencial | Pendente |
 | RNF12 | Documentação | Documentação viva e rastreabilidade | Manter requisitos, ER, ADRs e o mapa requisito → ticket → teste atualizados e coerentes. | Desejável | Parcial |
 | RNF13 | Qualidade | Dados de teste anonimizados | Usar dados de teste sintéticos, sem dados reais de estudantes ou da instituição, e manter os lotes gerados fora do Git. | Essencial | Parcial |

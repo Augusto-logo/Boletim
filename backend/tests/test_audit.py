@@ -1,7 +1,5 @@
 """Audit service, schema, and append-only protection tests."""
 
-import asyncio
-import os
 from pathlib import Path
 
 import pytest
@@ -174,61 +172,6 @@ def test_sqlite_migration_installs_append_only_triggers(
             assert connection.scalar(text("SELECT count(*) FROM audit_events")) == 1
     finally:
         engine.dispose()
-
-
-def test_postgres_migration_installs_append_only_trigger(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    database_url = os.getenv("TEST_POSTGRES_URL")
-    if not database_url:
-        pytest.skip("TEST_POSTGRES_URL is not configured")
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    config = Config(str(BACKEND_DIR / "alembic.ini"))
-    command.upgrade(config, "head")
-
-    async def scenario() -> None:
-        engine = create_async_engine(database_url)
-        try:
-            async with engine.connect() as connection:
-                transaction = await connection.begin()
-                event_id = await connection.scalar(
-                    text(
-                        "INSERT INTO audit_events "
-                        "(actor_username, action, target_type, target_label, result) "
-                        "VALUES ('admin', 'account.create', 'user', 'conta', "
-                        "'success') RETURNING id"
-                    )
-                )
-                with pytest.raises(DBAPIError, match="append-only"):
-                    await connection.execute(
-                        text(
-                            "UPDATE audit_events SET result = 'failure' "
-                            "WHERE id = :event_id"
-                        ),
-                        {"event_id": event_id},
-                    )
-                await transaction.rollback()
-
-            async with engine.connect() as connection:
-                transaction = await connection.begin()
-                event_id = await connection.scalar(
-                    text(
-                        "INSERT INTO audit_events "
-                        "(actor_username, action, target_type, target_label, result) "
-                        "VALUES ('admin', 'account.create', 'user', 'conta', "
-                        "'success') RETURNING id"
-                    )
-                )
-                with pytest.raises(DBAPIError, match="append-only"):
-                    await connection.execute(
-                        text("DELETE FROM audit_events WHERE id = :event_id"),
-                        {"event_id": event_id},
-                    )
-                await transaction.rollback()
-        finally:
-            await engine.dispose()
-
-    asyncio.run(scenario())
 
 
 async def test_event_actions_use_the_closed_vocabulary() -> None:

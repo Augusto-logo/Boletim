@@ -10,7 +10,7 @@ from accounts.models import User
 from accounts.security import hash_password
 from core.database import get_database_url
 
-DEMO_USER_PASSWORD = "Teste123!"
+DEMO_USER_PASSWORD = "teste12345"
 
 
 async def create_super_user() -> None:
@@ -77,50 +77,17 @@ async def seed_users() -> None:
     print(f"Users seeded: {created} created, {10 - created} already existed.")
 
 
-async def seed_integration_user() -> None:
-    """Create the deterministic regular account used only by Compose tests."""
-    engine = create_async_engine(get_database_url())
-    session_factory = async_sessionmaker(
-        engine, class_=AsyncSession, expire_on_commit=False
-    )
-    try:
-        async with session_factory() as session:
-            existing = await session.scalar(
-                select(User).where(func.lower(User.username) == "integration-user")
-            )
-            if existing is None:
-                session.add(
-                    User(
-                        name="Integration User",
-                        username="integration-user",
-                        password_hash=hash_password("UserPass123!"),
-                        is_first_password_changed=True,
-                    )
-                )
-                await session.commit()
-            else:
-                existing.password_hash = hash_password("UserPass123!")
-                existing.is_first_password_changed = True
-                existing.is_deleted = False
-                await session.commit()
-    finally:
-        await engine.dispose()
-    print("Integration user ready.")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=["create-super-user", "seed-users", "seed-integration-user"],
+        choices=["create-super-user", "seed-users"],
     )
     args = parser.parse_args()
-    if args.command == "create-super-user":
-        asyncio.run(create_super_user())
-    elif args.command == "seed-users":
+    if args.command == "seed-users":
         asyncio.run(seed_users())
     else:
-        asyncio.run(seed_integration_user())
+        asyncio.run(create_super_user())
 
 
 if __name__ == "__main__":

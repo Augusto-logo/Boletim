@@ -12,7 +12,7 @@ A autenticação local, autorização, sessões e renovação estão implementad
 
 ## Dados e operação
 
-PDFs ficam em armazenamento privado e não são servidos por caminhos públicos. A aplicação valida o tipo e o tamanho do upload e executa o processamento de forma síncrona.
+PDFs ficam em armazenamento privado e não são servidos por caminhos públicos. A aplicação valida o tipo e o tamanho do upload e executa cada lote de forma síncrona e atômica. Os PDFs individuais são protegidos com AES-128; a senha é derivada do período do lote, não é armazenada e não é registrada em logs ou auditoria. Consulte [processamento de PDFs](pdf-processing.md) e [deploy](deployment.md) para os detalhes do pipeline e limites do proxy.
 
 ## Auditoria
 

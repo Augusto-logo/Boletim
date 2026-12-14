@@ -28,7 +28,7 @@ Gerenciar identidades locais e o tipo de conta. O módulo define quem pode entra
 
 ## Identidade e perfis
 
-- Autenticação local sem cadastro público; eventual integração institucional é futura.
+- Autenticação local sem cadastro público; LDAP/AD/SSO não fazem parte desta versão.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas entre as contas existentes. Desativar uma conta mantém o username reservado; excluí-la permanentemente libera-o para reutilização.
 - O modelo contém `id`, `name` opcional, `username`, hash de senha, indicador `is_super_user` e estado de exclusão lógica `is_deleted`. Não há telefone nem atribuições de Curso.
 - Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Cada conta atualiza os próprios campos. O username do Superusuário permanece imutável.

@@ -6,6 +6,7 @@ Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Usuários pe
 
 - [Arquitetura geral](architecture.md) — estado atual e implementações mantidas.
 - [Fluxos e dados](flows-and-data.md) — fluxos implementados e decisões de escopo.
+- [Modelo de dados](database.md) — ER conceitual baseado nas migrations.
 - [Frontend](frontend.md) — estrutura e estado do frontend.
 - [Processamento de PDFs](pdf-processing.md) — importação, armazenamento e consulta implementados.
 - [Integração Neonize](neonize-integration.md) — pareamento e envio WhatsApp.
@@ -15,16 +16,12 @@ Sistema web acessado via `<ip_local:8088>/` que permite cadastro de Usuários pe
 - [Módulo `accounts`](modules/accounts.md) — comportamento implementado e escopo desta versão.
 - [Módulo `courses`](modules/courses.md) — catálogo de Cursos e exclusão.
 - [Migrações do banco](database-migrations.md) — uso do Alembic e alvos Make.
-- [Testes](testing.md) — estratégia e testes existentes nesta etapa.
+- [Testes](testing.md) — estratégia dos testes unitários e medições de desempenho.
 - [Ambiente de desenvolvimento](development-environment.md) — Compose e comandos atuais.
-- [Requisitos funcionais](requisitos/RF.md) — comportamentos verificáveis do sistema.
-- [Requisitos não funcionais](requisitos/RNF.md) — qualidades e restrições de qualidade.
-- [Restrições de projeto](requisitos/RP.md) — restrições que orientam a solução.
-- [Rastreabilidade](requisitos/rastreabilidade.md) — mapa requisito → ticket → teste.
 - [Decisões e pendências](decisions.md) — decisões de escopo e implementações mantidas.
-- [ADRs](adr/) — decisões de arquitetura, autenticação, processamento e armazenamento que permanecem relevantes.
+- [ADRs](adr/) — decisões de arquitetura, autenticação, processamento e armazenamento que permanecem relevantes; consulte [índice de decisões](decisions.md).
 - [Plano de controles de sessão e autenticação](../.scratch/auth-session-controls/spec.md) — política acordada e critérios de aceite para as proteções futuras.
 
 ## Escopo
 
-O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para as implementações mantidas e os limites definidos para esta versão. Os requisitos funcionais, não funcionais e as restrições de projeto ficam em `docs/requisitos/`; as notas antigas em `uncommitted_docs/RF.md` e `uncommitted_docs/RNF.md` são históricas e não são fonte de verdade.
+O backend responde em `/api/v1/health`, apresenta Swagger UI em `/api/docs` e publica OpenAPI em `/api/openapi`. Login, gerenciamento de contas/perfil, cursos, boletins e WhatsApp são expostos sob `/api/v1`. Consulte [decisions.md](decisions.md) para decisões e limites desta versão. Os requisitos formais e sua rastreabilidade são mantidos pelo autor em `uncommitted_docs/`; eles não são gerados nem atualizados por esta documentação técnica versionada.

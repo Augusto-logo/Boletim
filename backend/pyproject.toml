@@ -64,4 +64,4 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-markers = ["integration: requires the isolated Docker Compose integration stack"]
+markers = ["requires_lote_pdf: test requires the local sensitive lote.pdf fixture"]
