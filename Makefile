@@ -1,10 +1,11 @@
 COMPOSE = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help generate_env install up health backend-logs test check db-upgrade db-current down
+.PHONY: help generate_env install setup up health backend-logs test check db-upgrade db-current down
 
 help:
 	@printf '%s\n' \
 	  'install       Constrói imagens dos serviços' \
+	  'setup         Inicia serviços, aplica migrações e cria o superusuário inicial' \
 	  'generate_env  Cria .env local a partir de .env.example' \
 	  'up            Inicia serviços e aguarda healthchecks' \
 	  'health        Verifica saúde do backend, Nginx e frontend' \
@@ -21,6 +22,10 @@ generate_env:
 
 install:
 	$(COMPOSE) build
+
+setup: install up
+	$(MAKE) db-upgrade
+	$(MAKE) -C backend create_super_user
 
 up:
 	$(COMPOSE) up -d --wait

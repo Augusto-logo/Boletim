@@ -45,13 +45,13 @@ Aplicação para apoiar a entrega de boletins escolares, com contas, cursos, pro
 
    Executa `docker compose build`: constrói a imagem do backend (Python 3.12 com dependências via `uv`), a do frontend (Node com `pnpm`) e baixa as imagens de PostgreSQL e Nginx. Na primeira execução pode demorar alguns minutos.
 
-5. Inicie os serviços e aguarde os healthchecks:
+5. Faça a configuração inicial do ambiente:
 
    ```sh
-   make up
+   make setup
    ```
 
-   Executa `docker compose up -d --wait`: sobe os containers em segundo plano e só retorna quando todos passarem nos healthchecks.
+   O comando inicia os serviços e aguarda os healthchecks, aplica as migrações pendentes do banco e cria o superusuário inicial (`admin` / `admin`). Troque a senha inicial após o primeiro acesso.
 
 6. Verifique a saúde do ambiente:
 
@@ -60,6 +60,8 @@ Aplicação para apoiar a entrega de boletins escolares, com contas, cursos, pro
    ```
 
    Lista o estado dos containers e valida, de dentro deles, o endpoint `/api/v1/health` do backend e o roteamento do Nginx para a API e para o frontend.
+
+Depois que `make setup` tiver sido executado com sucesso uma vez, inicie o ambiente nas próximas vezes com `make up`. Esse comando apenas sobe os serviços e aguarda os healthchecks; não reaplica migrações nem tenta criar novamente o superusuário.
 
 Para parar os containers preservando os volumes, use `make down`. Para testes e verificações de qualidade, use `make test` e `make check`; `pre-commit install` habilita as mesmas verificações a cada commit (veja [Ambiente de desenvolvimento](docs/development-environment.md)).
 
