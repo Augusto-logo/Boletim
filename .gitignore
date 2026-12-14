@@ -63,5 +63,7 @@ Thumbs.db
 *.swo
 
 # conteúdo sensível
+/lote.pdf
 /docs/*.pdf
 .scratch/*
+uncommitted_docs/

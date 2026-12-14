@@ -5,6 +5,7 @@ export type ReportCardBatch = {
   academic_year: number
   academic_term: number
   report_count: number
+  password?: string | null
 }
 
 export type BatchUploadResult = ReportCardBatch

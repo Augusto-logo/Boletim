@@ -25,8 +25,14 @@ make generate_env
 # Configure JWT_SECRET_KEY no .env antes de iniciar o backend.
 make install
 make up
+make -C backend db-upgrade
+make -C backend create_super_user
 make health
 ```
+
+O comando `create_super_user` provisiona a conta `admin` com a senha inicial
+`admin` apenas se o schema já tiver sido migrado. Altere essa senha após o
+primeiro acesso e não use essas credenciais padrão fora de desenvolvimento.
 
 `make generate_env` copia `.env.example` para `.env` e não sobrescreve um `.env` existente.
 Gere uma chave JWT aleatória, por exemplo com `openssl rand -hex 32`, e coloque o resultado em `JWT_SECRET_KEY` no `.env`.
@@ -62,6 +68,8 @@ Para publicar Nginx em um IP específico, defina `APP_WEB_SERVER` no `.env` (por
 | `make install` | Constrói as imagens. |
 | `make up` | Inicia serviços e aguarda os healthchecks. |
 | `make health` | Verifica backend e roteamento pelo Nginx. |
+| `make -C backend db-upgrade` | Aplica as migrações do banco necessárias ao sistema. |
+| `make -C backend create_super_user` | Cria a conta inicial `admin` / `admin`; não sobrescreve conta existente. |
 | `make test` | Executa testes backend e frontend. |
 | `make check` | Executa verificações backend e frontend. |
 | `make down` | Para containers e preserva volumes. |

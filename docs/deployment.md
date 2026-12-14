@@ -10,4 +10,10 @@ O Compose de desenvolvimento executa PostgreSQL, backend FastAPI, frontend React
 
 Para iniciar o ambiente, configurar o `.env` e usar os comandos descritos em [development-environment.md](development-environment.md). Migrações e criação da conta Superusuária são operações manuais descritas em [database-migrations.md](database-migrations.md).
 
-O ambiente de desenvolvimento usa HTTP.
+O ambiente de desenvolvimento usa HTTP. O backend não é publicado diretamente no host; o tráfego de API e interface passa pelo Nginx.
+
+## Upload de PDFs
+
+O Nginx aceita até 25 MB por requisição (`NGINX_CLIENT_MAX_BODY_SIZE=25m`) para acomodar o overhead multipart de um PDF de até 20 MB. O limite de 20 MB é validado para o arquivo pelo backend; os limites de 20 arquivos e 200 MB são aplicados à seleção no frontend. Cada PDF usa uma requisição independente e o cliente mantém no máximo três uploads simultâneos.
+
+O processamento de cada lote é síncrono. O valor padrão atual de `NGINX_PROXY_READ_TIMEOUT` é `60s` no Compose; pode ser sobrescrito pelo ambiente. A duração representativa e eventual ajuste dependem do harness de desempenho, portanto o valor deve ser reavaliado quando houver medições completas.

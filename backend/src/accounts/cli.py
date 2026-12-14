@@ -10,7 +10,7 @@ from accounts.models import User
 from accounts.security import hash_password
 from core.database import get_database_url
 
-DEMO_USER_PASSWORD = "Teste123!"
+DEMO_USER_PASSWORD = "teste12345"
 
 
 async def create_super_user() -> None:
@@ -79,12 +79,15 @@ async def seed_users() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["create-super-user", "seed-users"])
+    parser.add_argument(
+        "command",
+        choices=["create-super-user", "seed-users"],
+    )
     args = parser.parse_args()
-    if args.command == "create-super-user":
-        asyncio.run(create_super_user())
-    else:
+    if args.command == "seed-users":
         asyncio.run(seed_users())
+    else:
+        asyncio.run(create_super_user())
 
 
 if __name__ == "__main__":

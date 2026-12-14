@@ -32,6 +32,15 @@ class ProcessedBatch:
 
 
 @dataclass(frozen=True)
+class ReportCardPdf:
+    """Private PDF bytes and the display metadata needed by the sender."""
+
+    content: bytes
+    filename: str
+    display_name: str
+
+
+@dataclass(frozen=True)
 class ReportCardListItemData:
     """Report-card listing data assembled from batch and individual records."""
 
@@ -79,6 +88,7 @@ class ReportCardBatchListItemData:
     academic_year: int
     academic_term: int
     report_count: int
+    password: str
 
 
 @dataclass(frozen=True)
@@ -152,6 +162,7 @@ class ReportCardBatchListItem(BaseModel):
     academic_year: int
     academic_term: int
     report_count: int
+    password: str
 
 
 class ReportCardBatchDeletionResponse(BaseModel):

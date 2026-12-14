@@ -1,1 +1,1 @@
-"""Neonize WhatsApp client integration."""
+"""Neonize WhatsApp client adapter."""

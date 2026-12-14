@@ -1,3 +1,4 @@
+import type { AxiosProgressEvent } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@api/client'
@@ -47,8 +48,34 @@ describe('report-card services', () => {
     expect(post).toHaveBeenCalledWith(
       '/report-cards/batches',
       expect.any(FormData),
-      { headers: { 'Content-Type': 'multipart/form-data' } },
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: expect.any(Function),
+      },
     )
+  })
+
+  it('reports the upload progress percentage', async () => {
+    const result = {
+      batch_id: 4,
+      course: 'Agrimensura',
+      class_name: '1A',
+      academic_year: 2025,
+      academic_term: 1,
+      report_count: 10,
+    }
+    vi.spyOn(api, 'post').mockImplementation((_url, _body, config) => {
+      config?.onUploadProgress?.({
+        loaded: 50,
+        total: 100,
+      } as AxiosProgressEvent)
+      return Promise.resolve({ data: result })
+    })
+    const progress = vi.fn()
+    const file = new File(['%PDF-1.7'], 'lote.pdf', { type: 'application/pdf' })
+
+    await expect(uploadReportCardBatch(file, progress)).resolves.toEqual(result)
+    expect(progress).toHaveBeenCalledWith(50)
   })
 
   it('uses the course CRUD endpoints', async () => {

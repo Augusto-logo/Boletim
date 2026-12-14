@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthContext'
 import { AppShell } from '@components/AppShell'
+import { AuditPage } from '@pages/audit/AuditPage'
 import { SuperUserDashboardPage } from '@pages/dashboard/SuperUserDashboardPage'
 import { UserDashboardPage } from '@pages/dashboard/UserDashboardPage'
 import { LoginPage } from '@pages/login/LoginPage'
@@ -43,7 +44,7 @@ export default function App() {
         }
       />
       <Route element={user ? <AppShell /> : <Navigate to="/login" replace />}>
-        <Route path="/painel" element={<RoleDashboard />} />
+        <Route path="/painel" element={<AccountDashboard />} />
         <Route
           path="/enviar-boletins"
           element={
@@ -90,13 +91,25 @@ export default function App() {
             )
           }
         />
+        <Route
+          path="/auditoria"
+          element={
+            user?.is_super_user && !user.must_change_password ? (
+              <AuditPage />
+            ) : user?.must_change_password ? (
+              <Navigate to="/definir-senha" replace />
+            ) : (
+              <Navigate to="/painel" replace />
+            )
+          }
+        />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
   )
 }
 
-function RoleDashboard() {
+function AccountDashboard() {
   const { user } = useAuth()
   return user?.is_super_user ? (
     <SuperUserDashboardPage />

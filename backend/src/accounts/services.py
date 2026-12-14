@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Any
@@ -39,6 +40,9 @@ from accounts.security import (
     hash_refresh_token,
     verify_password,
 )
+from audit.config import AuditAction, AuditTargetType
+from audit.schemas import AuditActor
+from audit.services import record_event
 
 
 class UsernameAlreadyExists(Exception):
@@ -177,7 +181,9 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
-async def create_user(session: AsyncSession, data: UserCreate) -> User:
+async def create_user(
+    session: AsyncSession, data: UserCreate, actor: AuditActor
+) -> User:
     user = User(
         name=data.name,
         username=data.username.strip(),
@@ -185,6 +191,16 @@ async def create_user(session: AsyncSession, data: UserCreate) -> User:
     )
     try:
         session.add(user)
+        await session.flush()
+        await record_event(
+            session,
+            actor=actor,
+            action=AuditAction.ACCOUNT_CREATE,
+            target_type=AuditTargetType.USER,
+            target_id=user.id,
+            target_label=user.username,
+            metadata={"username": user.username},
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -210,7 +226,18 @@ async def get_user(session: AsyncSession, user_id: int) -> User:
     return user
 
 
-async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> User:
+def account_update_action(changed_fields: Collection[str]) -> AuditAction:
+    """Choose the audit action based on whether the password was replaced."""
+    return (
+        AuditAction.ACCOUNT_PASSWORD_RESET
+        if "password" in changed_fields
+        else AuditAction.ACCOUNT_UPDATE
+    )
+
+
+async def update_user(
+    session: AsyncSession, user: User, data: UserUpdate, actor: AuditActor
+) -> User:
     changes = data.model_dump(exclude_unset=True)
     if user.is_super_user and not set(changes).issubset({"name", "password"}):
         raise SuperUserImmutable
@@ -233,6 +260,15 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
                 .values(revoked_at=datetime.now(UTC))
             )
             await clear_login_throttles_for_username(session, user.username)
+        await record_event(
+            session,
+            actor=actor,
+            action=account_update_action(changes),
+            target_type=AuditTargetType.USER,
+            target_id=user.id,
+            target_label=user.username,
+            metadata={"fields": sorted(changes)},
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -241,20 +277,36 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
     return user
 
 
-async def deactivate_user(session: AsyncSession, user: User, actor: User) -> User:
-    if user.is_super_user or user.id == actor.id:
+async def deactivate_user(session: AsyncSession, user: User, actor: AuditActor) -> User:
+    if user.is_super_user or user.id == actor.user_id:
         raise UserDeletionForbidden
     user.is_deleted = True
+    await record_event(
+        session,
+        actor=actor,
+        action=AuditAction.ACCOUNT_DEACTIVATE,
+        target_type=AuditTargetType.USER,
+        target_id=user.id,
+        target_label=user.username,
+    )
     await session.commit()
     await session.refresh(user)
     return user
 
 
 async def permanently_delete_user(
-    session: AsyncSession, user: User, actor: User
+    session: AsyncSession, user: User, actor: AuditActor
 ) -> None:
-    if user.is_super_user or user.id == actor.id:
+    if user.is_super_user or user.id == actor.user_id:
         raise UserDeletionForbidden
+    await record_event(
+        session,
+        actor=actor,
+        action=AuditAction.ACCOUNT_DELETE,
+        target_type=AuditTargetType.USER,
+        target_id=user.id,
+        target_label=user.username,
+    )
     await session.delete(user)
     await session.commit()
 
@@ -306,8 +358,16 @@ async def change_password(
     return user
 
 
-async def reactivate_user(session: AsyncSession, user: User) -> User:
+async def reactivate_user(session: AsyncSession, user: User, actor: AuditActor) -> User:
     user.is_deleted = False
+    await record_event(
+        session,
+        actor=actor,
+        action=AuditAction.ACCOUNT_REACTIVATE,
+        target_type=AuditTargetType.USER,
+        target_id=user.id,
+        target_label=user.username,
+    )
     await session.commit()
     await session.refresh(user)
     return user

@@ -8,20 +8,25 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
 from accounts.models import User
 from accounts.security import hash_password
 from api.v1.application import create_application
+from audit.models import AuditEvent
 from core.database import get_session
 from courses.models import Course
 from report_cards.models import ReportCard, ReportCardBatch
 from whatsapp.services import (
+    WHATSAPP_CAPTION_MAX_LENGTH,
     PairingConflict,
+    WhatsAppCaptionTooLong,
     WhatsAppConnectionState,
     WhatsAppNotConnected,
     WhatsAppService,
+    report_card_caption,
 )
 
 pytestmark = pytest.mark.anyio
@@ -40,7 +45,7 @@ class FakeWhatsAppClient:
         self.is_connected = False
         self.is_logged_in = False
         self.messages: list[tuple[str, str]] = []
-        self.documents: list[tuple[str, bytes, str]] = []
+        self.documents: list[tuple[str, bytes, str, str | None]] = []
         self.pairing_requests: list[str] = []
         self.start_calls = 0
         self.logout_calls = 0
@@ -72,9 +77,15 @@ class FakeWhatsAppClient:
         """Armazena mensagens enviadas para permitir asserções."""
         self.messages.append((phone, message))
 
-    async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
+    async def send_document(
+        self,
+        phone: str,
+        pdf_bytes: bytes,
+        filename: str,
+        caption: str | None = None,
+    ) -> None:
         """Armazena documentos para testar envio sem chamar WhatsApp real."""
-        self.documents.append((phone, pdf_bytes, filename))
+        self.documents.append((phone, pdf_bytes, filename, caption))
 
     @property
     def account_exists(self) -> bool:
@@ -119,6 +130,31 @@ async def test_service_pairing_conflict_and_ping_persist_state(tmp_path: Path) -
 
     await service.send_ping()
     assert client.messages == [("14155552671", "ping")]
+
+
+def test_report_card_caption_preserves_accents_spaces_and_duplicate_suffix() -> None:
+    caption = report_card_caption("José da Silva (1)")
+    assert caption == (
+        "Olá! 👋 Segue o boletim escolar do aluno *José da Silva (1)*. "
+        "📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒"
+    )
+    assert len(caption.encode("utf-16-le")) // 2 <= WHATSAPP_CAPTION_MAX_LENGTH
+
+
+def test_report_card_caption_validates_limit_without_truncating_name() -> None:
+    fixed_text = report_card_caption("")
+    exact_name_length = 1024 - len(fixed_text.encode("utf-16-le")) // 2
+    accepted_name = "x" * exact_name_length
+    assert len(report_card_caption(accepted_name).encode("utf-16-le")) // 2 == 1024
+
+    with pytest.raises(WhatsAppCaptionTooLong):
+        report_card_caption(f"{accepted_name}x")
+
+    emoji_name = "😀" * ((1024 - 115) // 2)
+    emoji_caption = report_card_caption(emoji_name)
+    assert len(emoji_caption.encode("utf-16-le")) // 2 <= 1024
+    with pytest.raises(WhatsAppCaptionTooLong):
+        report_card_caption(emoji_name + "😀😀")
 
 
 async def test_failed_and_expired_pairing_can_be_retried(tmp_path: Path) -> None:
@@ -287,9 +323,15 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         denied_delete = await client.delete(
             "/api/v1/whatsapp/registration", headers=user_headers
         )
+        denied_status = await client.get(
+            "/api/v1/whatsapp/status", headers=user_headers
+        )
+        denied_ping = await client.post("/api/v1/whatsapp/ping", headers=user_headers)
         assert unauthorized.status_code == 401
         assert denied.status_code == 403
         assert denied_delete.status_code == 403
+        assert denied_status.status_code == 403
+        assert denied_ping.status_code == 403
 
         invalid_phone = await client.post(
             "/api/v1/whatsapp/pairing",
@@ -360,8 +402,19 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
             headers=user_headers,
         )
         assert user_send.status_code == 200
+        assert fake_client.documents[-1][3] is not None
+        assert "SJE20261" not in fake_client.documents[-1][3]
         assert fake_client.documents[-1:] == [
-            ("5511999999999", b"%PDF-test", "Aluno.pdf")
+            (
+                "5511999999999",
+                b"%PDF-test",
+                "Aluno.pdf",
+                (
+                    "Olá! 👋 Segue o boletim escolar do aluno *Aluno*. "
+                    "📄 Para abrir o arquivo, consulte a senha com alguém da "
+                    "secretaria. 🔒"
+                ),
+            )
         ]
 
         user_cannot_manage_whatsapp = await client.post(
@@ -379,12 +432,23 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         sent_pdf = await client.post(
             "/api/v1/whatsapp/send-pdf",
             json={"report_card_id": 1, "phone": "5511999999999"},
-            headers=admin_headers,
+            headers=user_headers,
         )
         assert sent_pdf.status_code == 200
         assert sent_pdf.json() == {"status": "sent"}
+        assert fake_client.documents[-1][3] is not None
+        assert "SJE20261" not in fake_client.documents[-1][3]
         assert fake_client.documents[-1:] == [
-            ("5511999999999", b"%PDF-test", "Aluno.pdf")
+            (
+                "5511999999999",
+                b"%PDF-test",
+                "Aluno.pdf",
+                (
+                    "Olá! 👋 Segue o boletim escolar do aluno *Aluno*. "
+                    "📄 Para abrir o arquivo, consulte a senha com alguém da "
+                    "secretaria. 🔒"
+                ),
+            )
         ]
 
         missing_pdf = await client.post(
@@ -393,6 +457,71 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
             headers=admin_headers,
         )
         assert missing_pdf.status_code == 404
+
+        async def fail_document_send(
+            _phone: str,
+            _pdf_bytes: bytes,
+            _filename: str,
+            _caption: str | None = None,
+        ) -> None:
+            raise RuntimeError("provider timeout")
+
+        original_send_document = fake_client.send_document
+        with monkeypatch.context() as patcher:
+            patcher.setattr(fake_client, "send_document", fail_document_send)
+            uncertain_send = await client.post(
+                "/api/v1/whatsapp/send-pdf",
+                json={"report_card_id": 1, "phone": "5511999999999"},
+                headers=admin_headers,
+            )
+        assert fake_client.send_document == original_send_document
+        assert uncertain_send.status_code == 502
+        assert uncertain_send.json()["title"] == "Falha em serviço externo"
+
+        async def fail_audit_recording(*_args: Any, **_kwargs: Any) -> None:
+            raise RuntimeError("audit store unavailable")
+
+        with monkeypatch.context() as patcher:
+            patcher.setattr("audit.services.record_event", fail_audit_recording)
+            accepted_with_audit_failure = await client.post(
+                "/api/v1/whatsapp/send-pdf",
+                json={"report_card_id": 1, "phone": "5511999999999"},
+                headers=admin_headers,
+            )
+        assert accepted_with_audit_failure.status_code == 200
+        assert fake_client.documents[-1:] == [
+            (
+                "5511999999999",
+                b"%PDF-test",
+                "Aluno.pdf",
+                (
+                    "Olá! 👋 Segue o boletim escolar do aluno *Aluno*. "
+                    "📄 Para abrir o arquivo, consulte a senha com alguém da "
+                    "secretaria. 🔒"
+                ),
+            )
+        ]
+
+        overlong_display_name = "Aluno " + "x" * 1018
+        async with session_factory() as session:
+            report = await session.get(ReportCard, 1)
+            assert report is not None
+            report.display_name = overlong_display_name
+            await session.commit()
+        before_long_name_send = len(fake_client.documents)
+        long_name_send = await client.post(
+            "/api/v1/whatsapp/send-pdf",
+            json={"report_card_id": 1, "phone": "5511999999999"},
+            headers=admin_headers,
+        )
+        assert long_name_send.status_code == 422
+        assert long_name_send.json()["errors"] == [
+            {
+                "field": "report_card_id",
+                "message": "O nome do aluno é longo demais para a legenda do WhatsApp.",
+            }
+        ]
+        assert len(fake_client.documents) == before_long_name_send
 
         removed = await client.delete(
             "/api/v1/whatsapp/registration", headers=admin_headers
@@ -408,5 +537,38 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
             "status": "not_configured",
             "phone_number": None,
         }
+
+        async with session_factory() as session:
+            events = list(await session.scalars(select(AuditEvent).order_by("id")))
+        actions = [event.action for event in events]
+        assert actions.count("whatsapp.pairing") == 2
+        assert actions.count("whatsapp.test") == 2
+        assert actions.count("whatsapp.remove") == 1
+        assert actions.count("report_card.send") == 4
+        send_events = [event for event in events if event.action == "report_card.send"]
+        assert [event.result for event in send_events] == [
+            "success",
+            "success",
+            "failure",
+            "uncertain",
+        ]
+        assert all(
+            event.event_metadata["phone"] == "5511*****9999" for event in send_events
+        )
+        assert [event.target_label for event in send_events] == [
+            "Aluno",
+            "Aluno",
+            "Boletim 99",
+            "Aluno",
+        ]
+        assert send_events[0].actor_username == "servidor"
+        assert all(
+            event.actor_username == "admin"
+            for event in events
+            if event.action != "report_card.send"
+        )
+        assert "5511999999999" not in json.dumps(
+            [event.event_metadata for event in events]
+        )
 
     await engine.dispose()

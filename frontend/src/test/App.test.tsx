@@ -17,6 +17,21 @@ vi.mock('@api/whatsapp', () => ({
   }),
 }))
 
+vi.mock('@pages/audit/services', () => ({
+  getAuditEvents: vi.fn().mockResolvedValue({
+    items: [],
+    page: 1,
+    page_size: 25,
+    total: 0,
+    pages: 0,
+  }),
+  getAuditOptions: vi.fn().mockResolvedValue({
+    actions: [],
+    results: [],
+    target_types: [],
+  }),
+}))
+
 const temporarySuperUser: User = {
   id: 5,
   username: 'admin',
@@ -102,6 +117,22 @@ describe('App access routes', () => {
       'href',
       '/boletins',
     )
+    expect(screen.getByRole('link', { name: 'Auditoria' })).toHaveAttribute(
+      'href',
+      '/auditoria',
+    )
+  })
+
+  it('opens the audit page for the Superusuário', async () => {
+    renderApp('/auditoria', superUser)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Auditoria' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Auditoria' })).toHaveAttribute(
+      'href',
+      '/auditoria',
+    )
   })
 
   it('shows only the sending card to a Usuário', () => {
@@ -115,6 +146,7 @@ describe('App access routes', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Usuários' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Boletins' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Auditoria' })).toBeNull()
   })
 
   it('redirects a Usuário away from Superusuário-only routes', () => {
@@ -123,5 +155,16 @@ describe('App access routes', () => {
     expect(
       screen.getByRole('heading', { name: 'Olá, Usuário Exemplo' }),
     ).toBeInTheDocument()
+  })
+
+  it('redirects a Usuário away from the audit route', () => {
+    renderApp('/auditoria', user)
+
+    expect(
+      screen.getByRole('heading', { name: 'Olá, Usuário Exemplo' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Auditoria' }),
+    ).not.toBeInTheDocument()
   })
 })

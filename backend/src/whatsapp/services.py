@@ -11,9 +11,11 @@ from typing import Protocol
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.phone_numbers import normalize_brazilian_phone
+from report_cards.schemas import ReportCardPdf
 from report_cards.services import get_report_card_pdf
 
 WHATSAPP_SESSION_DIR = Path("/data/whatsapp")
+WHATSAPP_CAPTION_MAX_LENGTH = 1024
 
 
 class WhatsAppClient(Protocol):
@@ -41,7 +43,9 @@ class WhatsAppClient(Protocol):
     async def send_message(self, phone: str, message: str) -> None:
         """Envia uma mensagem de texto."""
 
-    async def send_document(self, phone: str, pdf_bytes: bytes, filename: str) -> None:
+    async def send_document(
+        self, phone: str, pdf_bytes: bytes, filename: str, caption: str | None = None
+    ) -> None:
         """Envia um documento PDF."""
 
     async def logout(self) -> None:
@@ -73,6 +77,29 @@ class WhatsAppNotConnected(Exception):
 
 class WhatsAppUnlinkFailed(Exception):
     """Indica que não foi possível remover a conta institucional."""
+
+
+class WhatsAppSendUncertain(Exception):
+    """Indica que o cliente não confirmou o envio do documento."""
+
+    def __init__(self, display_name: str | None = None) -> None:
+        self.display_name = display_name
+        super().__init__("WhatsApp did not confirm the document send")
+
+
+class WhatsAppCaptionTooLong(ValueError):
+    """The generated document caption exceeds the provider limit."""
+
+
+def report_card_caption(display_name: str) -> str:
+    """Build the standard caption within the provider's Unicode character limit."""
+    caption = (
+        f"Olá! 👋 Segue o boletim escolar do aluno *{display_name}*. "
+        "📄 Para abrir o arquivo, consulte a senha com alguém da secretaria. 🔒"
+    )
+    if len(caption.encode("utf-16-le")) // 2 > WHATSAPP_CAPTION_MAX_LENGTH:
+        raise WhatsAppCaptionTooLong
+    return caption
 
 
 class WhatsAppService:
@@ -263,7 +290,7 @@ class WhatsAppService:
 
     async def send_pdf(
         self, session: AsyncSession, report_card_id: int, phone: str
-    ) -> None:
+    ) -> ReportCardPdf:
         """Resolve a private PDF and sends it once to one validated destination."""
         if (
             not self._client.is_connected
@@ -271,8 +298,15 @@ class WhatsAppService:
         ):
             raise WhatsAppNotConnected
         normalized_phone = normalize_brazilian_phone(phone)
-        pdf_bytes, filename = await get_report_card_pdf(session, report_card_id)
-        await self._client.send_document(normalized_phone[1:], pdf_bytes, filename)
+        pdf = await get_report_card_pdf(session, report_card_id)
+        caption = report_card_caption(pdf.display_name)
+        try:
+            await self._client.send_document(
+                normalized_phone[1:], pdf.content, pdf.filename, caption
+            )
+        except Exception as error:
+            raise WhatsAppSendUncertain(pdf.display_name) from error
+        return pdf
 
     async def close(self) -> None:
         """Encerra a conexão Neonize durante o shutdown da aplicação."""

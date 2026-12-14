@@ -49,8 +49,9 @@ O cliente Axios compartilhado usa URL-base relativa e integra autenticação JWT
 
 ## Navegação por tipo de conta
 
-- O menu lateral exibe “Boletins” e “Usuários” somente para o Superusuário; “Enviar boletins”, “Meu perfil” e “Sair” ficam disponíveis para todos.
-- Rotas `/boletins` e `/usuarios` redirecionam o Usuário para o painel; o backend também recusa essas operações com `403`.
+- O menu lateral exibe “Boletins”, “Usuários” e “Auditoria” somente para o Superusuário; “Enviar boletins”, “Meu perfil” e “Sair” ficam disponíveis para todos.
+- Rotas `/boletins`, `/usuarios` e `/auditoria` redirecionam o Usuário para o painel; as APIs administrativas correspondentes também recusam acesso com `403`.
+- A página `/auditoria` lista eventos de gestão e envio em ordem decrescente, com filtros, paginação e detalhes expansíveis de metadados sanitizados. A consulta não oferece operações de escrita.
 - O painel do Superusuário tem três cartões (gerenciar boletins, gerenciar Usuários com contagem e formulário de envio); o painel do Usuário tem apenas o cartão do formulário.
 
 ## Acessibilidade e estados de interface

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileUp, Search, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, FileUp, Search, Trash2 } from 'lucide-react'
 
 import type { ReportCardBatch } from './types'
 
@@ -8,6 +8,7 @@ type ReportCardBatchesTableProps = {
   loading: boolean
   loadFailed: boolean
   onDeleteBatch: (batch: ReportCardBatch) => void
+  onViewBatch: (batch: ReportCardBatch) => void
 }
 
 export function ReportCardBatchesTable({
@@ -15,8 +16,12 @@ export function ReportCardBatchesTable({
   loading,
   loadFailed,
   onDeleteBatch,
+  onViewBatch,
 }: ReportCardBatchesTableProps) {
   const [search, setSearch] = useState('')
+  const [visiblePasswords, setVisiblePasswords] = useState<Set<number>>(
+    () => new Set(),
+  )
   const query = search.trim().toLocaleLowerCase('pt-BR')
   const visibleBatches = batches.filter((batch) =>
     [
@@ -73,10 +78,19 @@ export function ReportCardBatchesTable({
                 <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px] last:pr-[22px]">
                   ALUNOS
                 </th>
+                <th className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px]">
+                  SENHA
+                </th>
                 <th
                   className="bg-boletim-background text-boletim-muted h-10 px-4 text-[9px] font-bold tracking-[0.7px]"
-                  aria-label="Ações"
+                  aria-label="Mostrar ou ocultar senha"
                 />
+                <th
+                  colSpan={2}
+                  className="bg-boletim-background text-boletim-muted h-10 px-4 text-center text-[9px] font-bold tracking-[0.7px] last:pr-[22px]"
+                >
+                  AÇÕES
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -102,6 +116,50 @@ export function ReportCardBatchesTable({
                     </span>
                   </td>
                   <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-4 text-[11px]">
+                    <span className="font-mono">
+                      {batch.password
+                        ? visiblePasswords.has(batch.batch_id)
+                          ? batch.password
+                          : '••••••••'
+                        : 'Indisponível'}
+                    </span>
+                  </td>
+                  <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-2 text-left text-[11px]">
+                    {batch.password && (
+                      <button
+                        type="button"
+                        className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent p-[7px]"
+                        aria-label={`${visiblePasswords.has(batch.batch_id) ? 'Ocultar' : 'Mostrar'} senha do lote de ${batch.course}, turma ${batch.class_name}`}
+                        aria-pressed={visiblePasswords.has(batch.batch_id)}
+                        onClick={() =>
+                          setVisiblePasswords((current) => {
+                            const next = new Set(current)
+                            if (next.has(batch.batch_id))
+                              next.delete(batch.batch_id)
+                            else next.add(batch.batch_id)
+                            return next
+                          })
+                        }
+                      >
+                        {visiblePasswords.has(batch.batch_id) ? (
+                          <EyeOff size={16} />
+                        ) : (
+                          <Eye size={16} />
+                        )}
+                      </button>
+                    )}
+                  </td>
+                  <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-2 text-center text-[11px]">
+                    <button
+                      type="button"
+                      className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-navy cursor-pointer rounded-sm border-0 bg-transparent px-2 py-[7px]"
+                      aria-label={`Detalhes do lote de ${batch.course}, turma ${batch.class_name}`}
+                      onClick={() => onViewBatch(batch)}
+                    >
+                      Detalhes
+                    </button>
+                  </td>
+                  <td className="border-boletim-border text-boletim-muted h-[59px] border-t px-2 text-center text-[11px] last:pr-[22px]">
                     <button
                       type="button"
                       className="text-boletim-muted hover:bg-boletim-background hover:text-boletim-error cursor-pointer rounded-sm border-0 bg-transparent p-[7px]"

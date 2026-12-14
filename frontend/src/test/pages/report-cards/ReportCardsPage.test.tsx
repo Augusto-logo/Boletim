@@ -25,6 +25,7 @@ const batches: ReportCardBatch[] = [
     academic_year: 2025,
     academic_term: 1,
     report_count: 41,
+    password: 'sje20251',
   },
   {
     batch_id: 2,
@@ -33,6 +34,7 @@ const batches: ReportCardBatch[] = [
     academic_year: 2024,
     academic_term: 3,
     report_count: 32,
+    password: 'sje20243',
   },
 ]
 const courses: Course[] = [{ id: 1, name: 'Agrimensura' }]
@@ -96,6 +98,91 @@ describe('ReportCardsPage', () => {
     expect(screen.queryByText('Agrimensura')).not.toBeInTheDocument()
   })
 
+  it('reveals and hides a batch password and opens details without exposing it in deletion', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Agrimensura')).toBeInTheDocument()
+    expect(screen.getAllByText('••••••••')).toHaveLength(2)
+    expect(screen.queryByText('sje20251')).not.toBeInTheDocument()
+
+    const reveal = screen.getByRole('button', {
+      name: 'Mostrar senha do lote de Agrimensura, turma 1A',
+    })
+    expect(reveal).toHaveAttribute('aria-pressed', 'false')
+    await user.click(reveal)
+    expect(screen.getByText('sje20251')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Ocultar senha do lote de Agrimensura, turma 1A',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Detalhes do lote de Agrimensura, turma 1A',
+      }),
+    )
+    const details = await screen.findByRole('dialog', {
+      name: 'Detalhes do lote',
+    })
+    expect(details).toHaveTextContent('Agrimensura')
+    expect(details).toHaveTextContent('1A')
+    expect(details).toHaveTextContent('2025 / 1')
+    expect(details).toHaveTextContent('41')
+    await user.click(
+      within(details).getByRole('button', { name: 'Mostrar senha do lote' }),
+    )
+    expect(details).toHaveTextContent('sje20251')
+    await user.click(within(details).getByRole('button', { name: 'Fechar' }))
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Excluir lote de Agrimensura, turma 1A',
+      }),
+    )
+    const deletion = await screen.findByRole('dialog', {
+      name: 'Excluir lote de boletins?',
+    })
+    expect(deletion).not.toHaveTextContent('sje20251')
+  })
+
+  it('copies a batch password and confirms the copy', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    render(
+      <MemoryRouter>
+        <ReportCardsPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Agrimensura')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Detalhes do lote de Agrimensura, turma 1A',
+      }),
+    )
+    const details = await screen.findByRole('dialog', {
+      name: 'Detalhes do lote',
+    })
+    await user.click(
+      within(details).getByRole('button', { name: 'Copiar senha do lote' }),
+    )
+
+    expect(writeText).toHaveBeenCalledWith('sje20251')
+    expect(await within(details).findByRole('status')).toHaveTextContent(
+      'Senha copiada.',
+    )
+  })
+
   it('opens the batch upload dialog and refreshes the list after upload', async () => {
     const user = userEvent.setup()
     const uploadedBatch: ReportCardBatch = {
@@ -118,17 +205,26 @@ describe('ReportCardsPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Enviar lote' }))
+    await user.click(screen.getByRole('button', { name: 'Enviar lotes' }))
     const dialog = await screen.findByRole('dialog', {
-      name: 'Enviar lote de boletins',
+      name: 'Enviar lotes de boletins',
     })
     const file = new File(['%PDF-1.7'], 'lote.pdf', { type: 'application/pdf' })
-    await user.upload(within(dialog).getByLabelText('Arquivo PDF'), file)
+    await user.upload(
+      within(dialog).getByLabelText('Arquivos PDF para envio'),
+      file,
+    )
     await user.click(
-      within(dialog).getByRole('button', { name: 'Enviar lote' }),
+      within(dialog).getByRole('button', { name: 'Enviar 1 lote' }),
     )
 
-    await waitFor(() => expect(upload).toHaveBeenCalledWith(file))
+    await waitFor(() =>
+      expect(upload).toHaveBeenCalledWith(file, expect.any(Function)),
+    )
+    expect(
+      await within(dialog).findByText('Resumo do envio'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('Concluídos: 1')).toBeInTheDocument()
     expect(
       await screen.findByText('25', { selector: 'span' }),
     ).toBeInTheDocument()

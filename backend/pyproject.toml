@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.115,<1.0",
     "greenlet>=3.0,<4.0",
     "neonize>=0.10,<0.11",
+    "pdfplumber>=0.11,<1.0",
     "pwdlib[argon2]>=0.2,<1.0",
     "pyjwt>=2.10,<3.0",
     "pypdf>=5,<7",
@@ -23,6 +24,8 @@ dev = [
     "httpx>=0.28,<1.0",
     "mypy>=1.19,<2.0",
     "pytest>=8.3,<9.0",
+    "reportlab>=4.4,<5.0",
+    "types-reportlab>=5.0,<6.0",
     "ruff>=0.17.3,<0.18.0",
     "sqlalchemy>=2.0,<2.1",
 ]
@@ -39,6 +42,7 @@ known-first-party = [
     "admin",
     "accounts",
     "api",
+    "audit",
     "core",
     "courses",
     "integrations",
@@ -60,3 +64,4 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = ["requires_lote_pdf: test requires the local sensitive lote.pdf fixture"]

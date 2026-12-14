@@ -12,10 +12,18 @@ from report_cards.models import ReportCard, ReportCardBatch
 from report_cards.schemas import AcademicPeriod, IndividualReport, ProcessedBatch
 from report_cards.services import (
     DuplicateReportCardBatch,
+    derive_pdf_password,
     persist_processed_batch,
 )
 
 pytestmark = pytest.mark.anyio
+
+
+def _read_protected_pdf(path: Path, password: str) -> int:
+    reader = PdfReader(path)
+    assert reader.is_encrypted
+    assert reader.decrypt(password)
+    return len(reader.pages)
 
 
 @pytest.fixture
@@ -27,6 +35,17 @@ def _make_individual_pdf() -> bytes:
     writer = PdfWriter()
     writer.add_blank_page(width=612, height=792)
     writer.add_blank_page(width=612, height=792)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def _encrypt_for_storage(pdf_bytes: bytes) -> bytes:
+    reader = PdfReader(BytesIO(pdf_bytes))
+    writer = PdfWriter()
+    for page in reader.pages:
+        writer.add_page(page)
+    writer.encrypt("sje20251", algorithm="AES-128")
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
@@ -49,9 +68,11 @@ async def test_persists_batch_and_disambiguates_homonyms(
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
         reports=(
-            IndividualReport("Ana Silva", _make_individual_pdf()),
-            IndividualReport("Ana Silva", _make_individual_pdf()),
-            IndividualReport("João Souza", _make_individual_pdf()),
+            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+            IndividualReport(
+                "João Souza", _encrypt_for_storage(_make_individual_pdf())
+            ),
         ),
     )
 
@@ -76,7 +97,10 @@ async def test_persists_batch_and_disambiguates_homonyms(
     ]
     assert all((tmp_path / "storage" / card.storage_key).is_file() for card in cards)
     assert all(
-        len(PdfReader(tmp_path / "storage" / card.storage_key).pages) == 2
+        _read_protected_pdf(
+            tmp_path / "storage" / card.storage_key,
+            derive_pdf_password(2025, 1),
+        )
         for card in cards
     )
     assert not list((tmp_path / "storage" / ".staging").iterdir())
@@ -88,7 +112,9 @@ async def test_duplicate_academic_period_rolls_back_and_keeps_original_files(
     storage_dir = tmp_path / "storage"
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
-        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+        reports=(
+            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+        ),
     )
 
     async with session_factory() as session:
@@ -124,7 +150,9 @@ async def test_storage_failure_leaves_no_database_records_or_partial_files(
     storage_dir = tmp_path / "storage"
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
-        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+        reports=(
+            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+        ),
     )
 
     from report_cards import services
@@ -160,7 +188,9 @@ async def test_commit_failure_removes_moved_files_and_rolls_back_records(
     storage_dir = tmp_path / "storage"
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
-        reports=(IndividualReport("Ana Silva", _make_individual_pdf()),),
+        reports=(
+            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+        ),
     )
 
     async with session_factory() as session:

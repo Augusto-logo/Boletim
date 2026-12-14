@@ -2,7 +2,7 @@
 
 ## Estado
 
-O módulo implementa contas locais, autenticação Bearer, perfil e gerenciamento de Usuários pelo Superusuário. Existem apenas dois tipos de conta: **Superusuário** e **Usuário**. O envio de boletins é autorizado de forma plana, sem atribuições por Curso. Contas podem ser desativadas para suspensão reversível ou excluídas permanentemente.
+O módulo implementa contas locais, autenticação Bearer, perfil e gerenciamento de Usuários pelo Superusuário. Existem apenas dois tipos de conta: **Superusuário** e **Usuário**. O envio de boletins é autorizado de forma plana, sem atribuições por Curso. Contas podem ser desativadas para suspensão reversível ou excluídas permanentemente. As ações administrativas sobre contas são registradas na auditoria append-only.
 
 ## Objetivo
 
@@ -28,7 +28,7 @@ Gerenciar identidades locais e o tipo de conta. O módulo define quem pode entra
 
 ## Identidade e perfis
 
-- Autenticação local sem cadastro público; eventual integração institucional é futura.
+- Autenticação local sem cadastro público; LDAP/AD/SSO não fazem parte desta versão.
 - Username é obrigatório e único sem distinção entre maiúsculas e minúsculas entre as contas existentes. Desativar uma conta mantém o username reservado; excluí-la permanentemente libera-o para reutilização.
 - O modelo contém `id`, `name` opcional, `username`, hash de senha, indicador `is_super_user` e estado de exclusão lógica `is_deleted`. Não há telefone nem atribuições de Curso.
 - Perfil possui nome opcional; espaços externos são removidos e um nome vazio limpa o campo. Cada conta atualiza os próprios campos. O username do Superusuário permanece imutável.
@@ -48,12 +48,20 @@ Gerenciar identidades locais e o tipo de conta. O módulo define quem pode entra
 - O token de acesso expira após 15 minutos. A sessão também expira após 30 minutos sem chamada autenticada bem-sucedida a uma operação do produto, com limite absoluto de 24 horas. Digitação local, refresh automático e chamadas em segundo plano não contam como atividade.
 - O login limita cada par username normalizado e IP recebido pelo Nginx a 5 falhas em 15 minutos, seguidas de bloqueio fixo por 15 minutos; ao atingir o limite, a resposta informa a espera, e novas tentativas retornam HTTP 429 com o tempo restante sem prolongar o bloqueio. Um login bem-sucedido limpa a contagem. A redefinição de senha pelo Superusuário também descarta o bloqueio daquele username. Os parâmetros são configuráveis. Não há histórico persistente de autenticação.
 - A redefinição de senha feita pelo Superusuário revoga todas as sessões da conta afetada. Logout revoga a sessão atual; não há revogação administrativa manual geral ou por conta.
+- A criação, alteração, redefinição de senha, desativação, reativação e exclusão permanente de contas geram eventos de auditoria com o Superusuário como ator e a conta afetada como alvo. Tentativas rejeitadas por username duplicado ou por proteção do Superusuário/própria conta também são registradas como `failure`. Login, logout, falhas de autenticação e edição do próprio perfil não são auditados.
+- O evento de exclusão preserva `actor_user_id`, username e nome de exibição do ator, além de `target_id` e do username do alvo como snapshots; a remoção da conta não apaga esses eventos.
+- Os metadados registram apenas campos alterados e o motivo da falha; senha, hash e tokens nunca são gravados.
 
 ## CLI
 
 - `make -C backend create_super_user` cria o Superusuário.
 - `make -C backend seed_users` cria contas de demonstração (`usuario1` a `usuario10`).
 
+## Auditoria
+
+- O Superusuário consulta eventos em `GET /api/v1/audit-events` e pela tela `/auditoria`; filtros, paginação e opções de vocabulário são exclusivos do Superusuário.
+- Ator e alvo são snapshots, portanto eventos de contas excluídas continuam legíveis. A interface mostra rótulos humanos e metadados sanitizados, sem controles de escrita.
+
 ## Fora do escopo inicial
 
-Cadastro público, contas de Responsáveis, SSO/LDAP/AD, recuperação web de credenciais, auditoria persistente, dados de perfil adicionais, filtros, paginação e política definitiva de retenção não fazem parte desta versão.
+Cadastro público, contas de Responsáveis, SSO/LDAP/AD, recuperação web de credenciais, dados de perfil adicionais e política definitiva de retenção não fazem parte desta versão.

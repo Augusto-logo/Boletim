@@ -1,3 +1,5 @@
+import type { AxiosProgressEvent } from 'axios'
+
 import { api } from '@api/client'
 import type {
   BatchDeletionResult,
@@ -14,13 +16,22 @@ export async function getReportCardBatches(): Promise<ReportCardBatch[]> {
 
 export async function uploadReportCardBatch(
   file: File,
+  onProgress?: (percent: number) => void,
 ): Promise<BatchUploadResult> {
   const formData = new FormData()
   formData.append('file', file)
   const { data } = await api.post<BatchUploadResult>(
     '/report-cards/batches',
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (event: AxiosProgressEvent) => {
+        if (!onProgress) return
+        const total = event.total ?? file.size
+        const percent = total > 0 ? Math.round((event.loaded / total) * 100) : 0
+        onProgress(Math.min(100, Math.max(0, percent)))
+      },
+    },
   )
   return data
 }

@@ -2,8 +2,8 @@
 
 - **Curso**: unidade acadêmica cadastrada pelo Superusuário, que organiza os boletins. Não limita o acesso de nenhum usuário a boletins. Nomes são comparados ignorando maiúsculas/minúsculas e espaços excedentes; diferenças de grafia, como “Teste” e “Testes”, identificam cursos diferentes.
 - **Exclusão de Curso**: remoção permanente de um Curso e dos lotes e boletins individuais associados a ele.
-- **Usuário**: conta de servidor que acessa o sistema para consultar e enviar qualquer boletim disponível e editar o próprio perfil. _Evitar_: Professor, Administrador, operador.
-- **Superusuário**: conta especial e única, criada no provisionamento inicial, com todas as capacidades de Usuário e as operações exclusivas do sistema: gerenciar Usuários, Cursos, lotes de boletins, período corrente e a sessão institucional do WhatsApp. Não pode ser removido nem ter seu username alterado. _Evitar_: Administrador, Superadministrador.
+- **Usuário**: conta de servidor que acessa o sistema para consultar e enviar qualquer boletim disponível e editar o próprio perfil. _Evitar_: operador.
+- **Superusuário**: conta especial e única, criada no provisionamento inicial, também chamada de Administrador, com todas as capacidades de Usuário e as operações exclusivas do sistema: gerenciar Usuários, Cursos, lotes de boletins, período corrente e a sessão institucional do WhatsApp. Não pode ser removido nem ter seu username alterado. _Evitar_: Superadministrador, admin.
 - **Tipo de conta**: condição única de Superusuário, indicada por `is_super_user`; toda conta que não é Superusuário é Usuário. Não existe outro papel.
 - **Gestão de Usuários**: operação exclusiva do Superusuário para cadastrar, editar, desativar, reativar e excluir permanentemente contas de Usuário.
 - **Conta desativada**: conta de usuário preservada, mas impedida de autenticar ou usar tokens existentes; pode ser reativada sem perder sua identidade ou username.
@@ -14,6 +14,9 @@
 - **Período letivo**: combinação de ano letivo e período numerado (1, 2 ou 3) à qual os boletins pertencem.
 - **Período corrente**: configuração global de ano e período letivo (1, 2 ou 3) usada como padrão em consultas sem período explícito; o Superusuário pode alterá-la, e todos os usuários autenticados podem consultá-la.
 - **Boletim em lote**: PDF padronizado que reúne os boletins de vários alunos de um curso, turma e período letivo.
+- **Upload múltiplo**: seleção de vários PDFs pelo Superusuário; cada arquivo é enviado em requisição independente, com até três requisições simultâneas. Os limites da seleção são 20 arquivos e 200 MB no total; cada PDF pode ter até 20 MB.
+- **Lote atômico**: unidade de processamento de um PDF de entrada. Seus metadados e boletins individuais são publicados somente quando todas as etapas do processamento daquele arquivo concluem com sucesso; a falha de um arquivo não cancela os demais uploads.
+- **Curso automático**: criação do Curso durante a importação quando o nome normalizado extraído do PDF ainda não existe; Cursos existentes são reutilizados. A criação participa da transação do lote.
 - **Boletim individual**: boletim de um aluno, correspondente a duas páginas do documento institucional, associado ao curso, turma e período letivo.
 - **Lote de boletins**: conjunto de boletins individuais originados de um mesmo boletim em lote e pertencentes ao mesmo curso, turma e período letivo.
 - **Exclusão de lote de boletins**: remoção permanente do lote e de seus boletins individuais associados; o Curso permanece cadastrado.
@@ -33,5 +36,9 @@
 - **Troca de senha**: atualização da credencial da própria conta; exige a senha atual e não encerra as demais sessões de autenticação.
 - **Sessão de autenticação**: acesso autenticado de um usuário em um navegador. Expira após 30 minutos sem uma interação bem-sucedida com uma função do produto ou ao completar 24 horas desde o login, o que ocorrer primeiro, igualmente com “manter conectado”. O logout encerra a sessão do navegador atual; a redefinição de senha pelo Superusuário encerra todas as sessões da conta afetada, inclusive do Superusuário. Não há revogação administrativa manual geral.
 - **Envio**: solicitação de encaminhamento de um boletim individual iniciada por um Usuário ou pelo Superusuário a um único telefone informado na própria solicitação.
-- **Bloqueio de PDF por senha**: proteção do PDF individual enviado por uma senha que o destinatário precisa informar para abri-lo. É requisito do sistema, ainda sem implementação.
-- **Coloração de notas**: destaque visual das notas de etapa no PDF individual segundo as regras acadêmicas da instituição. É requisito do sistema, ainda sem implementação.
+- **Senha do boletim**: senha de abertura AES-128 derivada do ano e período do lote (`SJE<ano><período>`). É exibida ao Superusuário na gestão de lotes; não é persistida no banco nem incluída no envio, legenda ou auditoria. A senha de proprietário é aleatória e não armazenada.
+- **Colorização de notas**: preenchimento vermelho claro das notas finais do período do boletim quando `0 < nota < 5,9`. Células vazias, `-`, zero, notas iguais ou superiores a 5,9 e colunas intermediárias não são coloridas. A tabela pode continuar na segunda página; tabela não reconhecida ou aluno com mais de duas páginas rejeita o lote atomicamente.
+- **Evento de auditoria**: registro append-only de ação de gestão ou tentativa de envio, com ator, ação, alvo, resultado, data/hora e metadados sanitizados. Não registra login/logout, falhas de autenticação ou leitura/download de PDFs.
+- **Ator, alvo e resultado**: snapshots de quem realizou a ação, sobre qual entidade e com qual desfecho (`success`, `failure` ou `uncertain`). O telefone em metadados é mascarado.
+- **Legenda de envio**: texto acompanhante do documento WhatsApp, com o nome de exibição do aluno e orientação para obter a senha com a secretaria; nunca contém a senha do PDF.
+- **Cadência operacional**: intervalo aproximado de cinco segundos entre envios simulados/atendimentos, orientado ao operador; o sistema não impõe esse intervalo.

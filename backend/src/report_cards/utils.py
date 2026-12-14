@@ -14,8 +14,9 @@ def get_storage_dir() -> Path:
 
 
 ACADEMIC_DATA_PATTERN = re.compile(
-    r"Curso:\s*(?P<course>.+?)\s+.*?"
-    r"Período\s+Letivo:\s*(?P<year>\d{4})/(?P<term>[1-3])\s+.*?"
+    r"Curso:\s*(?P<course>.+?)"
+    r"(?=\s+(?:Frequência:|Coef\.|Período\s+Letivo:))"
+    r".*?Período\s+Letivo:\s*(?P<year>\d{4})/(?P<term>[1-3])\s+.*?"
     r"Turma:\s*(?P<class_name>\S+)",
     re.IGNORECASE | re.DOTALL,
 )

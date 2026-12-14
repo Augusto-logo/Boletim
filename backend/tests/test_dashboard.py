@@ -18,7 +18,7 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def test_dashboard_counts_users_excluding_the_super_user(
+async def test_dashboard_counts_all_users_excluding_the_super_user(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-bytes")
@@ -71,7 +71,7 @@ async def test_dashboard_counts_users_excluding_the_super_user(
 
         summary = await client.get("/api/v1/dashboard", headers=headers)
         assert summary.status_code == 200
-        assert summary.json() == {"user_count": 1}
+        assert summary.json() == {"user_count": 2}
 
         user_management = await client.get("/api/v1/accounts/users", headers=headers)
         assert user_management.status_code == 200

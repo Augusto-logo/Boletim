@@ -9,6 +9,7 @@ from sqlmodel import SQLModel
 
 # Modelos importados para importação automática do SQLModel, feito em SQLModel.metadata
 import accounts.models  # noqa: F401
+import audit.models  # noqa: F401
 import courses.models  # noqa: F401
 import report_cards.models  # noqa: F401
 from core.database import get_database_url  # type: ignore
