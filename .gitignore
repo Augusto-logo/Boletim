@@ -67,4 +67,10 @@ examples/
 /lote.pdf
 /docs/*.pdf
 .scratch/*
+!.scratch/presentation-fixes/
+.scratch/presentation-fixes/*
+!.scratch/presentation-fixes/issues/
+.scratch/presentation-fixes/issues/*
+!.scratch/presentation-fixes/issues/03-whatsapp-third-party.md
+!.scratch/presentation-fixes/issues/07-whatsapp-third-party-follow-up.md
 uncommitted_docs/
