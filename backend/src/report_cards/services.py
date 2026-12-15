@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import shutil
 import unicodedata
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 import pdfplumber
+from pdfplumber.pdf import PDF
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions
 from pypdf.errors import PdfReadError
@@ -49,11 +51,15 @@ class PdfProcessingError(Exception):
 
 
 class AcademicDataMismatch(PdfProcessingError):
-    """Raised when academic fields differ between first and last students."""
+    """Raised when course or academic period differs between students."""
 
 
 class DuplicateReportCardBatch(Exception):
     """Raised when the academic period already has a report-card batch."""
+
+
+class DuplicateReportCardBatches(Exception):
+    """Raised when any class batch already exists for a multi-class upload."""
 
 
 class CurrentPeriodNotConfigured(Exception):
@@ -90,7 +96,7 @@ def derive_pdf_password(year: int, term: int) -> str:
     return f"sje{year}{term}"
 
 
-def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
+def process_batch_pdf(pdf_bytes: bytes) -> tuple[ProcessedBatch, ...]:
     """Validate, transform, encrypt, and split an institutional batch."""
     if not pdf_bytes:
         raise PdfProcessingError("The uploaded PDF is empty")
@@ -107,24 +113,28 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
         if page_count == 0 or page_count % 2 != 0:
             raise PdfProcessingError("PDF must contain a non-zero even number of pages")
 
-        plumber_pages = _analyze_batch_with_pdfplumber(pdf_bytes, page_count)
+        analyzed_pages = _analyze_batch_with_pdfplumber(pdf_bytes, page_count)
+        texts = [text for text, _ in analyzed_pages]
     except PdfProcessingError:
         raise
     except (PdfReadError, ValueError, OSError) as error:
         raise PdfProcessingError("Unable to read uploaded PDF") from error
 
-    texts = [page.extract_text() or "" for page in reader.pages]
-    first_period = _extract_academic_period("\n".join(texts[:2]))
-    last_period = _extract_academic_period("\n".join(texts[-2:]))
-    if first_period != last_period:
-        raise AcademicDataMismatch(
-            "Course, class, or academic period differs between the "
-            "first and last student"
-        )
-
-    reports: list[IndividualReport] = []
+    grouped: dict[str, tuple[AcademicPeriod, list[IndividualReport]]] = {}
+    reference_period: AcademicPeriod | None = None
     for page_index in range(0, page_count, 2):
         student_text = "\n".join(texts[page_index : page_index + 2])
+        academic = _extract_academic_period(student_text)
+        if reference_period is None:
+            reference_period = academic
+        elif (academic.course, academic.year, academic.term) != (
+            reference_period.course,
+            reference_period.year,
+            reference_period.term,
+        ):
+            raise AcademicDataMismatch(
+                "Course or academic period differs between students"
+            )
         name_match = STUDENT_NAME_PATTERN.search(student_text)
         if name_match is None:
             raise PdfProcessingError(
@@ -142,10 +152,10 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
             page = reader.pages[source_page_index]
             writer.add_page(page)
             page = writer.pages[-1]
-            for rectangle in plumber_pages[source_page_index][1]:
+            for rectangle in analyzed_pages[source_page_index][1]:
                 _apply_cell_fill(page, rectangle)
 
-        password = derive_pdf_password(first_period.year, first_period.term)
+        password = derive_pdf_password(academic.year, academic.term)
         output = BytesIO()
         writer.encrypt(
             user_password=password,
@@ -163,92 +173,93 @@ def process_batch_pdf(pdf_bytes: bytes) -> ProcessedBatch:
             algorithm="AES-128",
         )
         writer.write(output)
-        reports.append(IndividualReport(student_name, output.getvalue()))
+        if academic.class_name not in grouped:
+            grouped[academic.class_name] = (academic, [])
+        grouped[academic.class_name][1].append(
+            IndividualReport(student_name, output.getvalue(), academic.class_name)
+        )
 
-    return ProcessedBatch(first_period, tuple(reports))
+    return tuple(
+        ProcessedBatch(academic_period, tuple(reports))
+        for academic_period, reports in grouped.values()
+    )
 
 
 def _find_low_grade_rectangles(
-    pdf_bytes: bytes,
+    document: PDF,
 ) -> list[list[tuple[float, float, float, float]]]:
     """Locate low-grade cells in a report table using PDF word geometry."""
     rectangles: list[list[tuple[float, float, float, float]]] = []
     try:
-        with pdfplumber.open(BytesIO(pdf_bytes)) as document:
-            if not document.pages or len(document.pages) % 2:
-                raise PdfProcessingError(
-                    "PDF must contain a non-zero even number of pages"
-                )
-            for page_number, page in enumerate(document.pages):
-                extracted_words = page.extract_words()
-                if page_number % 2 == 1:
-                    repeated_headers = _find_grade_headers(extracted_words)
-                    repeated_set = {header for header, _, _ in repeated_headers}
-                    if GRADE_FINAL_HEADERS.issubset(repeated_set):
-                        header_positions = _select_header_row(repeated_headers)
-                        selected_headers = [
-                            item
-                            for item in header_positions
-                            if item[0] in GRADE_COLOR_HEADERS
-                        ]
-                        continued_page_rectangles: list[
-                            tuple[float, float, float, float]
-                        ] = []
-                        table_bottom = _grade_table_bottom(
-                            extracted_words, selected_headers
-                        )
-                        for header, x, header_top in selected_headers:
-                            for word in _grade_column_words(
-                                extracted_words, x, header_top, table_bottom
-                            ):
-                                value = word["text"].strip()
-                                if not _should_color_grade(value, header):
-                                    continue
-                                continued_page_rectangles.append(
-                                    _grade_cell_rectangle(page, word)
-                                )
-                        rectangles.append(continued_page_rectangles)
-                        continue
-
-                    if not any(
-                        word["text"].strip().casefold().startswith("legenda")
-                        or word["text"].strip().casefold().startswith("n1e,")
-                        for word in extracted_words
-                    ):
-                        raise PdfProcessingError(
-                            "Unable to recognize grade table header on page "
-                            f"{page_number + 1}"
-                        )
-                    # Institutional batches pair each student's grade sheet with
-                    # a legend page; only analyze page one of each pair.
-                    rectangles.append([])
+        if not document.pages or len(document.pages) % 2:
+            raise PdfProcessingError("PDF must contain a non-zero even number of pages")
+        for page_number, page in enumerate(document.pages):
+            extracted_words = page.extract_words()
+            if page_number % 2 == 1:
+                repeated_headers = _find_grade_headers(extracted_words)
+                repeated_set = {header for header, _, _ in repeated_headers}
+                if GRADE_FINAL_HEADERS.issubset(repeated_set):
+                    header_positions = _select_header_row(repeated_headers)
+                    selected_headers = [
+                        item
+                        for item in header_positions
+                        if item[0] in GRADE_COLOR_HEADERS
+                    ]
+                    continued_page_rectangles: list[
+                        tuple[float, float, float, float]
+                    ] = []
+                    table_bottom = _grade_table_bottom(
+                        extracted_words, selected_headers
+                    )
+                    for header, x, header_top in selected_headers:
+                        for word in _grade_column_words(
+                            extracted_words, x, header_top, table_bottom
+                        ):
+                            value = word["text"].strip()
+                            if not _should_color_grade(value, header):
+                                continue
+                            continued_page_rectangles.append(
+                                _grade_cell_rectangle(page, word)
+                            )
+                    rectangles.append(continued_page_rectangles)
                     continue
 
-                found_headers = _find_grade_headers(extracted_words)
-                header_positions = _select_header_row(found_headers)
-                recognized_headers = {header for header, _, _ in header_positions}
-                if not GRADE_FINAL_HEADERS.issubset(recognized_headers):
+                if not any(
+                    word["text"].strip().casefold().startswith("legenda")
+                    or word["text"].strip().casefold().startswith("n1e,")
+                    for word in extracted_words
+                ):
                     raise PdfProcessingError(
                         "Unable to recognize grade table header on page "
                         f"{page_number + 1}"
                     )
-                selected_headers = [
-                    item for item in header_positions if item[0] in GRADE_COLOR_HEADERS
-                ]
+                # Institutional batches pair each student's grade sheet with
+                # a legend page; only analyze page one of each pair.
+                rectangles.append([])
+                continue
 
-                page_rectangles: list[tuple[float, float, float, float]] = []
-                words = extracted_words
-                table_bottom = _grade_table_bottom(words, selected_headers)
-                for header, x, header_top in selected_headers:
-                    column_words = _grade_column_words(
-                        words, x, header_top, table_bottom
-                    )
-                    for word in column_words:
-                        value = word["text"].strip()
-                        if not _should_color_grade(value, header):
-                            continue
-                        page_rectangles.append(_grade_cell_rectangle(page, word))
-                rectangles.append(page_rectangles)
+            found_headers = _find_grade_headers(extracted_words)
+            header_positions = _select_header_row(found_headers)
+            recognized_headers = {header for header, _, _ in header_positions}
+            if not GRADE_FINAL_HEADERS.issubset(recognized_headers):
+                raise PdfProcessingError(
+                    f"Unable to recognize grade table header on page {page_number + 1}"
+                )
+            selected_headers = [
+                item for item in header_positions if item[0] in GRADE_COLOR_HEADERS
+            ]
+
+            page_rectangles: list[tuple[float, float, float, float]] = []
+            words = extracted_words
+            table_bottom = _grade_table_bottom(words, selected_headers)
+            for header, x, header_top in selected_headers:
+                column_words = _grade_column_words(words, x, header_top, table_bottom)
+                for word in column_words:
+                    value = word["text"].strip()
+                    if not _should_color_grade(value, header):
+                        continue
+                    page_rectangles.append(_grade_cell_rectangle(page, word))
+            rectangles.append(page_rectangles)
     except PdfProcessingError:
         raise
     except Exception as error:
@@ -452,7 +463,7 @@ def _analyze_batch_with_pdfplumber(
         with pdfplumber.open(BytesIO(pdf_bytes)) as document:
             if len(document.pages) != expected_page_count:
                 raise PdfProcessingError("Unable to analyze all batch pages")
-            grade_rectangles = _find_low_grade_rectangles(pdf_bytes)
+            grade_rectangles = _find_low_grade_rectangles(document)
             page_texts = [
                 page.extract_text(layout=False) or "" for page in document.pages
             ]
@@ -509,96 +520,161 @@ async def persist_processed_batch(
     actor: AuditActor | None = None,
 ) -> ReportCardBatch:
     """Persist all individual PDFs and their records, compensating on failure."""
-    root = storage_dir or get_storage_dir()
-    academic = processed.academic_period
-    batch = ReportCardBatch(
-        course_id=cast(int, course.id),
-        class_name=academic.class_name,
-        academic_year=academic.year,
-        academic_term=academic.term,
+    created = await persist_processed_batches(
+        session, (processed,), course, storage_dir=storage_dir, actor=actor
     )
+    return created[0]
+
+
+async def persist_processed_batches(
+    session: AsyncSession,
+    processed_batches: tuple[ProcessedBatch, ...],
+    course: Course,
+    storage_dir: Path | None = None,
+    actor: AuditActor | None = None,
+) -> list[ReportCardBatch]:
+    """Persist every class from one uploaded PDF in a single transaction."""
+    root = storage_dir or get_storage_dir()
+    course_model = cast(Any, ReportCardBatch)
+    if not processed_batches:
+        raise PdfProcessingError("PDF did not contain any class batches")
+    periods = {
+        (
+            batch.academic_period.course,
+            batch.academic_period.year,
+            batch.academic_period.term,
+        )
+        for batch in processed_batches
+    }
+    if len(periods) != 1:
+        raise PdfProcessingError("Processed batches have inconsistent academic data")
+    academic_year, academic_term = next(iter(periods))[1:]
+    class_names = [batch.academic_period.class_name for batch in processed_batches]
+    existing_names = await session.scalars(
+        select(course_model.class_name).where(
+            course_model.course_id == cast(int, course.id),
+            course_model.academic_year == academic_year,
+            course_model.academic_term == academic_term,
+            course_model.class_name.in_(class_names),
+        )
+    )
+    if list(existing_names):
+        if len(processed_batches) == 1:
+            raise DuplicateReportCardBatch
+        raise DuplicateReportCardBatches
+
     token = uuid4().hex
-    staging_dir = root / ".staging" / token
+    staging_root = root / ".staging" / token
     staged_paths: list[tuple[Path, Path]] = []
     final_paths: list[Path] = []
+    batches: list[ReportCardBatch] = []
+    staged_items: list[tuple[Path, ProcessedBatch]] = []
 
     try:
-        session.add(batch)
+        # Recheck under the transaction immediately before inserts so concurrent
+        # uploads still rely on the database uniqueness constraint as a guard.
+        for processed in processed_batches:
+            academic = processed.academic_period
+            batch = ReportCardBatch(
+                course_id=cast(int, course.id),
+                class_name=academic.class_name,
+                academic_year=academic.year,
+                academic_term=academic.term,
+            )
+            session.add(batch)
+            batches.append(batch)
         await session.flush()
-        if batch.id is None:
-            raise RuntimeError("Report-card batch was not assigned an ID")
 
-        if actor is not None:
-            await record_event(
-                session,
-                actor=actor,
-                action=AuditAction.BATCH_IMPORT,
-                target_type=AuditTargetType.BATCH,
-                target_id=batch.id,
-                target_label=batch_target_label(
-                    course.name,
-                    academic.class_name,
-                    academic.year,
-                    academic.term,
-                ),
-                metadata={
-                    "course_id": course.id,
-                    "class_name": academic.class_name,
-                    "academic_year": academic.year,
-                    "academic_term": academic.term,
-                    "report_count": len(processed.reports),
-                },
-            )
+        for batch_index, (batch, processed) in enumerate(
+            zip(batches, processed_batches, strict=True)
+        ):
+            report_records: list[ReportCard] = []
+            academic = processed.academic_period
+            if batch.id is None:
+                raise RuntimeError("Report-card batch was not assigned an ID")
 
-        display_names = _make_display_names(
-            [report.student_name for report in processed.reports]
-        )
-        reports = [
-            ReportCard(
-                batch_id=batch.id,
-                student_name=report.student_name,
-                display_name=display_name,
-                storage_key=f".staging/{token}/{index}.pdf",
+            if actor is not None:
+                await record_event(
+                    session,
+                    actor=actor,
+                    action=AuditAction.BATCH_IMPORT,
+                    target_type=AuditTargetType.BATCH,
+                    target_id=batch.id,
+                    target_label=batch_target_label(
+                        course.name,
+                        academic.class_name,
+                        academic.year,
+                        academic.term,
+                    ),
+                    metadata={
+                        "course_id": course.id,
+                        "class_name": academic.class_name,
+                        "academic_year": academic.year,
+                        "academic_term": academic.term,
+                        "report_count": len(processed.reports),
+                    },
+                )
+
+            display_names = _make_display_names(
+                [report.student_name for report in processed.reports]
             )
-            for index, (report, display_name) in enumerate(
-                zip(processed.reports, display_names, strict=True)
-            )
-        ]
-        session.add_all(reports)
+            reports = [
+                ReportCard(
+                    batch_id=batch.id,
+                    student_name=report.student_name,
+                    display_name=display_name,
+                    storage_key=f".staging/{token}/{batch_index}/{index}.pdf",
+                )
+                for index, (report, display_name) in enumerate(
+                    zip(processed.reports, display_names, strict=True)
+                )
+            ]
+            report_records.extend(reports)
+            session.add_all(reports)
+            await session.flush()
+            for report_record, individual_report in zip(
+                report_records, processed.reports, strict=True
+            ):
+                if report_record.id is None:
+                    raise RuntimeError("Report-card record was not assigned an ID")
+                storage_key = _make_storage_key(report_record.id)
+                report_record.storage_key = storage_key
+                final_path = root / storage_key
+                staged_path = (
+                    staging_root / str(batch_index) / f"{report_record.id}.pdf"
+                )
+                if individual_report.class_name != batch.class_name:
+                    raise RuntimeError("Report class does not match its batch")
+                staged_paths.append((staged_path, final_path))
+                final_paths.append(final_path)
+            staged_items.append((staging_root / str(batch_index), processed))
+
         await session.flush()
-        for report_record in reports:
-            if report_record.id is None:
-                raise RuntimeError("Report-card record was not assigned an ID")
-            storage_key = _make_storage_key(report_record.id)
-            report_record.storage_key = storage_key
-            final_path = root / storage_key
-            staged_path = staging_dir / f"{report_record.id}.pdf"
-            staged_paths.append((staged_path, final_path))
-            final_paths.append(final_path)
 
-        await asyncio.to_thread(
-            _write_staged_files, staging_dir, staged_paths, processed
-        )
+        for staging_dir, processed_for_staging in staged_items:
+            await asyncio.to_thread(
+                _write_staged_files,
+                staging_dir,
+                [pair for pair in staged_paths if pair[0].parent == staging_dir],
+                processed_for_staging,
+            )
         await session.flush()
 
         await asyncio.to_thread(_move_to_final_storage, staged_paths)
+        await session.flush()
         await session.commit()
-        try:
-            await asyncio.to_thread(_remove_paths, [], staging_dir)
-        except OSError:
-            # A stale private staging directory is recoverable; committed reports
-            # must not be removed after the database transaction has succeeded.
-            pass
-        return batch
+        return batches
     except IntegrityError as error:
         await session.rollback()
-        await asyncio.to_thread(_remove_paths, final_paths, staging_dir)
+        await asyncio.to_thread(_remove_paths, final_paths, staging_root)
         if _is_duplicate_batch_error(error):
-            raise DuplicateReportCardBatch from error
+            if len(processed_batches) == 1:
+                raise DuplicateReportCardBatch from error
+            raise DuplicateReportCardBatches from error
         raise
     except Exception:
         await session.rollback()
-        await asyncio.to_thread(_remove_paths, final_paths, staging_dir)
+        await asyncio.to_thread(_remove_paths, final_paths, staging_root)
         raise
 
 
@@ -666,18 +742,26 @@ def _write_staged_files(
 
 
 def _move_to_final_storage(staged_paths: list[tuple[Path, Path]]) -> None:
+    directories: set[Path] = set()
     for staged_path, final_path in staged_paths:
         final_path.parent.mkdir(parents=True, exist_ok=True)
         staged_path.replace(final_path)
+        directories.add(staged_path.parent)
+        directories.add(staged_path.parent.parent)
+    for directory in sorted(
+        directories, key=lambda path: len(path.parts), reverse=True
+    ):
+        if directory.exists() and not any(directory.iterdir()):
+            directory.rmdir()
 
 
 def _remove_paths(paths: list[Path], staging_dir: Path) -> None:
     for path in paths:
-        path.unlink(missing_ok=True)
-    if staging_dir.exists():
-        for path in staging_dir.iterdir():
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
             path.unlink(missing_ok=True)
-        staging_dir.rmdir()
+    shutil.rmtree(staging_dir, ignore_errors=True)
 
 
 def _is_duplicate_batch_error(error: IntegrityError) -> bool:

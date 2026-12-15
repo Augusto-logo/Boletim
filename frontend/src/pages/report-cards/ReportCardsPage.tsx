@@ -8,7 +8,7 @@ import { CourseManagementDialog } from './CourseManagementDialog'
 import { ReportCardBatchesTable } from './reportCardBatchesTable'
 import { ReportCardBatchUpload } from './reportCardBatchUpload'
 import { deleteReportCardBatch, getReportCardBatches } from './services'
-import type { ReportCardBatch } from './types'
+import type { BatchUploadResult, ReportCardBatch } from './types'
 
 export function ReportCardsPage() {
   const [batches, setBatches] = useState<ReportCardBatch[]>([])
@@ -95,10 +95,14 @@ export function ReportCardsPage() {
     void loadBatches()
   }, [loadBatches])
 
-  function batchUploaded(batch: ReportCardBatch) {
+  function batchUploaded(result: BatchUploadResult) {
     setActionError('')
+    const descriptions = result.batches.map(
+      (batch) =>
+        `${batch.class_name}: ${batch.report_count} boletins (${batch.academic_year}/${batch.academic_term})`,
+    )
     setSuccessMessage(
-      `Lote cadastrado: ${batch.report_count} boletins de ${batch.course}, turma ${batch.class_name} — ${batch.academic_year}, período ${batch.academic_term}.`,
+      `${result.batches.length} lote(s) cadastrado(s): ${descriptions.join('; ')}.`,
     )
     void loadBatches()
   }

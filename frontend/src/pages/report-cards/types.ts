@@ -8,7 +8,9 @@ export type ReportCardBatch = {
   password?: string | null
 }
 
-export type BatchUploadResult = ReportCardBatch
+export type BatchUploadResult = {
+  batches: ReportCardBatch[]
+}
 
 export type Course = {
   id: number

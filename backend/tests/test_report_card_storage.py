@@ -12,8 +12,10 @@ from report_cards.models import ReportCard, ReportCardBatch
 from report_cards.schemas import AcademicPeriod, IndividualReport, ProcessedBatch
 from report_cards.services import (
     DuplicateReportCardBatch,
+    DuplicateReportCardBatches,
     derive_pdf_password,
     persist_processed_batch,
+    persist_processed_batches,
 )
 
 pytestmark = pytest.mark.anyio
@@ -68,10 +70,16 @@ async def test_persists_batch_and_disambiguates_homonyms(
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
         reports=(
-            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
-            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
             IndividualReport(
-                "João Souza", _encrypt_for_storage(_make_individual_pdf())
+                "Ana Silva", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+            ),
+            IndividualReport(
+                "Ana Silva", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+            ),
+            IndividualReport(
+                "João Souza",
+                _encrypt_for_storage(_make_individual_pdf()),
+                "I1SJITAGM1",
             ),
         ),
     )
@@ -113,7 +121,9 @@ async def test_duplicate_academic_period_rolls_back_and_keeps_original_files(
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
         reports=(
-            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+            IndividualReport(
+                "Ana Silva", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+            ),
         ),
     )
 
@@ -151,7 +161,9 @@ async def test_storage_failure_leaves_no_database_records_or_partial_files(
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
         reports=(
-            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+            IndividualReport(
+                "Ana Silva", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+            ),
         ),
     )
 
@@ -189,7 +201,9 @@ async def test_commit_failure_removes_moved_files_and_rolls_back_records(
     processed = ProcessedBatch(
         academic_period=AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
         reports=(
-            IndividualReport("Ana Silva", _encrypt_for_storage(_make_individual_pdf())),
+            IndividualReport(
+                "Ana Silva", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+            ),
         ),
     )
 
@@ -204,6 +218,85 @@ async def test_commit_failure_removes_moved_files_and_rolls_back_records(
         monkeypatch.setattr(session, "commit", fail_commit)
         with pytest.raises(OSError, match="simulated database commit failure"):
             await persist_processed_batch(session, processed, course, storage_dir)
+
+    async with session_factory() as session:
+        assert list(await session.scalars(select(ReportCardBatch))) == []
+        assert list(await session.scalars(select(ReportCard))) == []
+    assert not list(storage_dir.rglob("*.pdf"))
+
+
+async def test_multi_batch_partial_duplicate_is_atomic(
+    session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    storage_dir = tmp_path / "storage"
+    processed = (
+        ProcessedBatch(
+            AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+            (
+                IndividualReport(
+                    "Ana", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+                ),
+            ),
+        ),
+        ProcessedBatch(
+            AcademicPeriod("Agrimensura", "I2SJITAGM1", 2025, 1),
+            (
+                IndividualReport(
+                    "Bia", _encrypt_for_storage(_make_individual_pdf()), "I2SJITAGM1"
+                ),
+            ),
+        ),
+    )
+    async with session_factory() as session:
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
+        await persist_processed_batch(session, processed[1], course, storage_dir)
+        with pytest.raises(DuplicateReportCardBatches):
+            await persist_processed_batches(session, processed, course, storage_dir)
+        batches = list(await session.scalars(select(ReportCardBatch)))
+        cards = list(await session.scalars(select(ReportCard)))
+    assert len(batches) == 1
+    assert batches[0].class_name == "I2SJITAGM1"
+    assert len(cards) == 1
+    assert len(list(storage_dir.rglob("*.pdf"))) == 1
+
+
+async def test_multi_batch_commit_failure_removes_all_files_and_records(
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    processed = (
+        ProcessedBatch(
+            AcademicPeriod("Agrimensura", "I1SJITAGM1", 2025, 1),
+            (
+                IndividualReport(
+                    "Ana", _encrypt_for_storage(_make_individual_pdf()), "I1SJITAGM1"
+                ),
+            ),
+        ),
+        ProcessedBatch(
+            AcademicPeriod("Agrimensura", "I2SJITAGM1", 2025, 1),
+            (
+                IndividualReport(
+                    "Bia", _encrypt_for_storage(_make_individual_pdf()), "I2SJITAGM1"
+                ),
+            ),
+        ),
+    )
+    async with session_factory() as session:
+        course = Course(name="Agrimensura", normalized_name="agrimensura")
+        session.add(course)
+        await session.flush()
+
+        async def fail_commit() -> None:
+            raise OSError("simulated database commit failure")
+
+        monkeypatch.setattr(session, "commit", fail_commit)
+        with pytest.raises(OSError, match="simulated database commit failure"):
+            await persist_processed_batches(session, processed, course, storage_dir)
 
     async with session_factory() as session:
         assert list(await session.scalars(select(ReportCardBatch))) == []

@@ -18,6 +18,7 @@ from audit.services import actor_from_user, record_failure
 from courses.services import CourseNotFound, get_course, get_or_create_course
 from report_cards.schemas import (
     AcademicPeriodPayload,
+    BatchCreatedItem,
     BatchCreatedResponse,
     ReportCardBatchDeletionResponse,
     ReportCardBatchListItem,
@@ -31,6 +32,7 @@ from report_cards.services import (
     AcademicDataMismatch,
     CurrentPeriodNotConfigured,
     DuplicateReportCardBatch,
+    DuplicateReportCardBatches,
     PdfProcessingError,
     ReportCardBatchNotFound,
     batch_target_label,
@@ -39,7 +41,7 @@ from report_cards.services import (
     list_report_card_batches,
     list_report_card_selection_options,
     list_report_cards,
-    persist_processed_batch,
+    persist_processed_batches,
     process_batch_pdf,
     set_current_academic_period,
 )
@@ -84,13 +86,32 @@ async def upload_batch(
     target_label = "Lote de boletins"
     try:
         processed = await asyncio.to_thread(process_batch_pdf, content)
-        academic = processed.academic_period
+        if not processed:
+            raise PdfProcessingError("PDF did not contain any class batches")
+        academics = [processed_batch.academic_period for processed_batch in processed]
+        academic = academics[0]
         target_label = batch_target_label(
             academic.course, academic.class_name, academic.year, academic.term
         )
+        course_names = {item.course for item in academics}
+        if len(course_names) != 1:
+            raise AcademicDataMismatch("Course differs between classes")
         course = await get_or_create_course(session, academic.course, actor)
         course_id = course.id
-        batch = await persist_processed_batch(session, processed, course, actor=actor)
+        batches = await persist_processed_batches(
+            session, processed, course, actor=actor
+        )
+        created_batches = [
+            BatchCreatedItem(
+                batch_id=batch.id or 0,
+                course=course.name,
+                class_name=batch.class_name,
+                academic_year=batch.academic_year,
+                academic_term=batch.academic_term,
+                report_count=len(processed_batch.reports),
+            )
+            for batch, processed_batch in zip(batches, processed, strict=True)
+        ]
     except AcademicDataMismatch as error:
         await session.rollback()
         await record_failure(
@@ -118,7 +139,7 @@ async def upload_batch(
         raise HTTPException(
             status_code=422, detail="Não foi possível processar o PDF enviado."
         ) from error
-    except DuplicateReportCardBatch as error:
+    except (DuplicateReportCardBatch, DuplicateReportCardBatches) as error:
         await session.rollback()
         await record_failure(
             session,
@@ -129,14 +150,17 @@ async def upload_batch(
             metadata={
                 "reason": "duplicate_batch",
                 "course_id": course_id,
-                "class_name": academic.class_name,
+                "class_names": [item.class_name for item in academics],
                 "academic_year": academic.year,
                 "academic_term": academic.term,
             },
         )
-        raise HTTPException(
-            status_code=409, detail="Este lote já foi enviado."
-        ) from error
+        detail = (
+            "Este lote já foi enviado."
+            if isinstance(error, DuplicateReportCardBatch)
+            else "Uma ou mais turmas deste PDF já foram enviadas."
+        )
+        raise HTTPException(status_code=409, detail=detail) from error
     except IntegrityError as error:
         await session.rollback()
         await record_failure(
@@ -145,8 +169,19 @@ async def upload_batch(
             action=AuditAction.BATCH_IMPORT,
             target_type=AuditTargetType.BATCH,
             target_label=target_label,
-            metadata={"reason": "persistence_error"},
+            metadata={
+                "reason": (
+                    "duplicate_batch"
+                    if "uq_report_card_batch_academic_period" in str(error.orig)
+                    else "persistence_error"
+                )
+            },
         )
+        if "uq_report_card_batch_academic_period" in str(error.orig):
+            raise HTTPException(
+                status_code=409,
+                detail="Uma ou mais turmas deste PDF já foram enviadas.",
+            ) from error
         raise HTTPException(
             status_code=500, detail="Não foi possível salvar o lote de boletins."
         ) from error
@@ -166,18 +201,11 @@ async def upload_batch(
     finally:
         await file.close()
 
-    if batch.id is None:
+    if not created_batches or any(batch.batch_id is None for batch in created_batches):
         raise HTTPException(
             status_code=500, detail="Não foi possível concluir a operação."
         )
-    return BatchCreatedResponse(
-        batch_id=batch.id,
-        course=course.name,
-        class_name=batch.class_name,
-        academic_year=batch.academic_year,
-        academic_term=batch.academic_term,
-        report_count=len(processed.reports),
-    )
+    return BatchCreatedResponse(batches=created_batches)
 
 
 @router.get(

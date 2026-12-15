@@ -16,4 +16,4 @@ O ambiente de desenvolvimento usa HTTP. O backend não é publicado diretamente 
 
 O Nginx aceita até 25 MB por requisição (`NGINX_CLIENT_MAX_BODY_SIZE=25m`) para acomodar o overhead multipart de um PDF de até 20 MB. O limite de 20 MB é validado para o arquivo pelo backend; os limites de 20 arquivos e 200 MB são aplicados à seleção no frontend. Cada PDF usa uma requisição independente e o cliente mantém no máximo três uploads simultâneos.
 
-O processamento de cada lote é síncrono. O valor padrão atual de `NGINX_PROXY_READ_TIMEOUT` é `60s` no Compose; pode ser sobrescrito pelo ambiente. A duração representativa e eventual ajuste dependem do harness de desempenho, portanto o valor deve ser reavaliado quando houver medições completas.
+O processamento de cada lote é síncrono. `NGINX_PROXY_READ_TIMEOUT` tem padrão de `600s` para permitir o processamento dos PDFs maiores usados na apresentação; o valor pode ser sobrescrito pelo ambiente. O cliente permanece aguardando a resposta final do endpoint até o processamento e a persistência terminarem.

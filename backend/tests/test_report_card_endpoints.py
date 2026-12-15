@@ -29,6 +29,101 @@ EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
 LOT_PDF = EXAMPLES_DIR / "lote1.pdf"
 
 requires_lote_pdf = pytest.mark.requires_lote_pdf
+requires_lote2_pdf = pytest.mark.requires_lote2_pdf
+
+
+@requires_lote2_pdf
+async def test_multi_class_upload_is_atomic_and_returns_each_batch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    client, session_factory, engine, admin_headers = await _prepare_application(
+        monkeypatch, tmp_path
+    )
+    try:
+        response = await client.post(
+            "/api/v1/report-cards/batches",
+            files={
+                "file": (
+                    "multi-class.pdf",
+                    (EXAMPLES_DIR / "lote2.pdf").read_bytes(),
+                    "application/pdf",
+                )
+            },
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+        batches = response.json()["batches"]
+        assert {batch["class_name"]: batch["report_count"] for batch in batches} == {
+            "I1SJITNDI1": 35,
+            "I1SJITNDI2": 35,
+            "I2SJITNDI1": 35,
+            "I2SJITNDI2": 33,
+            "I3SJITNDI1": 35,
+            "I3SJITNDI2": 32,
+        }
+        assert sum(batch["report_count"] for batch in batches) == 205
+
+        async with session_factory() as session:
+            persisted_batches = list(await session.scalars(select(ReportCardBatch)))
+            persisted_cards = list(await session.scalars(select(ReportCard)))
+            events = list(await session.scalars(select(AuditEvent)))
+        assert len(persisted_batches) == 6
+        assert len(persisted_cards) == 205
+        assert sum(event.action == "batch.import" for event in events) == 6
+
+        duplicate = await client.post(
+            "/api/v1/report-cards/batches",
+            files={
+                "file": (
+                    "multi-class.pdf",
+                    (EXAMPLES_DIR / "lote2.pdf").read_bytes(),
+                    "application/pdf",
+                )
+            },
+            headers=admin_headers,
+        )
+        assert duplicate.status_code == 409
+        async with session_factory() as session:
+            persisted_batches_after_duplicate = list(
+                await session.scalars(select(ReportCardBatch))
+            )
+            duplicate_batch_count = len(persisted_batches_after_duplicate)
+            assert len(list(await session.scalars(select(ReportCard)))) == 205
+        assert duplicate_batch_count == 6
+
+        async with session_factory() as session:
+            course = await session.scalar(select(Course))
+            assert course is not None and course.id is not None
+            session.add(
+                ReportCardBatch(
+                    course_id=course.id,
+                    class_name="I1SJITNDI1",
+                    academic_year=2025,
+                    academic_term=2,
+                )
+            )
+            await session.commit()
+
+        partial_duplicate = await client.post(
+            "/api/v1/report-cards/batches",
+            files={
+                "file": (
+                    "multi-class.pdf",
+                    (EXAMPLES_DIR / "lote2.pdf").read_bytes(),
+                    "application/pdf",
+                )
+            },
+            headers=admin_headers,
+        )
+        assert partial_duplicate.status_code == 409
+        async with session_factory() as session:
+            persisted_batches = list(await session.scalars(select(ReportCardBatch)))
+            persisted_cards = list(await session.scalars(select(ReportCard)))
+        assert len(persisted_batches) == 7
+        assert len(persisted_cards) == 205
+    finally:
+        await client.aclose()
+        await engine.dispose()
 
 
 @pytest.fixture
@@ -98,12 +193,16 @@ async def test_report_card_routes(
         )
         assert created.status_code == 201
         assert created.json() == {
-            "batch_id": 1,
-            "course": "Agrimensura",
-            "class_name": "I1SJITAGM1",
-            "academic_year": 2025,
-            "academic_term": 1,
-            "report_count": 41,
+            "batches": [
+                {
+                    "batch_id": 1,
+                    "course": "Agrimensura",
+                    "class_name": "I1SJITAGM1",
+                    "academic_year": 2025,
+                    "academic_term": 1,
+                    "report_count": 41,
+                }
+            ]
         }
 
         courses = await client.get("/api/v1/courses", headers=admin_headers)
@@ -500,7 +599,8 @@ async def test_first_upload_creates_course_and_reuses_it(
             headers=admin_headers,
         )
         assert first.status_code == 201
-        assert first.json()["course"] == "Agrimensura"
+        assert first.json()["batches"][0]["course"] == "Agrimensura"
+        assert len(first.json()["batches"]) == 1
 
         # The second call intentionally repeats the real batch to exercise course
         # reuse before duplicate-batch validation rejects it.
@@ -579,7 +679,9 @@ async def test_rejected_batch_rolls_back_the_auto_created_course(
     async def fail_persist(*_args: object, **_kwargs: object) -> None:
         raise PdfProcessingError("simulated persistence failure")
 
-    monkeypatch.setattr("report_cards.endpoints.persist_processed_batch", fail_persist)
+    monkeypatch.setattr(
+        "report_cards.endpoints.persist_processed_batches", fail_persist
+    )
     try:
         rejected = await client.post(
             "/api/v1/report-cards/batches",
@@ -616,7 +718,9 @@ async def test_unexpected_batch_failure_is_audited_and_rolled_back(
     async def fail_persist(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("simulated storage failure")
 
-    monkeypatch.setattr("report_cards.endpoints.persist_processed_batch", fail_persist)
+    monkeypatch.setattr(
+        "report_cards.endpoints.persist_processed_batches", fail_persist
+    )
     try:
         failed = await client.post(
             "/api/v1/report-cards/batches",

@@ -7,7 +7,7 @@ import { Button } from '@components/Button'
 import { FeedbackMessage } from '@components/FeedbackMessage'
 import { apiProblem, errorMessage } from '@utils/errors'
 import { uploadReportCardBatch } from './services'
-import type { ReportCardBatch } from './types'
+import type { BatchUploadResult } from './types'
 
 const maxUploadBytes = 20 * 1024 * 1024
 const maxSelectionBytes = 200 * 1024 * 1024
@@ -93,7 +93,7 @@ function classifyUploadFailure(failure: unknown): FailureOutcome {
   if (status === 409) {
     return {
       status: 'duplicate',
-      message: detail ?? 'Este lote já foi enviado.',
+      message: detail ?? 'Uma ou mais turmas deste PDF já foram enviadas.',
       retryable: false,
     }
   }
@@ -162,7 +162,7 @@ function uniqueMessages(messages: string[]): string {
 }
 
 type ReportCardBatchUploadProps = {
-  onUploaded: (batch: ReportCardBatch) => void
+  onUploaded: (result: BatchUploadResult) => void
 }
 
 export function ReportCardBatchUpload({
@@ -315,7 +315,7 @@ export function ReportCardBatchUpload({
       retryable: false,
     })
     try {
-      const batch = await uploadReportCardBatch(item.file, (percent) => {
+      const result = await uploadReportCardBatch(item.file, (percent) => {
         updateItem(item.id, {
           status: percent >= 100 ? 'processing' : 'sending',
           progress: percent,
@@ -328,10 +328,10 @@ export function ReportCardBatchUpload({
       updateItem(item.id, {
         status: 'completed',
         progress: 100,
-        message: `Lote importado: ${batch.report_count} boletins de ${batch.course}, turma ${batch.class_name}.`,
+        message: `${result.batches.length} ${result.batches.length === 1 ? 'lote importado' : 'lotes importados'}: ${result.batches.map((batch) => `${batch.class_name} (${batch.report_count} boletins)`).join(', ')}.`,
         retryable: false,
       })
-      onUploaded(batch)
+      onUploaded(result)
     } catch (failure) {
       updateItem(item.id, classifyUploadFailure(failure))
     }

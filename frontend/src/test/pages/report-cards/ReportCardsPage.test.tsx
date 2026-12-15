@@ -198,7 +198,7 @@ describe('ReportCardsPage', () => {
       .mockResolvedValueOnce([...batches, uploadedBatch])
     const upload = vi
       .spyOn(reportCardServices, 'uploadReportCardBatch')
-      .mockResolvedValue(uploadedBatch)
+      .mockResolvedValue({ batches: [uploadedBatch] })
     render(
       <MemoryRouter>
         <ReportCardsPage />
@@ -228,7 +228,9 @@ describe('ReportCardsPage', () => {
     expect(
       await screen.findByText('25', { selector: 'span' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Lote cadastrado: 25 boletins/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/1 lote\(s\) cadastrado\(s\): 3C: 25 boletins/),
+    ).toBeInTheDocument()
   })
 
   it('creates and renames courses inside the course management dialog', async () => {

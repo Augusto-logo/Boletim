@@ -21,6 +21,7 @@ class IndividualReport:
 
     student_name: str
     pdf_bytes: bytes
+    class_name: str
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,13 @@ class ProcessedBatch:
 
     academic_period: AcademicPeriod
     reports: tuple[IndividualReport, ...]
+
+
+@dataclass(frozen=True)
+class ProcessedUpload:
+    """All class batches processed from one source PDF."""
+
+    batches: tuple[ProcessedBatch, ...]
 
 
 @dataclass(frozen=True)
@@ -112,6 +120,10 @@ class ReportCardBatchDeletionData:
 class BatchCreatedResponse(BaseModel):
     """Summary returned after a report-card batch is imported."""
 
+    batches: list["BatchCreatedItem"]
+
+
+class BatchCreatedItem(BaseModel):
     batch_id: int
     course: str
     class_name: str

@@ -35,6 +35,10 @@ function batchFor(id: number): ReportCardBatch {
   }
 }
 
+function uploadResultFor(id: number) {
+  return { batches: [batchFor(id)] }
+}
+
 function apiFailure(status: number, detail: string) {
   return {
     isAxiosError: true,
@@ -147,7 +151,7 @@ describe('ReportCardBatchUpload', () => {
       return new Promise((resolve) => {
         pending.push(() => {
           active -= 1
-          resolve(batchFor(1))
+          resolve(uploadResultFor(1))
         })
       })
     })
@@ -184,7 +188,7 @@ describe('ReportCardBatchUpload', () => {
       .spyOn(reportCardServices, 'uploadReportCardBatch')
       .mockImplementation((file) => {
         if (file.name === 'ok.pdf') {
-          return Promise.resolve(batchFor(1))
+          return Promise.resolve(uploadResultFor(1))
         }
         if (file.name === 'duplicado.pdf') {
           return Promise.reject(apiFailure(409, 'Este lote já foi enviado.'))
@@ -218,6 +222,28 @@ describe('ReportCardBatchUpload', () => {
     expect(dialog).not.toHaveTextContent(/senha/i)
   })
 
+  it('shows all classes returned by one multi-class upload', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const dialog = await openUpload(user)
+    vi.spyOn(reportCardServices, 'uploadReportCardBatch').mockResolvedValue({
+      batches: [
+        { ...batchFor(1), class_name: '1A' },
+        { ...batchFor(2), class_name: '2A', report_count: 35 },
+      ],
+    })
+
+    await user.upload(fileInput(dialog), pdfFile('multi.pdf'))
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Enviar 1 lote' }),
+    )
+
+    expect(
+      await within(dialog).findByText(
+        '2 lotes importados: 1A (10 boletins), 2A (35 boletins).',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('retries only transient failures', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const dialog = await openUpload(user)
@@ -227,7 +253,7 @@ describe('ReportCardBatchUpload', () => {
       .mockImplementation((file) => {
         attempts.push(file.name)
         if (file.name === 'ok.pdf') {
-          return Promise.resolve(batchFor(1))
+          return Promise.resolve(uploadResultFor(1))
         }
         if (file.name === 'duplicado.pdf') {
           return Promise.reject(apiFailure(409, 'Este lote já foi enviado.'))
@@ -237,7 +263,7 @@ describe('ReportCardBatchUpload', () => {
             apiFailure(500, 'Não foi possível salvar o lote de boletins.'),
           )
         }
-        return Promise.resolve(batchFor(2))
+        return Promise.resolve(uploadResultFor(2))
       })
 
     await user.upload(fileInput(dialog), [
