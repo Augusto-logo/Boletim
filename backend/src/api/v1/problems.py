@@ -44,7 +44,10 @@ def _validation_message(field: str) -> str:
         "new_password": "A nova senha deve ter pelo menos 9 caracteres.",
         "current_password": "Senha atual inválida.",
         "name": "Nome inválido.",
-        "phone": "Telefone inválido. Informe DDD e número.",
+        "phone": (
+            "Telefone inválido. Informe um DDD brasileiro válido e um telefone "
+            "fixo de 8 dígitos iniciado por 2–5 ou celular de 9 dígitos iniciado por 9."
+        ),
         "class_name": "Turma inválida.",
         "academic_year": "Ano letivo inválido.",
         "academic_term": "Período letivo inválido.",

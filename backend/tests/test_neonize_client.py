@@ -5,8 +5,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from neonize.exc import IsOnWhatsAppError
 
-from integrations.neonize.client import NeonizeClient
+from integrations.neonize.client import NeonizeClient, WhatsAppRecipientNotFound
 
 
 class FakeNeonizeClient:
@@ -56,8 +57,25 @@ async def test_send_document_does_not_send_when_lookup_has_no_match(
     adapter = NeonizeClient(tmp_path / "session.db")
     adapter._client = client
 
-    with pytest.raises(ValueError, match="could not be resolved"):
+    with pytest.raises(WhatsAppRecipientNotFound):
         await adapter.send_document(phone, b"pdf", "report.pdf")
 
+    assert client.lookups == [(phone,)]
+    assert client.documents == []
+
+
+@pytest.mark.anyio
+async def test_lookup_error_does_not_send_document(tmp_path: Path) -> None:
+    class FailedLookupClient(FakeNeonizeClient):
+        async def is_on_whatsapp(self, *numbers: str) -> list[Any]:
+            self.lookups.append(numbers)
+            raise IsOnWhatsAppError("provider lookup error")
+
+    phone = "5533987139363"
+    client = FailedLookupClient([])
+    adapter = NeonizeClient(tmp_path / "session.db")
+    adapter._client = client
+
+    assert await adapter.resolve_whatsapp_recipient(phone) is None
     assert client.lookups == [(phone,)]
     assert client.documents == []

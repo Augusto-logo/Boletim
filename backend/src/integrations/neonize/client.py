@@ -7,10 +7,14 @@ from typing import Any
 
 from neonize.aioze.client import ClientFactory, NewAClient
 from neonize.aioze.events import ConnectedEv, DisconnectedEv, PairStatusEv
-from neonize.exc import PairPhoneError
+from neonize.exc import IsOnWhatsAppError, PairPhoneError
 
 ConnectionCallback = Callable[[], Awaitable[None]]
 PairStatusCallback = Callable[[bool, bool], Awaitable[None]]
+
+
+class WhatsAppRecipientNotFound(Exception):
+    """The WhatsApp lookup did not resolve a registered recipient."""
 
 
 class NeonizeClient:
@@ -72,7 +76,10 @@ class NeonizeClient:
         if self._client is None:
             raise RuntimeError("Neonize client is not initialized")
 
-        matches = await self._client.is_on_whatsapp(phone)
+        try:
+            matches = await self._client.is_on_whatsapp(phone)
+        except IsOnWhatsAppError:
+            return None
         match = next((item for item in matches if item.Query == phone), None)
         if (
             match is None
@@ -95,7 +102,7 @@ class NeonizeClient:
             raise RuntimeError("Neonize client is not initialized")
         recipient = await self.resolve_whatsapp_recipient(phone)
         if recipient is None:
-            raise ValueError("WhatsApp recipient could not be resolved")
+            raise WhatsAppRecipientNotFound
         await self._client.send_document(
             recipient,  # pyright: ignore[reportArgumentType]
             pdf_bytes,

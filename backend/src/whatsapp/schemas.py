@@ -6,6 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.phone_numbers import normalize_brazilian_phone
 
+_INVALID_SEND_PHONE_MESSAGE = (
+    "Informe um DDD brasileiro válido e um telefone fixo de 8 dígitos iniciado "
+    "por 2–5 ou celular de 9 dígitos iniciado por 9."
+)
+
 
 class PairingRequest(BaseModel):
     """Numero E.164 que sera vinculado como remetente institucional."""
@@ -52,7 +57,10 @@ class SendPdfRequest(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, phone: str) -> str:
-        return normalize_brazilian_phone(phone)[1:]
+        try:
+            return normalize_brazilian_phone(phone)[1:]
+        except ValueError as error:
+            raise ValueError(_INVALID_SEND_PHONE_MESSAGE) from error
 
 
 class SendPdfResponse(BaseModel):

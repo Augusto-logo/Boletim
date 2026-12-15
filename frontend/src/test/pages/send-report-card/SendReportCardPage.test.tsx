@@ -112,11 +112,11 @@ describe('SendReportCardPage', () => {
     await user.type(screen.getByLabelText('DDD'), '33')
     const sendButton = screen.getByRole('button', { name: 'Enviar' })
     expect(sendButton).toBeDisabled()
-    await user.type(screen.getByLabelText('Número de telefone'), '99999999')
+    await user.type(screen.getByLabelText('Número de telefone'), '999999999')
     expect(sendButton).toBeEnabled()
     await user.click(sendButton)
 
-    expect(send).toHaveBeenCalledWith(9, '553399999999')
+    expect(send).toHaveBeenCalledWith(9, '5533999999999')
     expect(await screen.findByRole('status')).toHaveTextContent(
       'O WhatsApp aceitou o envio do boletim.',
     )
@@ -138,11 +138,90 @@ describe('SendReportCardPage', () => {
     renderPage()
 
     await user.type(screen.getByLabelText('DDD'), '33')
-    await user.type(screen.getByLabelText('Número de telefone'), '99999999')
+    await user.type(screen.getByLabelText('Número de telefone'), '999999999')
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
 
     await chooseStudent(user)
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+  })
+
+  it('rejects DDD and local prefixes outside backend rules before sending', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(
+      reportCardServices,
+      'getReportCardSelectionOptions',
+    ).mockResolvedValue(options)
+    const send = vi.spyOn(reportCardServices, 'sendReportCard')
+    renderPage()
+
+    await chooseStudent(user)
+    await user.type(screen.getByLabelText('DDD'), '20')
+    await user.type(screen.getByLabelText('Número de telefone'), '199999999')
+
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
+    expect(send).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Informe um DDD brasileiro válido.',
+    )
+  })
+
+  it('shows safe guidance when WhatsApp cannot resolve the recipient', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(
+      reportCardServices,
+      'getReportCardSelectionOptions',
+    ).mockResolvedValue(options)
+    vi.spyOn(reportCardServices, 'sendReportCard').mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        data: {
+          type: 'about:blank',
+          title: 'Dados inválidos',
+          status: 422,
+          detail:
+            'Este número não foi localizado no WhatsApp. Confira o DDD e o número do destinatário.',
+        },
+      },
+    })
+    renderPage()
+
+    await chooseStudent(user)
+    await user.type(screen.getByLabelText('DDD'), '33')
+    await user.type(screen.getByLabelText('Número de telefone'), '999999999')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este número não foi localizado no WhatsApp.',
+    )
+  })
+
+  it('warns not to automatically retry when the send result is uncertain', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(
+      reportCardServices,
+      'getReportCardSelectionOptions',
+    ).mockResolvedValue(options)
+    vi.spyOn(reportCardServices, 'sendReportCard').mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        data: {
+          type: 'about:blank',
+          title: 'Falha em serviço externo',
+          status: 502,
+          detail: 'Ocorreu um erro inesperado. Tente novamente mais tarde.',
+        },
+      },
+    })
+    renderPage()
+
+    await chooseStudent(user)
+    await user.type(screen.getByLabelText('DDD'), '33')
+    await user.type(screen.getByLabelText('Número de telefone'), '999999999')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'O WhatsApp não confirmou o envio. Confira a conversa com o destinatário antes de tentar novamente para evitar envio duplicado.',
+    )
   })
 
   it('shows a dash when there are no selectable report cards', async () => {
@@ -174,7 +253,7 @@ describe('SendReportCardPage', () => {
 
     await chooseStudent(user)
     await user.type(screen.getByLabelText('DDD'), '33')
-    await user.type(screen.getByLabelText('Número de telefone'), '99999999')
+    await user.type(screen.getByLabelText('Número de telefone'), '999999999')
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
     expect(await screen.findByRole('status')).toBeInTheDocument()
 

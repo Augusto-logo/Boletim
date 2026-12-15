@@ -1,5 +1,5 @@
 Type: task
-Status: open
+Status: resolved
 Blocked by: 03
 
 # Alinhar validação de telefone do envio de boletins
@@ -35,3 +35,10 @@ Evitar que o formulário aceite números que o backend rejeitará e apresentar u
 - Retry automático ou garantia de entrega.
 - Histórico de entrega, filas ou alteração do protocolo Neonize.
 - Reenviar boletins cujo resultado anterior foi incerto.
+
+## Answer
+
+- Frontend e backend agora compartilham os mesmos critérios para DDD e número local; o formulário mostra feedback para entradas completas inválidas sem bloquear a digitação progressiva.
+- O lookup sem destinatário (inclusive erro de resolução do Neonize) evita o envio e retorna orientação segura e acionável. Resultado de envio incerto continua distinguido e não recomenda retry automático.
+- Testes focados de telefone, formulário, adaptador Neonize e endpoint passaram. ESLint, TypeScript, Prettier, Ruff e Mypy também passaram.
+- Verificações finais executadas em 2026-12-15.

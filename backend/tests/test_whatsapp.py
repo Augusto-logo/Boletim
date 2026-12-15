@@ -25,6 +25,7 @@ from whatsapp.services import (
     WhatsAppCaptionTooLong,
     WhatsAppConnectionState,
     WhatsAppNotConnected,
+    WhatsAppRecipientUnavailable,
     WhatsAppService,
     report_card_caption,
 )
@@ -428,6 +429,16 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
             headers=admin_headers,
         )
         assert invalid_send.status_code == 422
+        assert invalid_send.json()["errors"] == [
+            {
+                "field": "phone",
+                "message": (
+                    "Telefone inválido. Informe um DDD brasileiro válido e um "
+                    "telefone fixo de 8 dígitos iniciado por 2–5 ou celular de "
+                    "9 dígitos iniciado por 9."
+                ),
+            }
+        ]
 
         sent_pdf = await client.post(
             "/api/v1/whatsapp/send-pdf",
@@ -450,6 +461,27 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
                 ),
             )
         ]
+
+        async def unresolved_service_send(*_args: Any, **_kwargs: Any) -> Any:
+            raise WhatsAppRecipientUnavailable
+
+        before_unresolved_send = len(fake_client.documents)
+        with monkeypatch.context() as patcher:
+            patcher.setattr(
+                "whatsapp.endpoints.WhatsAppService.send_pdf",
+                unresolved_service_send,
+            )
+            unresolved_send = await client.post(
+                "/api/v1/whatsapp/send-pdf",
+                json={"report_card_id": 1, "phone": "5533999999999"},
+                headers=admin_headers,
+            )
+        assert unresolved_send.status_code == 422
+        assert unresolved_send.json()["detail"] == (
+            "Este número não foi localizado no WhatsApp. "
+            "Confira o DDD e o número do destinatário."
+        )
+        assert len(fake_client.documents) == before_unresolved_send
 
         missing_pdf = await client.post(
             "/api/v1/whatsapp/send-pdf",
@@ -544,20 +576,26 @@ async def test_whatsapp_routes_are_super_user_only_and_use_fake(
         assert actions.count("whatsapp.pairing") == 2
         assert actions.count("whatsapp.test") == 2
         assert actions.count("whatsapp.remove") == 1
-        assert actions.count("report_card.send") == 4
+        assert actions.count("report_card.send") == 5
         send_events = [event for event in events if event.action == "report_card.send"]
         assert [event.result for event in send_events] == [
             "success",
             "success",
             "failure",
+            "failure",
             "uncertain",
         ]
-        assert all(
-            event.event_metadata["phone"] == "5511*****9999" for event in send_events
-        )
+        assert [event.event_metadata["phone"] for event in send_events] == [
+            "5511*****9999",
+            "5511*****9999",
+            "5533*****9999",
+            "5511*****9999",
+            "5511*****9999",
+        ]
         assert [event.target_label for event in send_events] == [
             "Aluno",
             "Aluno",
+            "Boletim 1",
             "Boletim 99",
             "Aluno",
         ]

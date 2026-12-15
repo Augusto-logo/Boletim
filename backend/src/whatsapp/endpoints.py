@@ -31,6 +31,7 @@ from whatsapp.services import (
     PairingConflict,
     WhatsAppCaptionTooLong,
     WhatsAppNotConnected,
+    WhatsAppRecipientUnavailable,
     WhatsAppSendUncertain,
     WhatsAppService,
     WhatsAppUnlinkFailed,
@@ -262,6 +263,24 @@ async def send_pdf(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Boletim individual não encontrado.",
+        ) from error
+    except WhatsAppRecipientUnavailable as error:
+        await record_event_safely(
+            session,
+            actor=actor,
+            action=AuditAction.REPORT_CARD_SEND,
+            target_type=AuditTargetType.REPORT_CARD,
+            target_id=payload.report_card_id,
+            target_label=fallback_label,
+            result=AuditResult.FAILURE,
+            metadata={"phone": masked_phone, "reason": "recipient_not_found"},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Este número não foi localizado no WhatsApp. "
+                "Confira o DDD e o número do destinatário."
+            ),
         ) from error
     except WhatsAppSendUncertain as error:
         await record_event_safely(

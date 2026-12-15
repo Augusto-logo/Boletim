@@ -8,6 +8,7 @@ import type { ReportCardSelectionOptions } from './types'
 import {
   normalizeDdd,
   normalizeLocalPhone,
+  phoneValidationMessage,
   responsiblePhone,
   validResponsiblePhone,
 } from './utils'
@@ -63,6 +64,7 @@ export function SendReportCardPage() {
   )
   const hasReportCard = Boolean(reportCardId)
   const canSend = validResponsiblePhone(ddd, localPhone)
+  const phoneError = phoneValidationMessage(ddd, localPhone)
 
   function clearForm() {
     setCourseId('')
@@ -86,7 +88,7 @@ export function SendReportCardPage() {
     } catch (failure) {
       setFeedback({
         variant: 'error',
-        message: errorMessage(failure, 'Não foi possível enviar o boletim.'),
+        message: sendErrorMessage(failure),
       })
     } finally {
       setSubmitting(false)
@@ -222,7 +224,11 @@ export function SendReportCardPage() {
                 inputMode="numeric"
                 maxLength={2}
                 value={ddd}
-                onChange={(event) => setDdd(normalizeDdd(event.target.value))}
+                aria-describedby="responsible-phone-help"
+                onChange={(event) => {
+                  setDdd(normalizeDdd(event.target.value))
+                  setFeedback(null)
+                }}
               />
             </label>
             <label className="text-boletim-muted flex flex-col gap-[6px] text-[10px]">
@@ -234,21 +240,33 @@ export function SendReportCardPage() {
                 inputMode="numeric"
                 maxLength={9}
                 value={localPhone}
-                onChange={(event) =>
+                aria-describedby="responsible-phone-help"
+                onChange={(event) => {
                   setLocalPhone(normalizeLocalPhone(event.target.value))
-                }
+                  setFeedback(null)
+                }}
               />
             </label>
           </div>
-          <p className="text-boletim-muted mt-2 mb-0 text-[10px]">
-            Informe o DDD e o número local com 8 ou 9 dígitos.
+          <p
+            className="text-boletim-muted mt-2 mb-0 text-[10px]"
+            id="responsible-phone-help"
+          >
+            Informe um DDD válido e um telefone fixo de 8 dígitos (iniciado por
+            2–5) ou celular de 9 dígitos (iniciado por 9).
           </p>
+          {phoneError && localPhone.length >= 8 && (
+            <p className="mt-2 mb-0 text-[11px] text-[#a43e3e]" role="alert">
+              {phoneError}
+            </p>
+          )}
         </fieldset>
 
         <div className="mt-6 flex flex-wrap gap-2">
           <Button
             disabled={!hasReportCard || !canSend || submitting}
             onClick={send}
+            title={phoneError || undefined}
           >
             Enviar
           </Button>
@@ -259,4 +277,12 @@ export function SendReportCardPage() {
       </section>
     </div>
   )
+}
+
+function sendErrorMessage(error: unknown): string {
+  const message = errorMessage(error, 'Não foi possível enviar o boletim.')
+  if (message === 'Ocorreu um erro inesperado. Tente novamente mais tarde.') {
+    return 'O WhatsApp não confirmou o envio. Confira a conversa com o destinatário antes de tentar novamente para evitar envio duplicado.'
+  }
+  return message
 }

@@ -11,6 +11,7 @@ from typing import Protocol
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.phone_numbers import normalize_brazilian_phone
+from integrations.neonize.client import WhatsAppRecipientNotFound
 from report_cards.schemas import ReportCardPdf
 from report_cards.services import get_report_card_pdf
 
@@ -85,6 +86,10 @@ class WhatsAppSendUncertain(Exception):
     def __init__(self, display_name: str | None = None) -> None:
         self.display_name = display_name
         super().__init__("WhatsApp did not confirm the document send")
+
+
+class WhatsAppRecipientUnavailable(Exception):
+    """The recipient is not resolvable as an active WhatsApp account."""
 
 
 class WhatsAppCaptionTooLong(ValueError):
@@ -304,6 +309,8 @@ class WhatsAppService:
             await self._client.send_document(
                 normalized_phone[1:], pdf.content, pdf.filename, caption
             )
+        except WhatsAppRecipientNotFound as error:
+            raise WhatsAppRecipientUnavailable from error
         except Exception as error:
             raise WhatsAppSendUncertain(pdf.display_name) from error
         return pdf
