@@ -74,17 +74,19 @@ class ReportCardBatchNotFound(Exception):
     """Raised when a requested report-card batch does not exist."""
 
 
-GRADE_FINAL_HEADERS = frozenset({"NF1", "NF2", "F3"})
+GRADE_FINAL_HEADERS = frozenset({"NF1", "NF2", "N3"})
 GRADE_COLOR_HEADERS = GRADE_FINAL_HEADERS | {"MFD/CONCEITO"}
 GRADE_HEADER_LOOKUP = {
     "nf1": "NF1",
-    "nf1e": "NF1",
     "nf2": "NF2",
-    "nf2e": "NF2",
-    "f3": "F3",
-    "n3": "F3",
+    "n3": "N3",
 }
-LOW_GRADE_THRESHOLD = 5.9
+PERIOD_NOTE_THRESHOLDS = {
+    1: ("NF1", 18),
+    2: ("NF2", 21),
+    3: ("N3", 21),
+}
+PERIOD_MFD_THRESHOLDS = {1: 18, 2: 39, 3: 60}
 GRADE_FILL_COLOR = (1.0, 0.8, 0.8)
 GRADE_COLUMN_X_TOLERANCE = 16
 GRADE_FILL_HORIZONTAL_INSET = 0.05
@@ -187,23 +189,30 @@ def process_batch_pdf(pdf_bytes: bytes) -> tuple[ProcessedBatch, ...]:
 
 def _find_low_grade_rectangles(
     document: PDF,
+    academic_terms: list[int],
 ) -> list[list[tuple[float, float, float, float]]]:
     """Locate low-grade cells in a report table using PDF word geometry."""
     rectangles: list[list[tuple[float, float, float, float]]] = []
     try:
         if not document.pages or len(document.pages) % 2:
             raise PdfProcessingError("PDF must contain a non-zero even number of pages")
+        if len(academic_terms) * 2 != len(document.pages):
+            raise PdfProcessingError("Unable to associate grades with academic periods")
+        if any(term not in PERIOD_NOTE_THRESHOLDS for term in academic_terms):
+            raise PdfProcessingError("Unsupported academic period for grade coloring")
         for page_number, page in enumerate(document.pages):
+            academic_term = academic_terms[page_number // 2]
             extracted_words = page.extract_words()
             if page_number % 2 == 1:
                 repeated_headers = _find_grade_headers(extracted_words)
                 repeated_set = {header for header, _, _ in repeated_headers}
                 if GRADE_FINAL_HEADERS.issubset(repeated_set):
                     header_positions = _select_header_row(repeated_headers)
+                    target_note_header, _ = PERIOD_NOTE_THRESHOLDS[academic_term]
                     selected_headers = [
                         item
                         for item in header_positions
-                        if item[0] in GRADE_COLOR_HEADERS
+                        if item[0] in {target_note_header, "MFD/CONCEITO"}
                     ]
                     continued_page_rectangles: list[
                         tuple[float, float, float, float]
@@ -216,7 +225,7 @@ def _find_low_grade_rectangles(
                             extracted_words, x, header_top, table_bottom
                         ):
                             value = word["text"].strip()
-                            if not _should_color_grade(value, header):
+                            if not _should_color_grade(value, header, academic_term):
                                 continue
                             continued_page_rectangles.append(
                                 _grade_cell_rectangle(page, word)
@@ -245,8 +254,11 @@ def _find_low_grade_rectangles(
                 raise PdfProcessingError(
                     f"Unable to recognize grade table header on page {page_number + 1}"
                 )
+            target_note_header, _ = PERIOD_NOTE_THRESHOLDS[academic_term]
             selected_headers = [
-                item for item in header_positions if item[0] in GRADE_COLOR_HEADERS
+                item
+                for item in header_positions
+                if item[0] in {target_note_header, "MFD/CONCEITO"}
             ]
 
             page_rectangles: list[tuple[float, float, float, float]] = []
@@ -256,7 +268,7 @@ def _find_low_grade_rectangles(
                 column_words = _grade_column_words(words, x, header_top, table_bottom)
                 for word in column_words:
                     value = word["text"].strip()
-                    if not _should_color_grade(value, header):
+                    if not _should_color_grade(value, header, academic_term):
                         continue
                     page_rectangles.append(_grade_cell_rectangle(page, word))
             rectangles.append(page_rectangles)
@@ -271,52 +283,50 @@ def _find_grade_headers(
     words: list[dict[str, Any]],
 ) -> list[tuple[str, float, float]]:
     headers: list[tuple[str, float, float]] = []
-    for index, word in enumerate(words):
+    for word in words:
         normalized = word["text"].strip().casefold()
         header = GRADE_HEADER_LOOKUP.get(normalized)
-        if normalized == "md":
-            header = _combined_header_label(words, index, word)
-        elif normalized == "n":
-            header = _find_mfd_header(words, index, word)
         if header is not None:
             headers.append((header, word["x0"], word["top"]))
+    mfd_headers = [
+        mfd_header
+        for index, word in enumerate(words)
+        if (mfd_header := _find_mfd_conceito_header(words, index, word)) is not None
+    ]
+    if mfd_headers:
+        headers.append(min(mfd_headers, key=lambda item: item[2]))
     return headers
 
 
-def _combined_header_label(
+def _find_mfd_conceito_header(
     words: list[dict[str, Any]], index: int, word: dict[str, Any]
-) -> str | None:
-    following = next(
+) -> tuple[str, float, float] | None:
+    normalized = word["text"].strip().casefold()
+    if normalized in {"mfd/conceito", "mfdconceito"}:
+        return ("MFD/CONCEITO", (word["x0"] + word["x1"]) / 2, word["top"])
+    if normalized not in {"mfd/", "mfd"}:
+        return None
+
+    center_x = (word["x0"] + word["x1"]) / 2
+    concept = next(
         (
             candidate
             for candidate in words[index + 1 :]
-            if abs(candidate["top"] - word["top"]) <= 10
-            and candidate["x0"] >= word["x1"]
-            and candidate["x0"] - word["x1"] <= 100
+            if candidate["text"].strip().casefold() == "conceito"
+            and abs(candidate["top"] - word["top"]) <= 14
+            and abs((candidate["x0"] + candidate["x1"]) / 2 - center_x)
+            <= GRADE_COLUMN_X_TOLERANCE
         ),
         None,
     )
-    if following and following["text"].strip().casefold() == "conceito":
-        return "MFD/CONCEITO"
-    return None
-
-
-def _find_mfd_header(
-    words: list[dict[str, Any]], index: int, word: dict[str, Any]
-) -> str | None:
-    following = next(
-        (
-            candidate
-            for candidate in words[index + 1 :]
-            if abs(candidate["top"] - word["top"]) <= 10
-            and candidate["x0"] >= word["x1"]
-            and candidate["x0"] - word["x1"] <= 100
-        ),
-        None,
+    if concept is None:
+        return None
+    concept_center = (concept["x0"] + concept["x1"]) / 2
+    return (
+        "MFD/CONCEITO",
+        (center_x + concept_center) / 2,
+        min(word["top"], concept["top"]),
     )
-    if following and following["text"].strip().casefold() == "f":
-        return "MFD/CONCEITO"
-    return None
 
 
 def _grade_column_words(
@@ -421,7 +431,16 @@ def _select_header_row(
         rows.setdefault(row_top, []).append(header)
     if not rows:
         return []
-    return max(rows.values(), key=lambda row: len({item[0] for item in row}))
+    selected = max(
+        rows.values(),
+        key=lambda row: len({item[0] for item in row if item[0] != "MFD/CONCEITO"}),
+    )
+    mfd_header = next(
+        (header for header in headers if header[0] == "MFD/CONCEITO"), None
+    )
+    if mfd_header is not None and mfd_header not in selected:
+        selected = [*selected, mfd_header]
+    return selected
 
 
 def _is_metadata_label(value: str) -> bool:
@@ -439,7 +458,7 @@ def _is_grade_like_invalid_value(value: str) -> bool:
     return bool(re.fullmatch(r"(?:\d[\d.,]*|[\d.,]*\d)", value))
 
 
-def _should_color_grade(value: str, header: str) -> bool:
+def _should_color_grade(value: str, header: str, academic_term: int) -> bool:
     if header not in GRADE_COLOR_HEADERS:
         return False
     if value in {"", "-", "–", "—"}:
@@ -450,7 +469,13 @@ def _should_color_grade(value: str, header: str) -> bool:
     if not re.fullmatch(r"\d{1,2}(?:\.\d{1,2})?", normalized):
         return False
     try:
-        return 0 < float(normalized) < LOW_GRADE_THRESHOLD
+        if header == "MFD/CONCEITO":
+            threshold = PERIOD_MFD_THRESHOLDS[academic_term]
+        else:
+            target_header, threshold = PERIOD_NOTE_THRESHOLDS[academic_term]
+            if header != target_header:
+                return False
+        return 0 < float(normalized) < threshold
     except ValueError:
         return False
 
@@ -463,10 +488,14 @@ def _analyze_batch_with_pdfplumber(
         with pdfplumber.open(BytesIO(pdf_bytes)) as document:
             if len(document.pages) != expected_page_count:
                 raise PdfProcessingError("Unable to analyze all batch pages")
-            grade_rectangles = _find_low_grade_rectangles(document)
             page_texts = [
                 page.extract_text(layout=False) or "" for page in document.pages
             ]
+            academic_terms = [
+                _extract_academic_period("\n".join(page_texts[index : index + 2])).term
+                for index in range(0, len(page_texts), 2)
+            ]
+            grade_rectangles = _find_low_grade_rectangles(document, academic_terms)
         return list(zip(page_texts, grade_rectangles, strict=True))
     except PdfProcessingError:
         raise

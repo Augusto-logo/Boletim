@@ -8,7 +8,11 @@ from pypdf import PdfReader
 
 from report_cards.schemas import ProcessedBatch
 from report_cards.services import (
+    _find_grade_headers,
+    _find_low_grade_rectangles,
     _grade_cell_rectangle,
+    _select_header_row,
+    _should_color_grade,
     derive_pdf_password,
     process_batch_pdf,
 )
@@ -17,10 +21,36 @@ from report_cards.utils import ACADEMIC_DATA_PATTERN, STUDENT_NAME_PATTERN
 EXAMPLES_DIR = Path(__file__).parents[2] / "examples"
 LOT_PDF = EXAMPLES_DIR / "lote1.pdf"
 LOT2_PDF = EXAMPLES_DIR / "lote2.pdf"
+SINGLE_PDF = EXAMPLES_DIR / "single_pdf.pdf"
 
 
 def test_derived_password_uses_lowercase_prefix() -> None:
     assert derive_pdf_password(2025, 1) == "sje20251"
+
+
+@pytest.mark.parametrize(
+    ("term", "header", "value", "expected"),
+    [
+        (1, "NF1", "17.99", True),
+        (1, "NF1", "18", False),
+        (1, "NF2", "5", False),
+        (1, "MFD/CONCEITO", "17,99", True),
+        (1, "MFD/CONCEITO", "0", False),
+        (2, "NF2", "20.99", True),
+        (2, "NF2", "21", False),
+        (2, "MFD/CONCEITO", "38.99", True),
+        (2, "MFD/CONCEITO", "39", False),
+        (3, "N3", "20.99", True),
+        (3, "N3", "21", False),
+        (3, "F3", "10", False),
+        (3, "MFD/CONCEITO", "59.99", True),
+        (3, "MFD/CONCEITO", "60", False),
+    ],
+)
+def test_grade_color_thresholds_follow_academic_term(
+    term: int, header: str, value: str, expected: bool
+) -> None:
+    assert _should_color_grade(value, header, term) is expected
 
 
 @pytest.mark.requires_lote_pdf
@@ -58,6 +88,28 @@ def test_colors_low_grade_in_lote_fixture() -> None:
     page_content = reader.pages[0].get_contents()
     assert page_content is not None
     assert b"1 0.8 0.8 rg" in page_content.get_data()
+
+
+def test_mfd_color_uses_its_column_and_skips_naf() -> None:
+    with pdfplumber.open(SINGLE_PDF) as document:
+        page = document.pages[0]
+        words = page.extract_words()
+        headers = _select_header_row(_find_grade_headers(words))
+        header_x = {header: x for header, x, _ in headers}
+        naf = next(word for word in words if word["text"].strip().casefold() == "naf")
+        naf_center_x = (naf["x0"] + naf["x1"]) / 2
+        rectangles_by_page = _find_low_grade_rectangles(document, [1])
+
+    assert "MFD/CONCEITO" in header_x
+    assert "NF1" in header_x
+    assert len(rectangles_by_page) == 2
+    for rectangles in rectangles_by_page:
+        rectangle_centers = [(x0 + x1) / 2 for x0, _, x1, _ in rectangles]
+        assert any(abs(center - header_x["NF1"]) <= 20 for center in rectangle_centers)
+        assert any(
+            abs(center - header_x["MFD/CONCEITO"]) <= 20 for center in rectangle_centers
+        )
+        assert all(abs(center - naf_center_x) > 20 for center in rectangle_centers)
 
 
 @pytest.mark.requires_lote2_pdf
@@ -121,10 +173,11 @@ def test_reuses_single_pdfplumber_open_for_batch_analysis() -> None:
 
     def count_document(
         document: object,
+        academic_terms: list[int],
     ) -> list[list[tuple[float, float, float, float]]]:
         nonlocal open_count
         open_count += 1
-        return original_find(document)  # type: ignore[arg-type]
+        return original_find(document, academic_terms)  # type: ignore[arg-type]
 
     with patch.object(services, "_find_low_grade_rectangles", count_document):
         result = process_batch_pdf(LOT2_PDF.read_bytes())
